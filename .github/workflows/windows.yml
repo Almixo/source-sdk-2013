@@ -1,0 +1,27 @@
+name: Windows
+on:
+  push:
+    paths: ['.github/workflows/windows.yml', 'src/**']
+  pull_request:
+    paths: ['.github/workflows/windows.yml', 'src/**']
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Create project
+        working-directory: src
+        run: devtools\bin\vpc.exe /custom /define:SOURCESDK +game /mksln sdk_custom.sln
+      - name: Build project
+        working-directory: src
+        run: msbuild sdk_custom.sln /m /p:Configuration=Release /p:Platform=x64
+      - name: Pack
+        shell: bash
+        run: tar cJf Windows.tar.xz game/mod_custom/bin/x64/client.dll game/mod_custom/bin/x64/server.dll
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tehcooler_win64
+          path: Windows.tar.xz
+          if-no-files-found: error
