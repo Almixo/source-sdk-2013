@@ -119,6 +119,7 @@ public:
 	void PrescheduleThink ( void );
 	
 	bool FCanCheckAttacks ( void );
+	void GatherEnemyConditions( CBaseEntity *pEnemy );
 
 	int MeleeAttack1Conditions ( float flDot, float flDist );
 	int RangeAttack1Conditions ( float flDot, float flDist );
@@ -570,6 +571,20 @@ bool CNPC_AlienGrunt::FCanCheckAttacks ( void )
 }
 
 //=========================================================
+// The base class only sets a ranged attack condition when there is a clear line
+// of fire. Hornets find their own way, so put that one back.
+//=========================================================
+void CNPC_AlienGrunt::GatherEnemyConditions( CBaseEntity *pEnemy )
+{
+	BaseClass::GatherEnemyConditions( pEnemy );
+
+	if ( FCanCheckAttacks() && m_fCanHornetAttack )
+	{
+		SetCondition( COND_CAN_RANGE_ATTACK1 );
+	}
+}
+
+//=========================================================
 // CheckMeleeAttack1 - alien grunts zap the crap out of 
 // any enemy that gets too close. 
 //=========================================================
@@ -682,11 +697,8 @@ void CNPC_AlienGrunt::StartTask ( const Task_t *pTask )
 		// try to find a spot to throw that gives the smart weapon a good chance of finding the enemy.
 		// ideally, this spot is along a line that is perpendicular to a line drawn from the agrunt to the enemy.
 
-		CHL1BaseNPC	*pEnemyMonsterPtr;
-
-		pEnemyMonsterPtr = (CHL1BaseNPC *)GetEnemy()->MyNPCPointer();
-
-		if ( pEnemyMonsterPtr )
+		// GoldSrc treats the player as a monster here, Source has no NPC pointer for it
+		if ( GetEnemy() )
 		{
 			Vector		vecCenter, vForward, vRight, vecEnemyLKP;
 			QAngle		angTmp;
@@ -697,9 +709,10 @@ void CNPC_AlienGrunt::StartTask ( const Task_t *pTask )
 			vecCenter = WorldSpaceCenter();
 			vecEnemyLKP = GetEnemyLKP();
 
+			// directions relative to the enemy, without turning (or tilting) the grunt itself
 			VectorAngles( vecEnemyLKP - GetAbsOrigin(), angTmp );
-			SetAbsAngles( angTmp );
-			AngleVectors( GetAbsAngles(), &vForward, &vRight, NULL );
+			angTmp.x = 0;
+			AngleVectors( angTmp, &vForward, &vRight, NULL );
 
 			UTIL_TraceLine( WorldSpaceCenter() + vForward * 128, vecEnemyLKP, MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr);
 			if ( tr.fraction == 1.0 )
@@ -749,7 +762,7 @@ void CNPC_AlienGrunt::StartTask ( const Task_t *pTask )
 		}
 		else
 		{
-			Msg ( "AGRunt - no enemy monster ptr!!!\n" );
+			DevMsg( "AGrunt - no enemy for hidden attack\n" );
 			TaskFail( FAIL_NO_ENEMY );
 		}
 		break;
@@ -852,8 +865,12 @@ int CNPC_AlienGrunt::TranslateSchedule( int scheduleType )
 		break;
 	
 	case SCHED_RANGE_ATTACK1:
-		// same schedule whether or not the enemy is visible
-		return SCHED_AGRUNT_RANGE_ATTACK;
+		if ( HasCondition( COND_SEE_ENEMY ) )
+		{
+			return SCHED_AGRUNT_RANGE_ATTACK;
+		}
+		// attack an unseen enemy
+		return SCHED_AGRUNT_HIDDEN_RANGE_ATTACK;
 		break;
 
 	case SCHED_STANDOFF:

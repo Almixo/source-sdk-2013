@@ -629,6 +629,20 @@ int CNPC_HGrunt::RangeAttack1Conditions ( float flDot, float flDist )
 	return COND_NONE;
 }
 
+//=========================================================
+// The base class only sets a ranged attack condition when there is a clear line
+// of fire. Grenades are lobbed over cover, so put that one back.
+//=========================================================
+void CNPC_HGrunt::GatherEnemyConditions( CBaseEntity *pEnemy )
+{
+	BaseClass::GatherEnemyConditions( pEnemy );
+
+	if ( FCanCheckAttacks() && ( CapabilitiesGet() & bits_CAP_INNATE_RANGE_ATTACK2 ) && m_iLastGrenadeCondition == COND_CAN_RANGE_ATTACK2 )
+	{
+		SetCondition( COND_CAN_RANGE_ATTACK2 );
+	}
+}
+
 int CNPC_HGrunt::RangeAttack2Conditions( float flDot, float flDist  )
 {
 	m_iLastGrenadeCondition = GetGrenadeConditions( flDot, flDist );

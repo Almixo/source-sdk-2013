@@ -57,6 +57,7 @@ public:
 	int     GetGrenadeConditions ( float flDot, float flDist );
 
 	bool	FCanCheckAttacks( void );
+	void	GatherEnemyConditions( CBaseEntity *pEnemy );
 
 	int     GetSoundInterests ( void );
 

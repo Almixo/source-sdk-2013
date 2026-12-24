@@ -646,7 +646,7 @@ void CHL1NPCTalker::FollowerUse( CBaseEntity *pActivator, CBaseEntity *pCaller, 
 		}
 	}
 
-	// Only one follower at a time: anybody already following this player is told to stop
+	// As in GoldSrc, keep at most one existing follower before this one joins
 	if ( pCaller != NULL && pCaller->IsPlayer() && !GetFollowTarget() && IsInterruptable() && !HasMemory( bits_MEMORY_PROVOKED ) )
 	{
 		LimitHL1Followers( pCaller, 1 );
