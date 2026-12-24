@@ -57,6 +57,7 @@ public:
 
 	virtual float FlWeaponRespawnTime( CBaseCombatWeapon *pWeapon );
 	virtual float FlItemRespawnTime( CItem *pItem );
+	virtual bool CanHavePlayerItem( CBasePlayer *pPlayer, CBaseCombatWeapon *pWeapon );
 
 	virtual void ClientSettingsChanged( CBasePlayer *pPlayer ) override;
 

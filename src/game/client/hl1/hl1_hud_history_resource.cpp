@@ -96,6 +96,12 @@ void CHudHistoryResource::AddToHistory( C_BaseCombatWeapon *weapon )
 	freeslot->iId = weapon->entindex();
 	freeslot->m_hWeapon = weapon;
 	freeslot->iCount = 0;
+
+	// keep the slots tall enough for the weapon sprites
+	if ( weapon->GetSpriteInactive() )
+	{
+		SetHistoryGap( weapon->GetSpriteInactive()->Height() );
+	}
 	freeslot->DisplayTime = gpGlobals->curtime + hud_drawhistory_time.GetFloat();
 }
 
@@ -260,8 +266,8 @@ void CHudHistoryResource::Paint( void )
 			case HISTSLOT_WEAP:
 				{
 					C_BaseCombatWeapon *pWeapon = m_PickupHistory[i].m_hWeapon;
-					if ( !pWeapon )
-						return;
+					if ( !pWeapon || !pWeapon->GetSpriteInactive() )
+						continue;
 
 					if ( !pWeapon->HasAmmo() )
 					{

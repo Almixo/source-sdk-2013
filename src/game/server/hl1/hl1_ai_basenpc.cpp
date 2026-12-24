@@ -108,7 +108,9 @@ bool CHL1BaseNPC::ShouldGib( const CTakeDamageInfo &info )
 	if ( info.GetDamageType() & DMG_NEVERGIB )
 		 return false;
 
-	if ( ( g_pGameRules->Damage_ShouldGibCorpse( info.GetDamageType() ) && m_iHealth < GIB_HEALTH_VALUE ) || ( info.GetDamageType() & DMG_ALWAYSGIB ) )
+	// Like GoldSrc, any damage type that isn't NEVERGIB can gib on enough overkill.
+	// Corpses are still filtered by damage type in the base class.
+	if ( m_iHealth < GIB_HEALTH_VALUE || ( info.GetDamageType() & DMG_ALWAYSGIB ) )
 		 return true;
 	
 	return false;

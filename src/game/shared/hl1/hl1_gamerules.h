@@ -49,6 +49,7 @@ public:
 	virtual const char *	AIClassText(int classType);
 	virtual const char *	GetGameDescription( void );
 	virtual float			FlPlayerFallDamage( CBasePlayer *pPlayer );
+	virtual float			GetAmmoDamage( CBaseEntity *pAttacker, CBaseEntity *pVictim, int nAmmoType );
 
 	// Ammo
 	virtual void			PlayerThink( CBasePlayer *pPlayer );

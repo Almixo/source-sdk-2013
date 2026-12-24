@@ -89,6 +89,7 @@ public:
 	void Start ( void );
 	void Cycle ( void );
 	void HitTouch( CBaseEntity *pOther );
+	void CheckHits( void );
 
 	void HandleAnimEvent( animevent_t *pEvent );
 	float HearingSensitivity( void ) { return 2.0; };
@@ -315,7 +316,7 @@ void CNPC_Tentacle::Spawn( )
 	g_fFlySound = FALSE;
 	g_fSquirmSound = FALSE;
 
-	m_iHitDmg = 200;
+	m_iHitDmg = 20;
 
 	if (m_flMaxYaw <= 0)
 		m_flMaxYaw = 65;
@@ -343,6 +344,8 @@ void CNPC_Tentacle::Precache( )
 	PrecacheScriptSound( "Tentacle.Squirm" );
 	PrecacheScriptSound( "Tentacle.Sing" );
 	PrecacheScriptSound( "Tentacle.HitDirt" );
+	PrecacheScriptSound( "Tentacle.HitSilo" );
+	PrecacheScriptSound( "Tentacle.HitWater" );
 	PrecacheScriptSound( "Tentacle.Swing" );
 	PrecacheScriptSound( "Tentacle.Search" );
 	PrecacheScriptSound( "Tentacle.Roar" );
@@ -506,6 +509,7 @@ void CNPC_Tentacle::Cycle( void )
 
 	GetSenses()->Listen();
 	m_BoneFollowerManager.UpdateBoneFollowers(this);
+	CheckHits();
 
 	// Listen will set this if there's something in my sound list
 	if ( HeardAnything() )
@@ -948,6 +952,49 @@ void CNPC_Tentacle::HitTouch( CBaseEntity *pOther )
 	}
 }
 
+//-----------------------------------------------------------------------------
+// The bone followers are physics shadows, which only report a touch when the
+// other entity moves into them. A striking tentacle moves into its victim, so
+// look for overlaps ourselves.
+//-----------------------------------------------------------------------------
+void CNPC_Tentacle::CheckHits( void )
+{
+	for ( int i = 0; i < m_BoneFollowerManager.GetNumBoneFollowers(); i++ )
+	{
+		if ( m_flHitTime > gpGlobals->curtime )
+			return;
+
+		CBaseEntity *pFollower = m_BoneFollowerManager.GetBoneFollower( i )->hFollower;
+		if ( !pFollower )
+			continue;
+
+		Vector vecMins, vecMaxs;
+		pFollower->CollisionProp()->WorldSpaceAABB( &vecMins, &vecMaxs );
+
+		CBaseEntity *pList[32];
+		int count = UTIL_EntitiesInBox( pList, ARRAYSIZE( pList ), vecMins, vecMaxs, FL_CLIENT | FL_NPC );
+
+		for ( int j = 0; j < count; j++ )
+		{
+			CBaseEntity *pOther = pList[j];
+			if ( pOther == this || !pOther->IsAlive() )
+				continue;
+
+			// is its hull really inside the bone?
+			Ray_t ray;
+			ray.Init( pOther->GetAbsOrigin(), pOther->GetAbsOrigin(), pOther->WorldAlignMins(), pOther->WorldAlignMaxs() );
+
+			trace_t tr;
+			enginetrace->ClipRayToEntity( ray, MASK_SOLID, pFollower, &tr );
+
+			if ( tr.startsolid || tr.fraction < 1.0f )
+			{
+				HitTouch( pOther );
+			}
+		}
+	}
+}
+
 int CNPC_Tentacle::OnTakeDamage( const CTakeDamageInfo &info )
 {
 	CTakeDamageInfo i = info;
@@ -978,6 +1025,42 @@ bool CNPC_Tentacle::CreateVPhysics( void )
 	m_BoneFollowerManager.InitBoneFollowers( this, ARRAYSIZE(pTentacleFollowerBoneNames), pTentacleFollowerBoneNames );
 
 	return true;
+}
+
+//=========================================================
+// The mouth at the bottom of the pit
+//=========================================================
+class CNPC_TentacleMaw : public CBaseAnimating
+{
+	DECLARE_CLASS( CNPC_TentacleMaw, CBaseAnimating );
+public:
+
+	void Spawn( void );
+	void Precache( void );
+};
+
+LINK_ENTITY_TO_CLASS( monster_tentaclemaw, CNPC_TentacleMaw );
+
+void CNPC_TentacleMaw::Spawn( void )
+{
+	Precache();
+
+	SetModel( "models/maw.mdl" );
+	UTIL_SetSize( this, Vector( -32, -32, 0 ), Vector( 32, 32, 64 ) );
+
+	SetSolid( SOLID_NONE );
+	SetMoveType( MOVETYPE_NONE );
+	ClearEffects();
+	SetSequence( 0 );
+
+	QAngle angles = GetAbsAngles();
+	angles.x = 90;
+	SetAbsAngles( angles );
+}
+
+void CNPC_TentacleMaw::Precache( void )
+{
+	PrecacheModel( "models/maw.mdl" );
 }
 
 //------------------------------------------------------------------------------

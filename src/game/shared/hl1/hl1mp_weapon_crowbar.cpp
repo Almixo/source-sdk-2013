@@ -59,6 +59,7 @@ public:
 public:
 	trace_t		m_traceHit;
 	Activity	m_nHitActivity;
+	float		m_flFullDamageTime;	// single player: swings before this do half damage
 
 private:
 	virtual void		Swing(void);
@@ -234,6 +235,7 @@ void HandleSound( trace_t *ptr )
 CWeaponCrowbar::CWeaponCrowbar()
 {
 	m_bFiresUnderwater = true;
+	m_flFullDamageTime = 0.0f;
 }
 
 //-----------------------------------------------------------------------------
@@ -309,14 +311,21 @@ void CWeaponCrowbar::Hit(void)
 		pPlayer->EyeVectors(&hitDirection, NULL, NULL);
 		VectorNormalize(hitDirection);
 
+		// In single player only the first swing of a series does full damage
+		float flDamage = sk_plr_dmg_crowbar.GetFloat();
+		if ( !g_pGameRules->IsMultiplayer() && gpGlobals->curtime < m_flFullDamageTime )
+		{
+			flDamage *= 0.5f;
+		}
+
 		ClearMultiDamage();
-		CTakeDamageInfo info(GetOwner(), GetOwner(), sk_plr_dmg_crowbar.GetFloat(), DMG_CLUB);
+		CTakeDamageInfo info(GetOwner(), GetOwner(), flDamage, DMG_CLUB);
 		CalculateMeleeDamageForce(&info, hitDirection, m_traceHit.endpos);
 		pHitEntity->DispatchTraceAttack(info, hitDirection, &m_traceHit);
 		ApplyMultiDamage();
 
 		// Now hit all triggers along the ray that... 
-		TraceAttackToTriggers(CTakeDamageInfo(GetOwner(), GetOwner(), sk_plr_dmg_crowbar.GetFloat(), DMG_CLUB), m_traceHit.startpos, m_traceHit.endpos, hitDirection);
+		TraceAttackToTriggers(CTakeDamageInfo(GetOwner(), GetOwner(), flDamage, DMG_CLUB), m_traceHit.startpos, m_traceHit.endpos, hitDirection);
 
 		////Play an impact sound	
 		//if (pHitEntity->Classify() != CLASS_NONE && pHitEntity->Classify() != CLASS_MACHINE)
@@ -464,6 +473,8 @@ void CWeaponCrowbar::Swing(void)
 		//Setup our next attack times
 		m_flNextPrimaryAttack = gpGlobals->curtime + CROWBAR_REFIRE_HIT;
 	}
+
+	m_flFullDamageTime = m_flNextPrimaryAttack + 1.0f;
 
 	//Send the anim
 	SendWeaponAnim(m_nHitActivity);

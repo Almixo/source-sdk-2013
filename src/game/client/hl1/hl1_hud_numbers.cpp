@@ -34,6 +34,10 @@ void CHL1HudNumbers::VidInit( void )
 		// ammo
 		sprintf( szNumString, "ammo_number_%d", i );
 		icon_ammo_digits[ i ] = gHUD.GetIcon( szNumString );
+
+		// no separate ammo font in the content, use the default one
+		if ( !icon_ammo_digits[ i ] )
+			icon_ammo_digits[ i ] = icon_digits[ i ];
 	}
 }
 
@@ -101,6 +105,9 @@ int CHL1HudNumbers::DrawHudNumber( int x, int y, int iNumber, Color &clrDraw, bo
 	CHudTexture *digit[ 10 ];
 	//*digit = bAmmo ? *icon_ammo_digits : *icon_digits;
 	memcpy( digit, bAmmo ? icon_ammo_digits : icon_digits, sizeof digit );
+
+	// only three digits are drawn
+	iNumber = min( iNumber, 999 );
 
 	if ( iNumber > 0 )
 	{

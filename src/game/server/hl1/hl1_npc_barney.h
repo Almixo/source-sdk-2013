@@ -28,7 +28,7 @@ public:
 	int		GetSoundInterests ( void );
 	Class_T  Classify ( void );
 	void	AlertSound( void );
-	void    SetYawSpeed ( void );
+	float	MaxYawSpeed ( void );
 
 	bool    CheckRangeAttack1 ( float flDot, float flDist );
 	void    BarneyFirePistol ( void );

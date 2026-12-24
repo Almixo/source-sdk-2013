@@ -290,7 +290,7 @@ void CNPC_BaseTurret::TraceAttack( const CTakeDamageInfo &info, const Vector &ve
 
 	//DevMsg( 1, "traceattack: %f\n", ainfo.GetDamage() );
 
-	AddMultiDamage( info, this );
+	AddMultiDamage( ainfo, this );
 }
 
 //=========================================================
@@ -306,7 +306,8 @@ int CNPC_BaseTurret::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 	if (!m_iOn)
 		flDamage /= 10.0;
 
-	m_iHealth -= flDamage;
+	// health is an integer here, don't let fractional damage (armor hits) eat a whole point
+	m_iHealth -= RoundFloatToInt( flDamage );
 	if (m_iHealth <= 0)
 	{
 		m_iHealth = 0;
@@ -567,12 +568,8 @@ void CNPC_BaseTurret::ActiveThink(void)
 	Vector forward;
 	AngleVectors( m_vecCurAngles, &forward );
 
-	Vector2D vec2LOS = ( GetEnemy()->GetAbsOrigin() - GetAbsOrigin() ).AsVector2D();
-	vec2LOS.NormalizeInPlace();
-
-	float flDot = vec2LOS.Dot( forward.AsVector2D() );
-
-	if ( flDot  <= 0.866 )
+	// Is the Gun looking at the target
+	if ( DotProduct( vecDirToEnemyEyes, forward ) <= 0.866 ) // 30 degree slop
 		fAttack = FALSE;
 	else
 		fAttack = TRUE;
@@ -789,7 +786,7 @@ void CNPC_BaseTurret::TurretDeath(void)
 		StopSound( entindex(), "Turret.Spinup" );
 
 		if (m_iOrientation == TURRET_ORIENTATION_FLOOR)
-			m_vecGoalAngles.x = -14;
+			m_vecGoalAngles.x = 15;	// droop the barrel (positive pitch is down)
 		else
 			m_vecGoalAngles.x = 90;//-90;
 
@@ -1331,6 +1328,8 @@ void CNPC_MiniTurret::Precache()
 
 	m_iAmmoType = GetAmmoDef()->Index("9mmRound");
 
+	PrecacheScriptSound( "Sentry.Shoot" );
+
 	PrecacheModel ("models/miniturret.mdl");	
 }
 
@@ -1340,7 +1339,8 @@ void CNPC_MiniTurret::Shoot(Vector &vecSrc, Vector &vecDirToEnemy)
 
 	CPASAttenuationFilter filter( this );
 
-	EmitSound( filter, entindex(), "Turret.Shoot" );
+	// miniturrets fire the MP5 sounds, like the sentry
+	EmitSound( filter, entindex(), "Sentry.Shoot" );
 	
 	DoMuzzleFlash();
 }

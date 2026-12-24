@@ -294,6 +294,8 @@ void CNPC_Bullsquid::Precache()
 	PrecacheScriptSound( "Bullsquid.Attack" );
 	PrecacheScriptSound( "Bullsquid.Bite" );
 	PrecacheScriptSound( "Bullsquid.Growl" );
+
+	UTIL_PrecacheOther( "squidspit" );
 }
 
 
@@ -440,7 +442,7 @@ void CNPC_Bullsquid::HandleAnimEvent( animevent_t *pEvent )
 
 		case BSQUID_AE_TAILWHIP:
 		{
-			CBaseEntity *pHurt = CheckTraceHullAttack( 70, Vector(-16,-16,-16), Vector(16,16,16), sk_bullsquid_dmg_whip.GetFloat(), DMG_SLASH | DMG_ALWAYSGIB );
+			CBaseEntity *pHurt = CheckTraceHullAttack( 70, Vector(-16,-16,-16), Vector(16,16,16), sk_bullsquid_dmg_whip.GetFloat(), DMG_CLUB | DMG_ALWAYSGIB );
 			if ( pHurt ) 
 			{
 				Vector right, up;
@@ -518,7 +520,7 @@ int CNPC_Bullsquid::RangeAttack1Conditions( float flDot, float flDist )
 		return ( COND_NONE );
 	}
 
-	if ( flDist > 85 && flDist <= 784 && flDot >= 0.5 && gpGlobals->curtime >= m_flNextSpitTime )
+	if ( flDist > 64 && flDist <= 784 && flDot >= 0.5 && gpGlobals->curtime >= m_flNextSpitTime )
 	{
 		if ( GetEnemy() != NULL )
 		{
@@ -593,14 +595,20 @@ void CNPC_Bullsquid::RemoveIgnoredConditions( void )
 	{
 		// haven't been hurt in 20 seconds, so let the squid care about stink. 
 		ClearCondition( COND_SMELL );
+		ClearCondition( COND_SQUID_SMELL_FOOD );
 	}
 
 	if ( GetEnemy() != NULL )
 	{
 		// ( Unless after a tasty headcrab, yumm ^_^ )
 		if ( FClassnameIs( GetEnemy(), "monster_headcrab" ) )
+		{
 			 ClearCondition( COND_SMELL );
+			 ClearCondition( COND_SQUID_SMELL_FOOD );
+		}
 	}
+
+	BaseClass::RemoveIgnoredConditions();
 }
 
 Disposition_t CNPC_Bullsquid::IRelationType( CBaseEntity *pTarget )
@@ -953,7 +961,7 @@ void CNPC_Bullsquid::RunTask ( const Task_t *pTask )
 			{
 				Vector	vecFacing = ( GetEnemy()->GetAbsOrigin() - GetAbsOrigin() );
 				VectorNormalize( vecFacing );
-				GetMotor()->SetIdealYaw( vecFacing );
+				GetMotor()->SetIdealYawAndUpdate( vecFacing );
 			}
 
 			if ( IsSequenceFinished() )
@@ -1153,11 +1161,10 @@ AI_BEGIN_CUSTOM_NPC( monster_bullchicken, CNPC_Bullsquid )
 		"		TASK_WAIT_FOR_MOVEMENT			0"
 		"	"
 		"	Interrupts"
-		"		COND_LIGHT_DAMAGE"
-		"		COND_HEAVY_DAMAGE"
 		"		COND_NEW_ENEMY"
 		"		COND_ENEMY_DEAD"
-		"		COND_SMELL"
+		"		COND_SQUID_SMELL_FOOD"
+		"		COND_HEAR_DANGER"
 		"		COND_CAN_RANGE_ATTACK1"
 		"		COND_CAN_MELEE_ATTACK1"
 		"		COND_CAN_MELEE_ATTACK2"

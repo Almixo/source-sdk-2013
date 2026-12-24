@@ -178,7 +178,7 @@ void CNPC_HAssassin::Spawn()
 	m_nRenderMode		= kRenderTransTexture;
 
 	CapabilitiesClear();
-	CapabilitiesAdd( bits_CAP_MOVE_GROUND );
+	CapabilitiesAdd( bits_CAP_MOVE_GROUND | bits_CAP_DOORS_GROUP );
 	CapabilitiesAdd( bits_CAP_INNATE_RANGE_ATTACK1 | bits_CAP_INNATE_RANGE_ATTACK2 | bits_CAP_INNATE_MELEE_ATTACK1 );
 
 	NPCInit();
@@ -193,11 +193,13 @@ void CNPC_HAssassin::Precache()
 
 	PrecacheModel("models/hassassin.mdl");
 
-	UTIL_PrecacheOther( "npc_handgrenade" );
+	UTIL_PrecacheOther( "grenade_hand" );
 
 	PrecacheScriptSound( "HAssassin.Shot" );
 	PrecacheScriptSound( "HAssassin.Beamsound" );
 	PrecacheScriptSound( "HAssassin.Footstep" );
+
+	BaseClass::Precache();
 }
 
 int CNPC_HAssassin::GetSoundInterests( void )
@@ -222,18 +224,14 @@ int CNPC_HAssassin::MeleeAttack1Conditions ( float flDot, float flDist )
 	{
 		trace_t	tr;
 
-		Vector vecMin = Vector( random->RandomFloat( 0, -64), random->RandomFloat( 0, -64 ), 0 );
-		Vector vecMax = Vector( random->RandomFloat( 0, 64), random->RandomFloat( 0, 64 ), 160 );
-
 		Vector vecDest = GetAbsOrigin() + Vector( random->RandomFloat( -64, 64), random->RandomFloat( -64, 64 ), 160 );
 
-		UTIL_TraceHull( GetAbsOrigin() + Vector( 0, 0, 36 ), GetAbsOrigin() + Vector( 0, 0, 36 ), vecMin, vecMax, MASK_SOLID, this, COLLISION_GROUP_NONE, &tr );
-
-		//NDebugOverlay::Box( GetAbsOrigin() + Vector( 0, 0, 36 ), vecMin, vecMax, 0,0, 255, 0, 2.0 );
+		// make sure we can actually make the jump
+		UTIL_TraceHull( GetAbsOrigin() + Vector( 0, 0, 36 ), vecDest + Vector( 0, 0, 36 ), Vector( -16, -16, -36 ), Vector( 16, 16, 36 ), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
 
 		if ( tr.startsolid || tr.fraction < 1.0)
 		{
-			return COND_TOO_CLOSE_TO_ATTACK;
+			return COND_NONE;
 		}
 
 		float flGravity = GetCurrentGravity();
@@ -349,7 +347,7 @@ void CNPC_HAssassin::RunTask ( const Task_t *pTask )
 	switch ( pTask->iTask )
 	{
 	case TASK_ASSASSIN_FALL_TO_GROUND:
-		GetMotor()->SetIdealYawAndUpdate( GetEnemyLKP() );
+		GetMotor()->SetIdealYawToTargetAndUpdate( GetEnemyLKP() );
 
 		if ( IsSequenceFinished() )
 		{
@@ -445,10 +443,8 @@ int CNPC_HAssassin::SelectSchedule ( void )
 				{
 					//Msg("jump\n");
 					// jump or jump/shoot
-					if ( m_NPCState == NPC_STATE_COMBAT )
-						return SCHED_ASSASSIN_JUMP;
-					else
-						return SCHED_ASSASSIN_JUMP_ATTACK;
+					// already in the air, don't play the takeoff again
+					return SCHED_ASSASSIN_JUMP_ATTACK;
 				}
 			}
 
@@ -609,7 +605,7 @@ void CNPC_HAssassin::Shoot ( void )
 	DoMuzzleFlash();
 
 	VectorAngles( vecShootDir, vAngles );
-	SetPoseParameter( "shoot", vecShootDir.x );
+	SetPoseParameter( "shoot", -UTIL_AngleDiff( vAngles.x, 0 ) );
 
 	m_cAmmoLoaded--;
 }
@@ -642,8 +638,8 @@ int CNPC_HAssassin::TranslateSchedule ( int scheduleType )
 			return SCHED_ASSASSIN_HIDE;
 
 		break;
-	//case SCHED_CHASE_ENEMY:
-	//	return SCHED_ASSASSIN_HUNT;
+	case SCHED_CHASE_ENEMY:
+		return SCHED_ASSASSIN_HUNT;
 
 	case SCHED_MELEE_ATTACK1:
 
@@ -738,7 +734,7 @@ AI_BEGIN_CUSTOM_NPC( monster_human_assassin, CNPC_HAssassin )
 		"	Tasks"
 		"		TASK_STOP_MOVING		0"
 		"		TASK_RANGE_ATTACK1		0"
-		"		TASK_SET_FAIL_SCHEDULE	SCHEDULE:SCHED_ASSASSIN_JUMP"
+		"		TASK_SET_FAIL_SCHEDULE	SCHEDULE:SCHED_ASSASSIN_JUMP_ATTACK"
 		"		TASK_SET_SCHEDULE		SCHEDULE:SCHED_TAKE_COVER_FROM_ENEMY"
 		"	"
 		"	Interrupts"
@@ -823,6 +819,7 @@ AI_BEGIN_CUSTOM_NPC( monster_human_assassin, CNPC_HAssassin )
 		"		COND_CAN_MELEE_ATTACK1"
 		"		COND_HEAR_DANGER"
 		"		COND_HEAR_PLAYER"
+		"		COND_PROVOKED"
 	)
 
 
@@ -864,8 +861,8 @@ AI_BEGIN_CUSTOM_NPC( monster_human_assassin, CNPC_HAssassin )
 		"		TASK_WAIT				0.2"
 		"		TASK_FACE_ENEMY			0"
 		"		TASK_RANGE_ATTACK1		0"
-		"		TASK_SET_FAIL_SCHEDULE	SCHEDULE:SCHED_RANGE_ATTACK1"
-		"		TASK_FIND_COVER_FROM_ENEMY 0"
+		"		TASK_SET_FAIL_SCHEDULE	SCHEDULE:SCHED_RANGE_ATTACK2"
+		"		TASK_FIND_FAR_NODE_COVER_FROM_ENEMY	384"
 		"		TASK_RUN_PATH 0"
 		"		TASK_WAIT_FOR_MOVEMENT 0"
 		"		TASK_REMEMBER			MEMORY:INCOVER"

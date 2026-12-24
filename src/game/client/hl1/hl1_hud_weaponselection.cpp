@@ -51,7 +51,7 @@ private:
 	C_BaseCombatWeapon *FindNextWeaponInWeaponSelection(int iCurrentSlot, int iCurrentPosition);
 	C_BaseCombatWeapon *FindPrevWeaponInWeaponSelection(int iCurrentSlot, int iCurrentPosition);
 
-	void FastWeaponSwitch( int iWeaponSlot );
+	bool FastWeaponSwitch( int iWeaponSlot );
 
 	void				DrawAmmoBar( C_BaseCombatWeapon *pWeapon, int x, int y, int nWidth, int nHeight );
 	int					DrawBar( int x, int y, int width, int height, float f );
@@ -158,7 +158,7 @@ void CHudWeaponSelection::Paint()
 			for ( int slotpos = 0; slotpos < MAX_WEAPON_POSITIONS; slotpos++ )
 			{
 				C_BaseCombatWeapon *pWeapon = GetWeaponInSlot( i, slotpos );
-				if ( !pWeapon )
+				if ( !pWeapon || !pWeapon->GetSpriteActive() )
 					continue;
 
 				// icons use old system, drawing in screen space
@@ -458,11 +458,8 @@ void CHudWeaponSelection::CycleToNextWeapon( void )
 	{
 		SetSelectedWeapon( pNextWeapon );
 
-		if( hud_fastswitch.GetInt() > 0 )
-		{
-			SelectWeapon();
-		}
-		else if ( !IsInSelectionMode() )
+		// with hud_fastswitch the base command handler selects it and closes the menu
+		if ( !IsInSelectionMode() )
 		{
 			OpenSelection();
 		}
@@ -512,11 +509,8 @@ void CHudWeaponSelection::CycleToPrevWeapon( void )
 	{
 		SetSelectedWeapon( pNextWeapon );
 
-		if( hud_fastswitch.GetInt() > 0 )
-		{
-			SelectWeapon();
-		}
-		else if ( !IsInSelectionMode() )
+		// with hud_fastswitch the base command handler selects it and closes the menu
+		if ( !IsInSelectionMode() )
 		{
 			OpenSelection();
 		}
@@ -571,12 +565,9 @@ void CHudWeaponSelection::SelectWeaponSlot( int iSlot )
 	if ( pPlayer->IsAllowedToSwitchWeapons() == false )
 		return;
 
-	// do a fast switch if set
-	if ( hud_fastswitch.GetBool() )
-	{
-		FastWeaponSwitch( iSlot );
+	// do a fast switch if set and there's nothing to choose between
+	if ( hud_fastswitch.GetBool() && FastWeaponSwitch( iSlot ) )
 		return;
-	}
 
 	int slotPos = 0;
 	C_BaseCombatWeapon *pActiveWeapon = GetSelectedWeapon();
@@ -598,12 +589,7 @@ void CHudWeaponSelection::SelectWeaponSlot( int iSlot )
 	{
 		SetSelectedWeapon( pActiveWeapon );
 		
-		if( hud_fastswitch.GetInt() > 0 )
-		{
-			// only one active item in bucket, so change directly to weapon
-			SelectWeapon();
-		}
-		else if ( !IsInSelectionMode() )
+		if ( !IsInSelectionMode() )
 		{
 			// open the weapon selection
 			OpenSelection();
@@ -614,46 +600,29 @@ void CHudWeaponSelection::SelectWeaponSlot( int iSlot )
 }
 
 //-----------------------------------------------------------------------------
-// Purpose: Opens the next weapon in the slot
+// Purpose: Switches straight to the weapon if it's the only one in the slot
 //-----------------------------------------------------------------------------
-void CHudWeaponSelection::FastWeaponSwitch( int iWeaponSlot )
+bool CHudWeaponSelection::FastWeaponSwitch( int iWeaponSlot )
 {
-	// get the slot the player's weapon is in
-	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-	if ( !pPlayer )
-		return;
+	// already browsing this slot
+	C_BaseCombatWeapon *pSelected = GetSelectedWeapon();
+	if ( IsInSelectionMode() && pSelected && pSelected->GetSlot() == iWeaponSlot )
+		return false;
 
-	// see where we should start selection
-	int iPosition = -1;
-	C_BaseCombatWeapon *pActiveWeapon = pPlayer->GetActiveWeapon();
-	if ( pActiveWeapon && pActiveWeapon->GetSlot() == iWeaponSlot )
+	C_BaseCombatWeapon *pWeapon = GetNextActivePos( iWeaponSlot, 0 );
+	if ( !pWeapon || GetNextActivePos( iWeaponSlot, pWeapon->GetPosition() + 1 ) )
+		return false;
+
+	// select the new weapon
+	::input->MakeWeaponSelection( pWeapon );
+
+	if ( IsInSelectionMode() )
 	{
-		// start after this weapon
-		iPosition = pActiveWeapon->GetPosition();
+		m_hSelectedWeapon = NULL;
+		HideSelection();
 	}
 
-	C_BaseCombatWeapon *pNextWeapon = NULL;
-
-	// search for the weapon after the current one
-	pNextWeapon = FindNextWeaponInWeaponSelection(iWeaponSlot, iPosition);
-	// make sure it's in the same bucket
-	if ( !pNextWeapon || pNextWeapon->GetSlot() != iWeaponSlot )
-	{
-		// just look for any weapon in this slot
-		pNextWeapon = FindNextWeaponInWeaponSelection(iWeaponSlot, -1);
-	}
-
-	// see if we found a weapon that's different from the current and in the selected slot
-	if ( pNextWeapon && pNextWeapon != pActiveWeapon && pNextWeapon->GetSlot() == iWeaponSlot )
-	{
-		// select the new weapon
-		::input->MakeWeaponSelection( pNextWeapon );
-	}
-	else if ( pNextWeapon != pActiveWeapon )
-	{
-		// error sound
-		pPlayer->EmitSound( "Player.DenyWeaponSelection" );
-	}
+	return true;
 }
 
 C_BaseCombatWeapon *CHudWeaponSelection::GetNextActivePos( int iSlot, int iSlotPos )

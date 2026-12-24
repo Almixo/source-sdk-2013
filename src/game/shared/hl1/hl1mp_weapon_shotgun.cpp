@@ -52,6 +52,7 @@ public:
 	bool Reload( void );
 	void FillClip( void );
 	void WeaponIdle( void );
+	void ItemPostFrame( void );
 	void PrimaryAttack( void );
 	void SecondaryAttack( void );
 	void DryFire( void );
@@ -149,14 +150,14 @@ void CWeaponShotgun::PrimaryAttack( void )
 
 	if ( g_pGameRules->IsMultiplayer() )
 	{
-		FireBulletsInfo_t info( 4, vecSrc, vecAiming, VECTOR_CONE_DM_SHOTGUN, MAX_TRACE_LENGTH, m_iPrimaryAmmoType );
+		FireBulletsInfo_t info( 4, vecSrc, vecAiming, VECTOR_CONE_DM_SHOTGUN, 2048, m_iPrimaryAmmoType );
 		info.m_pAttacker = pPlayer;
 
 		pPlayer->FireBullets( info );
 	}
 	else
 	{
-		FireBulletsInfo_t info( 6, vecSrc, vecAiming, VECTOR_CONE_10DEGREES, MAX_TRACE_LENGTH, m_iPrimaryAmmoType );
+		FireBulletsInfo_t info( 6, vecSrc, vecAiming, VECTOR_CONE_10DEGREES, 2048, m_iPrimaryAmmoType );
 		info.m_pAttacker = pPlayer;
 
 		pPlayer->FireBullets( info );
@@ -173,7 +174,6 @@ void CWeaponShotgun::PrimaryAttack( void )
 	pPlayer->ViewPunch( QAngle( -5, 0, 0 ) );
 
 //	CSoundEnt::InsertSound( SOUND_COMBAT, GetAbsOrigin(), 600, 0.2 );
-	WeaponSound( SINGLE );
 
 	if ( !m_iClip1 && pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) <= 0 )
 	{
@@ -238,7 +238,7 @@ void CWeaponShotgun::SecondaryAttack( void )
 	// Fire the bullets
 	if ( g_pGameRules->IsMultiplayer() )
 	{
-		FireBulletsInfo_t info( 8, vecSrc, vecAiming, VECTOR_CONE_DM_DOUBLESHOTGUN, MAX_TRACE_LENGTH, m_iPrimaryAmmoType );
+		FireBulletsInfo_t info( 8, vecSrc, vecAiming, VECTOR_CONE_DM_DOUBLESHOTGUN, 2048, m_iPrimaryAmmoType );
 		info.m_pAttacker = pPlayer;
 
 		pPlayer->FireBullets( info );
@@ -247,7 +247,7 @@ void CWeaponShotgun::SecondaryAttack( void )
 	}
 	else
 	{
-		FireBulletsInfo_t info( 12, vecSrc, vecAiming, VECTOR_CONE_10DEGREES, MAX_TRACE_LENGTH, m_iPrimaryAmmoType );
+		FireBulletsInfo_t info( 12, vecSrc, vecAiming, VECTOR_CONE_10DEGREES, 2048, m_iPrimaryAmmoType );
 
 		pPlayer->FireBullets( info );
 //		pPlayer->FireBullets( 12, vecSrc, vecAiming, VECTOR_CONE_10DEGREES, MAX_TRACE_LENGTH, m_iPrimaryAmmoType, 0 );
@@ -266,7 +266,6 @@ void CWeaponShotgun::SecondaryAttack( void )
 #endif
 
 //	CSoundEnt::InsertSound( SOUND_COMBAT, GetAbsOrigin(), 800, 0.2 );
-	WeaponSound( SINGLE );
 
 	if ( !m_iClip1 && pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) <= 0 )
 	{
@@ -276,7 +275,7 @@ void CWeaponShotgun::SecondaryAttack( void )
 
 	if ( m_iClip1 > 0 )
 	{
-		m_flPumpTime = gpGlobals->curtime + 1;
+		m_flPumpTime = gpGlobals->curtime + 0.95;
 	}
 
 	m_fInSpecialReload = 0;
@@ -358,6 +357,20 @@ void CWeaponShotgun::DryFire( void )
 }
 
 
+void CWeaponShotgun::ItemPostFrame( void )
+{
+	// Checked here rather than in WeaponIdle so the pump is heard while attack is held
+	if ( m_flPumpTime && m_flPumpTime < gpGlobals->curtime )
+	{
+		// play pumping sound
+		WeaponSound( SPECIAL1 );
+		m_flPumpTime = 0;
+	}
+
+	BaseClass::ItemPostFrame();
+}
+
+
 void CWeaponShotgun::WeaponIdle( void )
 {
 	CBasePlayer *pPlayer = ToBasePlayer( GetOwner() );
@@ -366,13 +379,6 @@ void CWeaponShotgun::WeaponIdle( void )
 		return;
 
 	pPlayer->GetAutoaimVector( AUTOAIM_10DEGREES );
-
-	if ( m_flPumpTime && m_flPumpTime < gpGlobals->curtime )
-	{
-		// play pumping sound
-		WeaponSound( SPECIAL1 );
-		m_flPumpTime = 0;
-	}
 
 	if ( HasWeaponIdleTimeElapsed() )
 	{

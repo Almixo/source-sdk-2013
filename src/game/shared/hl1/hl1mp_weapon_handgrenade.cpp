@@ -240,8 +240,8 @@ END_NETWORK_TABLE()
 
 BEGIN_PREDICTION_DATA( CWeaponHandGrenade )
 #ifdef CLIENT_DLL
-	DEFINE_PRED_FIELD( m_flStartThrow, FIELD_INTEGER, FTYPEDESC_INSENDTABLE ),
-	DEFINE_PRED_FIELD( m_flReleaseThrow, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_flStartThrow, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_flReleaseThrow, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
 #endif
 END_PREDICTION_DATA()
 
@@ -324,9 +324,9 @@ void CWeaponHandGrenade::WeaponIdle( void )
 		AngleVectors( angThrow, NULL, &vecRight, &vecUp );
 
 		if ( angThrow.x > 180 )	// player is pitching up
-			angThrow.x = -15 - ( 360 - angThrow.x ) * ( ( 90 - 10 ) / 90.0 );
+			angThrow.x = -10 - ( 360 - angThrow.x ) * ( ( 90 - 10 ) / 90.0 );
 		else					// player is pitching down
-			angThrow.x = -15 + angThrow.x * ( ( 90 + 10 ) / 90.0 );
+			angThrow.x = -10 + angThrow.x * ( ( 90 + 10 ) / 90.0 );
 
 		float flVel = ( 90 - angThrow.x ) * 4;
 		if ( flVel > 500 )

@@ -75,7 +75,7 @@ public:
 
 	void DyingThink( void );
 
-	void CrashTouch( CBaseEntity *pOther );
+	void CrashExplode( void );
 
 /*	
 	
@@ -167,8 +167,6 @@ BEGIN_DATADESC( CNPC_Osprey )
 
 	DEFINE_THINKFUNC( FindAllThink ),
 	DEFINE_THINKFUNC( DeployThink ),
-
-	DEFINE_ENTITYFUNC( CrashTouch ),
 	
 /*	DEFINE_FUNCTION ( HoverThink ),
 	DEFINE_FUNCTION ( DyingThink ),
@@ -199,7 +197,7 @@ void CNPC_Osprey::Spawn( void )
 
 	SetSequence( 0 );
 	ResetSequenceInfo( );
-	SetCycle( random->RandomInt( 0,0xFF ) );
+	SetCycle( random->RandomFloat( 0.0f, 1.0f ) );
 
 //	InitBoneControllers();
 
@@ -335,7 +333,11 @@ void CNPC_Osprey::InitializeRotorSound( void )
 	CSoundEnvelopeController &controller = CSoundEnvelopeController::GetController();
 
 	CPASAttenuationFilter filter( this );
-	m_pRotorSound = controller.SoundCreate( filter, entindex(), CHAN_STATIC, "Apache.RotorSpinup", 0.2 );
+	// the patch is saved, so don't make a second one after a restore
+	if ( !m_pRotorSound )
+	{
+		m_pRotorSound = controller.SoundCreate( filter, entindex(), CHAN_STATIC, "Apache.RotorSpinup", 0.2 );
+	}
 
 	BaseClass::InitializeRotorSound();
 }
@@ -347,7 +349,7 @@ void CNPC_Osprey::FindAllThink( void )
 	m_iUnits = 0;
 	while ( ( pEntity = gEntList.FindEntityByClassname( pEntity, "monster_human_grunt" ) ) != NULL)
 	{
-		if ( m_iUnits > MAX_CARRY )
+		if ( m_iUnits >= MAX_CARRY )
 			 break;
 
 		if (pEntity->IsAlive())
@@ -549,6 +551,13 @@ void CNPC_Osprey::DyingThink( void )
 	StudioFrameAdvance( );
 	SetNextThink( gpGlobals->curtime + 0.1f );
 
+	// didn't hit anything in time
+	if ( gpGlobals->curtime >= m_flCrashTime )
+	{
+		CrashExplode();
+		return;
+	}
+
 	if( gpGlobals->curtime > m_flNextCrashExplosion )
 	{
 		CPASFilter filter( GetAbsOrigin() );
@@ -620,7 +629,7 @@ void CNPC_Osprey::DyingThink( void )
 
 }
 
-void CNPC_Osprey::CrashTouch( CBaseEntity *pOther )
+void CNPC_Osprey::CrashExplode( void )
 {
 	Vector vecSize = Vector( 120, 120, 30 );
 	CPVSFilter filter( GetAbsOrigin() );
@@ -640,7 +649,7 @@ void CNPC_Osprey::CrashTouch( CBaseEntity *pOther )
 		m_hRightSmoke = NULL;
 	}
 
-	BaseClass::CrashTouch( pOther );
+	BaseClass::CrashExplode();
 }
 
 //------------------------------------------------------------------------------
@@ -670,6 +679,7 @@ BEGIN_DATADESC( CBaseHelicopter )
 
 	DEFINE_FIELD( m_angleVelocity, FIELD_FLOAT ),
 	DEFINE_FIELD( m_flNextCrashExplosion, FIELD_TIME ),
+	DEFINE_FIELD( m_flCrashTime, FIELD_TIME ),
 
 	DEFINE_FIELD( m_flMaxSpeed,		FIELD_FLOAT ),
 	DEFINE_FIELD( m_flMaxSpeedFiring,	FIELD_FLOAT ),
@@ -698,6 +708,7 @@ END_SEND_TABLE()
 //------------------------------------------------------------------------------
 void CBaseHelicopter::Precache( void )
 {
+	PrecacheSound( "weapons/mortarhit.wav" );
 }
 
 
@@ -820,7 +831,7 @@ void CBaseHelicopter::Hunt( void )
 
 			if (FVisible( GetEnemy() ))
 			{
-				if (m_flLastSeen < gpGlobals->curtime - 2)
+				if (m_flLastSeen < gpGlobals->curtime - 5)
 				{
 					m_flPrevSeen = gpGlobals->curtime;
 				}
@@ -1273,22 +1284,34 @@ void CBaseHelicopter::CrashTouch( CBaseEntity *pOther )
 	// only crash if we hit something solid
 	if ( pOther->GetSolid() == SOLID_BSP) 
 	{
-		SetTouch( NULL );
-		SetNextThink( gpGlobals->curtime );
-
-		CPASFilter filter( GetAbsOrigin() );
-		for (int i = 0; i < 5; i++)
-		{
-			Vector pos = GetAbsOrigin();
-
-			pos.x += random->RandomFloat( -150, 150 );
-			pos.y += random->RandomFloat( -150, 150 );
-			pos.z += random->RandomFloat( -150, -50 );
-			te->Explosion( filter, MIN( 0.99, i * 0.2 ),	&pos, g_sModelIndexFireball,	10, 15, TE_EXPLFLAG_NONE, 100, 0 );
-		}
-
-		UTIL_Remove( this );
+		CrashExplode();
 	}
+}
+
+
+//------------------------------------------------------------------------------
+// Purpose : The wreck blows up, hurting everything around it, and is removed
+//------------------------------------------------------------------------------
+void CBaseHelicopter::CrashExplode( void )
+{
+	SetTouch( NULL );
+	SetThink( NULL );
+
+	CPASFilter filter( GetAbsOrigin() );
+	for (int i = 0; i < 5; i++)
+	{
+		Vector pos = GetAbsOrigin();
+
+		pos.x += random->RandomFloat( -150, 150 );
+		pos.y += random->RandomFloat( -150, 150 );
+		pos.z += random->RandomFloat( -150, -50 );
+		te->Explosion( filter, MIN( 0.99, i * 0.2 ),	&pos, g_sModelIndexFireball,	10, 15, TE_EXPLFLAG_NONE, 100, 0 );
+	}
+
+	EmitSound( "weapons/mortarhit.wav" );
+	RadiusDamage( CTakeDamageInfo( this, this, 300, DMG_BLAST ), GetAbsOrigin(), 750, CLASS_NONE, NULL );
+
+	UTIL_Remove( this );
 }
 
 
@@ -1420,6 +1443,8 @@ void CBaseHelicopter::Event_Killed( const CTakeDamageInfo &info )
 	SetTouch( &CBaseHelicopter::CrashTouch );
 
 	m_flNextCrashExplosion = gpGlobals->curtime + 0.0f;
+	m_flCrashTime = gpGlobals->curtime + GetCrashDelay();
+	StopLoopingSounds();
 
 	SetNextThink( gpGlobals->curtime + 0.1f );
 	m_iHealth = 0;

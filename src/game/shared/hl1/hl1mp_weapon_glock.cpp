@@ -68,6 +68,7 @@ CWeaponGlock::CWeaponGlock( void )
 {
 	m_bReloadsSingly	= false;
 	m_bFiresUnderwater	= true;
+	m_bAltFiresUnderwater = true;
 }
 
 

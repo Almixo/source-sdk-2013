@@ -596,23 +596,6 @@ Vector CNPC_Houndeye::WriteBeamColor ( void )
 	return Vector ( bRed, bGreen, bBlue );
 }
 
-bool CNPC_Houndeye::ShouldGoToIdleState( void )
-{
-	if ( m_pSquad )
-	{
-		AISquadIter_t iter;
-		for (CAI_BaseNPC *pMember = m_pSquad->GetFirstMember( &iter ); pMember; pMember = m_pSquad->GetNextMember( &iter ) )
-		{
-			if ( pMember != this && pMember->GetHintNode() && pMember->GetHintNode()->HintType() != NO_NODE )
-				 return true;
-		}
-
-		return true;
-	}
-
-	return true;
-}
-
 bool CNPC_Houndeye::FValidateHintType ( CAI_Hint *pHint )
 {
 	switch( pHint->HintType() )
@@ -651,7 +634,7 @@ void CNPC_Houndeye::SetActivity ( Activity NewActivity )
 		// play pissed idle.
 		iSequence = LookupSequence( "madidle" );
 
-		SetActivity( NewActivity ); // Go ahead and set this so it doesn't keep trying when the anim is not present
+		BaseClass::SetActivity( NewActivity ); // Go ahead and set this so it doesn't keep trying when the anim is not present
 	
 		// In case someone calls this with something other than the ideal activity
 		SetIdealActivity( GetActivity() );
@@ -764,55 +747,6 @@ void CNPC_Houndeye::RunTask ( const Task_t *pTask )
 			{
 				TaskComplete();
 			}
-			break;
-		}
-	case TASK_RANGE_ATTACK1:
-		{
-			m_nSkin = random->RandomInt(0, HOUNDEYE_EYE_FRAMES - 1);
-
-			float idealYaw;
-			idealYaw = UTIL_VecToYaw( GetNavigator()->GetGoalPos() );
-			GetMotor()->SetIdealYawAndUpdate( idealYaw );
-			
-			float life;
-			life = ((255 - GetCycle()) / ( m_flPlaybackRate * m_flPlaybackRate));
-			if (life < 0.1)
-			{
-				life = 0.1;
-			}
-
-		/*	MessageBegin( MSG_PAS, SVC_TEMPENTITY, GetAbsOrigin() );
-				WRITE_BYTE(  TE_IMPLOSION);
-				WRITE_COORD( GetAbsOrigin().x);
-				WRITE_COORD( GetAbsOrigin().y);
-				WRITE_COORD( GetAbsOrigin().z + 16);
-				WRITE_BYTE( 50 * life + 100);  // radius
-				WRITE_BYTE( pev->frame / 25.0 ); // count
-				WRITE_BYTE( life * 10 ); // life
-			MessageEnd();*/
-
-			//NDebugOverlay::Line( temp, GetEnemy()->BodyTarget( vec3_origin ), 255, 0, 0, false, 1.0f );
-
-			Vector vecOrg = this->GetAbsOrigin();
-			vecOrg.z += 16;
-
-			Vector FUCKOFF = vecOrg;
-
-			FUCKOFF.z += 128;
-
-			//R_Implosion( vecOrg, 50 * life + 100, 100, life * 10 );
-
-			UTIL_Tracer( vecOrg, FUCKOFF, 0, TRACER_DONT_USE_ATTACHMENT, 15 );
-
-			NDebugOverlay::Line( vecOrg, FUCKOFF, 255, 0, 0, true, 0.1f );
-
-			
-			if ( IsSequenceFinished() )
-			{
-				//SonicAttack(); 
-				TaskComplete();
-			}
-
 			break;
 		}
 	default:
@@ -1061,7 +995,8 @@ int CNPC_Houndeye::SquadRecruit( int searchRadius, int maxMembers )
 		char szSquadName[64];
 		Q_snprintf( szSquadName, sizeof( szSquadName ), "squad%d\n", s_iSquadIndex );
 
-		m_SquadName = MAKE_STRING( szSquadName );
+		// Must be pooled, the buffer goes away when we return
+		m_SquadName = AllocPooledString( szSquadName );
 
 		while ( ( pEntity = gEntList.FindEntityInSphere( pEntity, GetAbsOrigin(), searchRadius ) ) != NULL && squadCount < maxMembers )
 		{
@@ -1102,6 +1037,11 @@ int CNPC_Houndeye::SquadRecruit( int searchRadius, int maxMembers )
 		if ( squadCount > 1 )
 		{
 			s_iSquadIndex++;
+		}
+		else
+		{
+			// Nobody to recruit, don't join whoever gets this name next
+			m_SquadName = NULL_STRING;
 		}
 	}
 
@@ -1266,7 +1206,7 @@ AI_BEGIN_CUSTOM_NPC( monster_houndeye, CNPC_Houndeye )
 		"		TASK_STOP_MOVING			0"
 		"		TASK_HOUND_OPEN_EYE			0"
 		"		TASK_WAIT_RANDOM			2.5"
-		"		TASK_PLAY_SEQUENCE			ACT_STAND"
+		"		TASK_PLAY_SEQUENCE			ACTIVITY:ACT_STAND"
 		"		TASK_HOUND_WAKE_UP			0"
 		"	"
 		"	Interrupts"
@@ -1281,7 +1221,7 @@ AI_BEGIN_CUSTOM_NPC( monster_houndeye, CNPC_Houndeye )
 
 		"	Tasks"
 		"		TASK_HOUND_OPEN_EYE			0"
-		"		TASK_PLAY_SEQUENCE			ACT_HOP"
+		"		TASK_PLAY_SEQUENCE			ACTIVITY:ACT_HOP"
 		"		TASK_FACE_IDEAL				0"
 		"		TASK_HOUND_WAKE_UP			0"
 		"	"
@@ -1338,7 +1278,7 @@ AI_BEGIN_CUSTOM_NPC( monster_houndeye, CNPC_Houndeye )
 		"	Tasks"
 		"		TASK_STOP_MOVING			0"
 		"		TASK_HOUND_THREAT_DISPLAY	0"
-		"		TASK_WAIT_FACE_ENEMY		1"
+		"		TASK_WAIT_FACE_ENEMY		2"
 		"		TASK_SET_ACTIVITY			ACTIVITY:ACT_IDLE"
 		"		TASK_WAIT_PVS				0"
 		"	"

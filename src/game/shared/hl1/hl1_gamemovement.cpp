@@ -59,6 +59,8 @@ bool CHL1GameMovement::CheckJumpButton( void )
 			mv->m_vecVelocity[2] = 100;
 		else if (m_pHL1Player->GetWaterType() == CONTENTS_SLIME)
 			mv->m_vecVelocity[2] = 80;
+		else	// lava
+			mv->m_vecVelocity[2] = 50;
 		
 		// play swiming sound
 		if ( m_pHL1Player->m_flSwimSoundTime <= 0 )
@@ -83,6 +85,14 @@ bool CHL1GameMovement::CheckJumpButton( void )
 
 	// In the air now.
 	SetGroundEntity( NULL );
+
+	// Only allow bunny jumping up to 1.7x the maxspeed setting
+	float flMaxScaledSpeed = 1.7f * mv->m_flMaxSpeed;
+	float flSpeed = mv->m_vecVelocity.Length();
+	if ( flMaxScaledSpeed > 0.0f && flSpeed > flMaxScaledSpeed )
+	{
+		mv->m_vecVelocity *= ( flMaxScaledSpeed / flSpeed ) * 0.65f;
+	}
 
 	Vector vecOrigin = mv->GetAbsOrigin();
 	
@@ -118,28 +128,30 @@ bool CHL1GameMovement::CheckJumpButton( void )
 			m_pHL1Player->m_Local.m_vecPunchAngle.Set( PITCH, -5 );
 
 			mv->m_vecVelocity = m_vecForward * PLAYER_LONGJUMP_SPEED * 1.6;
-			mv->m_vecVelocity.z = sqrt(2 * 800 * 70.0);
+			mv->m_vecVelocity.z = sqrt(2 * 800 * 56.0);
 		}
 		else
 		{
-			mv->m_vecVelocity[2] = flGroundFactor * sqrt(2 * 800 * 56.0);  // 2 * gravity * height
+			mv->m_vecVelocity[2] = flGroundFactor * sqrt(2 * 800 * 45.0);  // 2 * gravity * height
 		}
 	}
 	else
 	{
-		mv->m_vecVelocity[2] += flGroundFactor * sqrt(2 * 800 * 56.0);  // 2 * gravity * height
+		mv->m_vecVelocity[2] = flGroundFactor * sqrt(2 * 800 * 45.0);  // 2 * gravity * height
 	}
 	FinishGravity();
 
 	mv->m_outWishVel.z += mv->m_vecVelocity[2] - startz;
 	mv->m_outStepHeight += 0.1f;
 	
-	if ( gpGlobals->maxClients > 1 )
+	// the player is only a multiplayer one under multiplayer rules, regardless of maxClients
 #ifdef CLIENT_DLL
-		(dynamic_cast<C_HL1MP_Player*>(m_pHL1Player))->DoAnimationEvent( PLAYERANIMEVENT_JUMP );
+	C_HL1MP_Player *pMPPlayer = dynamic_cast<C_HL1MP_Player*>(m_pHL1Player);
 #else
-		(dynamic_cast<CHL1MP_Player*>(m_pHL1Player))->DoAnimationEvent( PLAYERANIMEVENT_JUMP );
+	CHL1MP_Player *pMPPlayer = dynamic_cast<CHL1MP_Player*>(m_pHL1Player);
 #endif
+	if ( pMPPlayer )
+		pMPPlayer->DoAnimationEvent( PLAYERANIMEVENT_JUMP );
 
 	// Flag that we jumped.
 	mv->m_nOldButtons |= IN_JUMP;	// don't jump again until released
@@ -281,7 +293,6 @@ void CHL1GameMovement::Duck( void )
 {
 	int buttonsChanged	= ( mv->m_nOldButtons ^ mv->m_nButtons );	// These buttons have changed this frame
 	int buttonsPressed	=  buttonsChanged & mv->m_nButtons;			// The changed ones still down are "pressed"
-	int buttonsReleased	=  buttonsChanged & mv->m_nOldButtons;		// The changed ones which were previously down are "released"
 
 	// Check to see if we are in the air.
 	bool bInAir = ( player->GetGroundEntity() == NULL );
@@ -347,40 +358,25 @@ void CHL1GameMovement::Duck( void )
 			// NOTE: When not onground, you can always unduck
 			if ( player->m_Local.m_bAllowAutoMovement || bInAir )
 			{
-				if ( ( buttonsReleased & IN_DUCK ) && bInDuck )
-				{
-					// Use 1 second so super long jump will work
-					player->m_Local.m_flDucktime = GAMEMOVEMENT_DUCK_TIME;
-				}
-
-				// Check to see if we are capable of unducking.
+				// Unduck at once, as GoldSrc does. A timed transition leaves the small hull with a
+				// standing view when duck is tapped repeatedly.
 				if ( CanUnduck() )
 				{
-					// or unducking
-  					if ( ( player->m_Local.m_bDucking || player->m_Local.m_bDucked ) )
+					if ( bInDuck || player->m_Local.m_bDucked )
 					{
-						float flDuckMilliseconds = max( 0.0f, GAMEMOVEMENT_DUCK_TIME - (float)player->m_Local.m_flDucktime );
-						float flDuckSeconds = flDuckMilliseconds / GAMEMOVEMENT_DUCK_TIME;
-						
-						// Finish ducking immediately if duck time is over or not on ground
-						if ( flDuckSeconds > TIME_TO_UNDUCK || ( bInAir ) )
-						{
-							FinishUnDuck();
-						}
-						else
-						{
-							// Calc parametric time
-							float flDuckFraction = SimpleSpline( 1.0f - ( flDuckSeconds / TIME_TO_UNDUCK ) );
-							SetDuckedEyeOffset( flDuckFraction );
-							player->m_Local.m_bDucking = true;
-						}
+						FinishUnDuck();
+					}
+					else
+					{
+						// released before we ever got down, the hull and origin are unchanged
+						player->m_Local.m_bDucking = false;
+						player->m_Local.m_flDucktime = 0;
+						SetDuckedEyeOffset( 0.0f );
 					}
 				}
 				else
 				{
-					// Still under something where we can't unduck, so make sure we reset this timer so
-					//  that we'll unduck once we exit the tunnel, etc.
-					player->m_Local.m_flDucktime = GAMEMOVEMENT_DUCK_TIME;
+					// Still under something where we can't unduck, so stay down until there is room
 					SetDuckedEyeOffset( 1.0f );
 				}
 			}
@@ -411,11 +407,19 @@ void CHL1GameMovement::CheckParameters( void )
 		mv->m_flClientMaxSpeed = mv->m_flMaxSpeed;
 	}
 
-	CHL1_Player* pHL1Player = dynamic_cast<CHL1_Player*>(player);
-	if( pHL1Player && pHL1Player->IsPullingObject() )
+	// Holding +use on the ground (i.e. pulling something) slows you down
+	if ( player->GetGroundEntity() != NULL && ( mv->m_nButtons & IN_USE ) )
 	{
-		mv->m_flClientMaxSpeed = mv->m_flMaxSpeed * 0.5f;
+		mv->m_flMaxSpeed *= 1.0f / 3.0f;
 	}
 
 	BaseClass::CheckParameters();
+}
+
+float CHL1GameMovement::ClimbSpeed( void ) const
+{
+	if ( player->GetFlags() & FL_DUCKING )
+		return MAX_CLIMB_SPEED * 0.33333333f;
+
+	return MAX_CLIMB_SPEED;
 }

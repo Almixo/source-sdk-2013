@@ -320,7 +320,7 @@ void CHudDeathNotice::FireGameEvent( IGameEvent * event )
 	// Try and find the death identifier in the icon list
 	deathMsg.iconDeath = gHUD.GetIcon( fullkilledwith );
 
-	if ( !deathMsg.iconDeath || deathMsg.iSuicide )
+	if ( !deathMsg.iconDeath )
 	{
 		// Can't find it, so use the default skull & crossbones icon
 		deathMsg.iconDeath = m_iconD_skull;

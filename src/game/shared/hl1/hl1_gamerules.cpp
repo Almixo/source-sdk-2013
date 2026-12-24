@@ -86,7 +86,8 @@ ConVar sk_mp_dmg_multiplier ( "sk_mp_dmg_multiplier", "2.0" );
 //-----------------------------------------------------------------------------
 int	CHalfLife1::Damage_GetShowOnHud( void )
 {
-	int iDamage = (DMG_POISON | DMG_ACID | DMG_DISSOLVE/*DMG_FREEZE | DMG_SLOWFREEZE*/ | DMG_DROWN | DMG_BURN | DMG_SLOWBURN | DMG_NERVEGAS | DMG_RADIATION | DMG_SHOCK);
+	// HL1's DMG_FREEZE and DMG_SLOWFREEZE bits are DMG_VEHICLE and DMG_DISSOLVE here
+	int iDamage = (DMG_POISON | DMG_ACID | DMG_VEHICLE | DMG_DISSOLVE | DMG_DROWN | DMG_BURN | DMG_SLOWBURN | DMG_NERVEGAS | DMG_RADIATION | DMG_SHOCK);
 	return iDamage;
 }
 
@@ -154,6 +155,22 @@ int	CHalfLife1::Damage_GetShowOnHud( void )
 	//-----------------------------------------------------------------------------
 	// Purpose: Player has just spawned. Equip them.
 	//-----------------------------------------------------------------------------
+	float CHalfLife1::GetAmmoDamage( CBaseEntity *pAttacker, CBaseEntity *pVictim, int nAmmoType )
+	{
+		// 12mm has no player damage, but a player can be the attacker when using a func_tank
+		if ( nAmmoType == GetAmmoDef()->Index( "12mmRound" ) )
+			return GetAmmoDef()->NPCDamage( nAmmoType );
+
+		// grunts and sentries fire MP5 rounds, which have their own damage value but share the 9mm ammo type
+		if ( nAmmoType == GetAmmoDef()->Index( "9mmRound" ) && sk_npc_dmg_9mmAR_bullet.GetFloat() > 0.0f &&
+			( FClassnameIs( pAttacker, "monster_human_grunt" ) || FClassnameIs( pAttacker, "monster_sentry" ) ) )
+		{
+			return sk_npc_dmg_9mmAR_bullet.GetFloat();
+		}
+
+		return BaseClass::GetAmmoDamage( pAttacker, pVictim, nAmmoType );
+	}
+
 	void CHalfLife1::PlayerSpawn( CBasePlayer *pPlayer )
 	{
 	//	pPlayer->EquipSuit();
@@ -386,7 +403,7 @@ int	CHalfLife1::Damage_GetShowOnHud( void )
 		CBaseCombatCharacter::SetDefaultRelationship( CLASS_ALIEN_PREDATOR,		CLASS_ALIEN_PREY,		D_HT, 0 );
 		CBaseCombatCharacter::SetDefaultRelationship( CLASS_ALIEN_PREDATOR,		CLASS_ALIEN_MILITARY,	D_NU, 0 );
 		CBaseCombatCharacter::SetDefaultRelationship( CLASS_ALIEN_PREDATOR,		CLASS_ALIEN_MONSTER,	D_NU, 0 );
-		CBaseCombatCharacter::SetDefaultRelationship( CLASS_ALIEN_PREDATOR,		CLASS_ALIEN_PREDATOR,	D_NU, 0 );
+		CBaseCombatCharacter::SetDefaultRelationship( CLASS_ALIEN_PREDATOR,		CLASS_ALIEN_PREDATOR,	D_HT, 0 );
 		CBaseCombatCharacter::SetDefaultRelationship( CLASS_ALIEN_PREDATOR,		CLASS_HUMAN_MILITARY,	D_HT, 0 );
 		CBaseCombatCharacter::SetDefaultRelationship( CLASS_ALIEN_PREDATOR,		CLASS_MACHINE,			D_NU, 0 );
 		CBaseCombatCharacter::SetDefaultRelationship( CLASS_ALIEN_PREDATOR,		CLASS_ALIEN_BIOWEAPON,	D_NU, 0 );

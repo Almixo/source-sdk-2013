@@ -29,17 +29,12 @@ void GetBloodColorHL1( int bloodtype, unsigned char &r, unsigned char &g, unsign
 		g = 0;
 		b = 0;
 	}
-	else if ( bloodtype == BLOOD_COLOR_GREEN )
+	else if ( bloodtype == BLOOD_COLOR_GREEN || bloodtype == BLOOD_COLOR_YELLOW )
 	{
+		// HL1 has one alien blood color, green and yellow are the same
 		r = 195;
 		g = 195;
 		b = 0;
-	}
-	else if ( bloodtype == BLOOD_COLOR_YELLOW )
-	{
-		r = 0;
-		g = 195;
-		b = 195;
 	}
 }
 
@@ -110,7 +105,7 @@ void C_HL1Gib::ClientThink( void )
 	SetRenderMode( kRenderTransAlpha );
 	m_nRenderFX		= kRenderFxFadeSlow;
 
-	if ( m_clrRender->a == 5 )
+	if ( m_clrRender->a <= 5 )
 	{
 		Release();
 		return;
@@ -231,6 +226,10 @@ void FX_HL1Gib( const Vector &origin, const Vector &direction, float scale, int 
 	// Throw some blood (unless we're low violence, then we're done)
 	//
 	if ( iColor == BLOOD_COLOR_RED && UTIL_IsLowViolence() )
+		return;
+
+	// nothing to spray for things that don't bleed
+	if ( iColor != BLOOD_COLOR_RED && iColor != BLOOD_COLOR_GREEN && iColor != BLOOD_COLOR_YELLOW )
 		return;
 
 	CSmartPtr<CSimpleEmitter> pSimple = CSimpleEmitter::Create( "FX_HL1Gib" );

@@ -22,11 +22,12 @@ ConVar  sk_hgrunt_gspeed ( "sk_hgrunt_gspeed", "0" );
 
 extern ConVar sk_plr_dmg_grenade;
 extern ConVar sk_plr_dmg_mp5_grenade;
+extern ConVar sk_plr_dmg_buckshot;
 
 #define SF_GRUNT_LEADER	( 1 << 5  )
 
 int g_fGruntQuestion;				// true if an idle grunt asked a question. Cleared when someone answers.
-int g_iSquadIndex = 0;
+static float g_flGruntTalkWaitTime = 0;	// shared by all grunts so they don't talk over each other
 
 #define HGRUNT_GUN_SPREAD 0.08716f
 
@@ -268,10 +269,7 @@ void CNPC_HGrunt::Spawn()
 	}
 
 	m_flTalkWaitTime = 0;
-
-
-	//HACK
-	g_iSquadIndex = 0;
+	g_flGruntTalkWaitTime = 0;
 
 	BaseClass::Spawn();
 
@@ -280,13 +278,10 @@ void CNPC_HGrunt::Spawn()
 
 int CNPC_HGrunt::IRelationPriority( CBaseEntity *pTarget )
 {
-	//I hate alien grunts more than anything.
-	if ( pTarget->Classify() == CLASS_ALIEN_MILITARY )
+	//I hate alien grunts and gargantuas more than anything.
+	if ( FClassnameIs( pTarget, "monster_alien_grunt" ) || FClassnameIs( pTarget, "monster_gargantua" ) )
 	{
-		if ( FClassnameIs( pTarget, "monster_alien_grunt" ) )
-		{
-			 return ( BaseClass::IRelationPriority ( pTarget ) + 1 );
-		}
+		return ( BaseClass::IRelationPriority ( pTarget ) + 1 );
 	}
 
 	return BaseClass::IRelationPriority( pTarget );
@@ -326,7 +321,8 @@ void CNPC_HGrunt::Precache()
 bool CNPC_HGrunt::FOkToSpeak( void )
 {
 // if someone else is talking, don't speak
-	if ( gpGlobals->curtime <= m_flTalkWaitTime )
+	// (the wait time is shared; ignore stale values left over from a previous level)
+	if ( gpGlobals->curtime <= g_flGruntTalkWaitTime && g_flGruntTalkWaitTime - gpGlobals->curtime <= 2.0f )
 		 return false;
 
 	if ( m_spawnflags & SF_NPC_GAG )
@@ -374,6 +370,7 @@ void CNPC_HGrunt::SpeakSentence( void )
 void CNPC_HGrunt::JustSpoke( void )
 {
 	m_flTalkWaitTime = gpGlobals->curtime + RandomFloat( 1.5f, 2.0f );
+	g_flGruntTalkWaitTime = m_flTalkWaitTime;
 	m_iSentence = HGRUNT_SENT_NONE;
 }
 
@@ -465,9 +462,9 @@ int CNPC_HGrunt::SquadRecruit( int searchRadius, int maxMembers )
 	else
 	{
 		char szSquadName[64];
-		Q_snprintf( szSquadName, sizeof( szSquadName ), "squad%d\n", g_iSquadIndex );
+		Q_snprintf( szSquadName, sizeof( szSquadName ), "hgrunt_squad%d", entindex() );
 
-		m_SquadName = MAKE_STRING( szSquadName );
+		m_SquadName = AllocPooledString( szSquadName );
 
 		while ( ( pEntity = gEntList.FindEntityInSphere( pEntity, GetAbsOrigin(), searchRadius ) ) != NULL )
 		{
@@ -505,9 +502,10 @@ int CNPC_HGrunt::SquadRecruit( int searchRadius, int maxMembers )
 			}
 		}
 
-		if ( squadCount > 1 )
+		if ( squadCount == 1 )
 		{
-			 g_iSquadIndex++;
+			// nobody to team up with; don't form a squad of one.
+			m_SquadName = NULL_STRING;
 		}
 	}
 
@@ -574,6 +572,10 @@ void CNPC_HGrunt::StartNPC ( void )
 //=========================================================
 int CNPC_HGrunt::MeleeAttack1Conditions ( float flDot, float flDist )
 {
+	// don't try to kick headcrabs and other tiny things
+	if ( GetEnemy() && ( GetEnemy()->Classify() == CLASS_ALIEN_BIOWEAPON || GetEnemy()->Classify() == CLASS_PLAYER_BIOWEAPON ) )
+		return COND_NONE;
+
 	if (flDist > 64)
 		return COND_TOO_FAR_TO_ATTACK;
 	else if (flDot < 0.7)
@@ -679,7 +681,7 @@ int CNPC_HGrunt::GetGrenadeConditions( float flDot, float flDist  )
 	{
 		// find target
 		// vecTarget = GetEnemy()->BodyTarget( GetAbsOrigin() );
-		vecTarget = GetEnemy()->GetAbsOrigin() + (GetEnemy()->BodyTarget( GetAbsOrigin() ) - GetEnemy()->GetAbsOrigin());
+		vecTarget = flEnemyLKP + (GetEnemy()->BodyTarget( GetAbsOrigin() ) - GetEnemy()->GetAbsOrigin());
 		// estimate position
 		if ( HasCondition( COND_SEE_ENEMY))
 		{
@@ -774,8 +776,8 @@ int CNPC_HGrunt::GetGrenadeConditions( float flDot, float flDist  )
 //=========================================================
 bool CNPC_HGrunt::FCanCheckAttacks( void )
 {
-	// This condition set when too close to a grenade to blow it up
-	if ( !HasCondition( COND_TOO_CLOSE_TO_ATTACK ) )
+	// Grunts check attacks even when the enemy is occluded, but not when it's out of range.
+	if ( !HasCondition( COND_ENEMY_TOO_FAR ) )
 	{
 		return true;
 	}
@@ -812,8 +814,8 @@ void CNPC_HGrunt::TraceAttack( const CTakeDamageInfo &inputInfo, const Vector &v
 		if ( GetBodygroup( 1 ) == HEAD_GRUNT && (info.GetDamageType() & (DMG_BULLET | DMG_SLASH | DMG_BLAST | DMG_CLUB)))
 		{
 			// absorb damage
-			/*info.SetDamage( info.GetDamage() - 20 );*/
-			if ( ( info.GetDamage() - 20 ) <= 0 )
+			info.SetDamage( info.GetDamage() - 20 );
+			if ( info.GetDamage() <= 0 )
 			{
 				g_pEffects->Ricochet( ptr->endpos, ptr->plane.normal );
 				info.SetDamage( 0.01 );
@@ -1106,10 +1108,14 @@ void CNPC_HGrunt::HandleAnimEvent( animevent_t *pEvent )
 
 		case HGRUNT_AE_GREN_DROP:
 		{
-			CHandGrenade *pGrenade = (CHandGrenade*)Create( "grenade_hand", Weapon_ShootPosition(), vec3_angle );
+			// drop the grenade at our side, don't throw it
+			Vector forward, right, up;
+			AngleVectors( GetAbsAngles(), &forward, &right, &up );
+
+			CHandGrenade *pGrenade = (CHandGrenade*)Create( "grenade_hand", GetAbsOrigin() + forward * 17 - right * 27 + up * 6, vec3_angle );
 			if ( pGrenade )
 			{
-				pGrenade->ShootTimed( this, m_vecTossVelocity, 3.5 );
+				pGrenade->ShootTimed( this, vec3_origin, 3 );
 			}
 
 			m_iLastGrenadeCondition =  COND_NONE;
@@ -1238,7 +1244,13 @@ void CNPC_HGrunt::Shotgun ( void )
 
 	Vector	vecShellVelocity = right * RandomFloat(40,90) + up * RandomFloat( 75,200 ) + forward * RandomFloat( -40, 40 );
 	EjectShell( vecShootOrigin - vecShootDir * 24, vecShellVelocity, GetAbsAngles().y, 1 );
-	FireBullets( sk_hgrunt_pellets.GetFloat(), vecShootOrigin, vecShootDir, VECTOR_CONE_15DEGREES, 2048, m_iAmmoType, 0 ); // shoot +-7.5 degrees
+	// buckshot has no NPC damage cvar in the ammo def, so specify the damage explicitly
+	FireBulletsInfo_t info( sk_hgrunt_pellets.GetInt(), vecShootOrigin, vecShootDir, VECTOR_CONE_15DEGREES, 2048, GetAmmoDef()->Index( "Buckshot" ) ); // shoot +-7.5 degrees
+	info.m_pAttacker = this;
+	info.m_iTracerFreq = 0;
+	info.m_flDamage = sk_plr_dmg_buckshot.GetFloat();
+	info.m_iPlayerDamage = sk_plr_dmg_buckshot.GetInt();
+	FireBullets( info );
 
 	DoMuzzleFlash();
 	
@@ -1257,7 +1269,11 @@ void CNPC_HGrunt::StartTask ( const Task_t *pTask )
 	case TASK_GRUNT_CHECK_FIRE:
 		if ( !NoFriendlyFire() )
 		{
-			SetCondition( COND_WEAPON_BLOCKED_BY_FRIEND );
+			SetCondition( COND_GRUNT_NOFIRE );
+		}
+		else
+		{
+			ClearCondition( COND_GRUNT_NOFIRE );
 		}
 		TaskComplete();
 		break;
@@ -1431,25 +1447,11 @@ Activity CNPC_HGrunt::NPC_TranslateActivity( Activity eNewActivity )
 	return BaseClass::NPC_TranslateActivity( eNewActivity );
 }
 
-void CNPC_HGrunt::ClearAttackConditions( void )
-{
-	bool fCanRangeAttack2 = HasCondition( COND_CAN_RANGE_ATTACK2 );
-
-	// Call the base class.
-	BaseClass::ClearAttackConditions();
-
-	if( fCanRangeAttack2 )
-	{
-		// We don't allow the base class to clear this condition because we
-		// don't sense for it every frame.
-		SetCondition( COND_CAN_RANGE_ATTACK2 );
-	}
-}
-
 int CNPC_HGrunt::SelectSchedule( void )
 {
 		// clear old sentence
 	m_iSentence = HGRUNT_SENT_NONE;
+	ClearCondition( COND_GRUNT_NOFIRE );
 
 	// flying? If PRONE, barnacle has me. IF not, it's assumed I am rapelling. 
 	if ( GetMoveType() == MOVETYPE_FLYGRAVITY && m_NPCState != NPC_STATE_PRONE )
@@ -1741,7 +1743,7 @@ int CNPC_HGrunt::TranslateSchedule( int scheduleType )
 		}
 	case SCHED_GRUNT_TAKE_COVER_FAILED:
 		{
-			if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) && OccupyStrategySlotRange( SQUAD_SLOT_ATTACK1, SQUAD_SLOT_ATTACK2 ) )
+			if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) && OccupyStrategySlotRange( SQUAD_SLOT_ENGAGE1, SQUAD_SLOT_ENGAGE2 ) )
 			{
 				return SCHED_RANGE_ATTACK1;
 			}
@@ -1782,7 +1784,7 @@ int CNPC_HGrunt::TranslateSchedule( int scheduleType )
 		}
 	case SCHED_GRUNT_SUPPRESS:
 		{
-			if ( GetEnemy()->IsPlayer() && m_fFirstEncounter )
+			if ( GetEnemy() && GetEnemy()->IsPlayer() && m_fFirstEncounter )
 			{
 				m_fFirstEncounter = false;// after first encounter, leader won't issue handsigns anymore when he has a new enemy
 				return SCHED_GRUNT_SIGNAL_SUPPRESS;
@@ -1791,6 +1793,10 @@ int CNPC_HGrunt::TranslateSchedule( int scheduleType )
 			{
 				return SCHED_GRUNT_SUPPRESS;
 			}
+		}
+	case SCHED_COMBAT_FACE:
+		{
+			return SCHED_GRUNT_COMBAT_FACE;
 		}
 	case SCHED_FAIL:
 		{
@@ -1893,7 +1899,7 @@ void CNPC_HGruntRepel::RepelUse ( CBaseEntity *pActivator, CBaseEntity *pCaller,
 	pBeam->SetBeamFlags( FBEAM_SOLID );
 	pBeam->SetColor( 255, 255, 255 );
 	pBeam->SetThink( &CBaseEntity::SUB_Remove );
-	SetNextThink( gpGlobals->curtime + -4096.0 * tr.fraction / pGrunt->GetAbsVelocity().z + 0.5 );
+	pBeam->SetNextThink( gpGlobals->curtime + -4096.0 * tr.fraction / pGrunt->GetAbsVelocity().z + 0.5 );
 
 	UTIL_Remove( this );
 }
@@ -1934,12 +1940,14 @@ AI_BEGIN_CUSTOM_NPC( monster_human_grunt, CNPC_HGrunt )
 		"	Tasks"
 		"		TASK_STOP_MOVING		0"
 		"		TASK_SET_ACTIVITY		ACTIVITY:ACT_IDLE"
-		"		TASK_WAIT				0"
+		"		TASK_WAIT				2"
 		"		TASK_WAIT_PVS			0"
 		"	"
 		"	Interrupts"
 		"		COND_CAN_RANGE_ATTACK1"
+		"		COND_CAN_RANGE_ATTACK2"
 		"		COND_CAN_MELEE_ATTACK1"
+		"		COND_CAN_MELEE_ATTACK2"
 	)
 	
 	//=========================================================
@@ -1957,6 +1965,7 @@ AI_BEGIN_CUSTOM_NPC( monster_human_grunt, CNPC_HGrunt )
 		"	"
 		"	Interrupts"
 		"		COND_CAN_RANGE_ATTACK1"
+		"		COND_CAN_RANGE_ATTACK2"
 		)
 	
 	//=========================================================

@@ -148,7 +148,7 @@ void CRecharge::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE use
 	}
 
 	// if the player doesn't have the suit, or there is no juice left, make the deny noise
-	if ( m_iJuice <= 0 )
+	if ( m_iJuice <= 0 || !pPlayer->IsSuitEquipped() )
 	{
 		if (m_flSoundTime <= gpGlobals->curtime)
 		{

@@ -110,7 +110,7 @@ void CNPC_Zombie::HandleAnimEvent( animevent_t *pEvent )
 			{
 				if ( pHurt->GetFlags() & ( FL_NPC | FL_CLIENT ) )
 				{
-					pHurt->ViewPunch( QAngle( 5, 0, 18 ) );
+					pHurt->ViewPunch( QAngle( 5, 0, -18 ) );
 					
 					GetVectors( &v_forward, &v_right, NULL );
 
@@ -143,11 +143,11 @@ void CNPC_Zombie::HandleAnimEvent( animevent_t *pEvent )
 			{
 				if ( pHurt->GetFlags() & ( FL_NPC | FL_CLIENT ) )
 				{
-					pHurt->ViewPunch( QAngle ( 5, 0, -18 ) );
+					pHurt->ViewPunch( QAngle ( 5, 0, 18 ) );
 					
 					GetVectors( &v_forward, &v_right, NULL );
 
-					pHurt->SetAbsVelocity( pHurt->GetAbsVelocity() - v_right * 100 );
+					pHurt->SetAbsVelocity( pHurt->GetAbsVelocity() + v_right * 100 );
 				}
 				EmitSound( filter2, entindex(), "Zombie.AttackHit" );
 			}
@@ -180,7 +180,7 @@ void CNPC_Zombie::HandleAnimEvent( animevent_t *pEvent )
 					pHurt->ViewPunch( QAngle ( 5, 0, 0 ) );
 					
 					GetVectors( &v_forward, &v_right, NULL );
-					pHurt->SetAbsVelocity( pHurt->GetAbsVelocity() - v_right * 100 );
+					pHurt->SetAbsVelocity( pHurt->GetAbsVelocity() - v_forward * 100 );
 				}
 				EmitSound( filter3, entindex(), "Zombie.AttackHit" );
 			}
@@ -225,7 +225,9 @@ int CNPC_Zombie::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 	CTakeDamageInfo info = inputInfo;
 
 	// Take 30% damage from bullets
-	if ( info.GetDamageType() == DMG_BULLET )
+	// The HL1 ammo types add flags such as DMG_NEVERGIB, so also accept anything fired through FireBullets.
+	// (The crossbow bolt has no ammo type here and does full damage, as in GoldSrc.)
+	if ( info.GetDamageType() == DMG_BULLET || ( ( info.GetDamageType() & DMG_BULLET ) && info.GetAmmoType() != -1 ) )
 	{
 		Vector vecDir = GetAbsOrigin() - info.GetInflictor()->WorldSpaceCenter();
 		VectorNormalize( vecDir );
@@ -290,9 +292,9 @@ int CNPC_Zombie::MeleeAttack1Conditions ( float flDot, float flDist )
 
 void CNPC_Zombie::RemoveIgnoredConditions ( void )
 {
-	if ( GetActivity() == ACT_MELEE_ATTACK1 )
+	if ( GetActivity() == ACT_MELEE_ATTACK1 && m_flNextFlinch >= gpGlobals->curtime )
 	{
-		// Nothing stops an attacking zombie.
+		// Don't flinch out of an attack if we flinched recently.
 		ClearCondition( COND_LIGHT_DAMAGE );
 		ClearCondition( COND_HEAVY_DAMAGE );
 	}

@@ -33,6 +33,7 @@
 class CNPC_Barnacle : public CHL1BaseNPC
 {
 	DECLARE_CLASS( CNPC_Barnacle, CHL1BaseNPC );
+	DECLARE_SERVERCLASS();
 
 public:
 	void			Spawn( void );
@@ -48,13 +49,16 @@ public:
 
 	DECLARE_DATADESC();
 
-	float			m_flAltitude;
+	CNetworkVar( float, m_flAltitude );
 
 	float			m_flKillVictimTime;
 	int				m_cGibs;// barnacle loads up on gibs each time it kills something.
 	bool			m_fLiftingPrey;
 	float			m_flTongueAdj;
 	float			m_flIgnoreTouchesUntil;
+
+private:
+	float			m_flBoundsAltitude;// tongue length covered by the surrounding bounds, not saved
 
 public:
 	DEFINE_CUSTOM_AI;

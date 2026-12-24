@@ -35,6 +35,8 @@ public:
 
 	void Spawn( void );
 	void Precache( void );
+	Class_T Classify( void ) { return CLASS_ALIEN_MONSTER; }
+	float MaxYawSpeed( void ) { return 120.0f; }
 	/*void SetYawSpeed( void );
 	int  Classify ( void );
 	void HandleAnimEvent( MonsterEvent_t *pEvent );
@@ -60,12 +62,13 @@ void CNPC_Bloater::Spawn()
 	Precache( );
 
 	SetModel( "models/floater.mdl");
-//	UTIL_SetSize( this, VEC_HUMAN_HULL_MIN, VEC_HUMAN_HULL_MAX );
+	SetHullType( HULL_HUMAN );
+	SetHullSizeNormal();
 
 	SetSolid( SOLID_BBOX );
 	AddSolidFlags( FSOLID_NOT_STANDABLE );
 	SetMoveType( MOVETYPE_FLY );
-	m_spawnflags		|= FL_FLY;
+	AddFlag( FL_FLY );
 	m_bloodColor		= BLOOD_COLOR_GREEN;
 	m_iHealth			= 40;
 //	pev->view_ofs		= VEC_VIEW;// position of the eyes relative to monster's origin.

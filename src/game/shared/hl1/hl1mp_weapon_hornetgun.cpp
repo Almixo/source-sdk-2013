@@ -50,6 +50,7 @@ public:
 	void	WeaponIdle( void );
 	bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL );
 	bool	Reload( void );
+	bool	HasAnyAmmo( void );
 
 	virtual void ItemPostFrame( void );
 
@@ -96,6 +97,12 @@ BEGIN_DATADESC( CWeaponHgun )
 	DEFINE_FIELD( m_iFirePhase,		FIELD_INTEGER ),
 END_DATADESC()
 
+static float GetRechargeTime( void )
+{
+	// hornets regrow faster in multiplayer
+	return g_pGameRules->IsMultiplayer() ? 0.3f : 0.5f;
+}
+
 //-----------------------------------------------------------------------------
 // Purpose: Constructor
 //-----------------------------------------------------------------------------
@@ -103,6 +110,7 @@ CWeaponHgun::CWeaponHgun( void )
 {
 	m_bReloadsSingly	= false;
 	m_bFiresUnderwater	= true;
+	m_bAltFiresUnderwater = true;
 
 	m_flRechargeTime = 0.0;
 	m_iFirePhase = 0;
@@ -156,11 +164,11 @@ void CWeaponHgun::PrimaryAttack( void )
 	pHornet->SetAbsVelocity( vForward * 300 );
 #endif
 
-	m_flRechargeTime = gpGlobals->curtime + 0.5;
+	m_flRechargeTime = gpGlobals->curtime + GetRechargeTime();
 	
 	pPlayer->RemoveAmmo( 1, m_iPrimaryAmmoType );
 
-	pPlayer->ViewPunch( QAngle( -2, 0, 0 ) );
+	pPlayer->ViewPunch( QAngle( SharedRandomInt( "hornetpunch", 0, 2 ), 0, 0 ) );
 
 	m_flNextPrimaryAttack = m_flNextPrimaryAttack + 0.25;
 
@@ -168,8 +176,12 @@ void CWeaponHgun::PrimaryAttack( void )
 	{
 		m_flNextPrimaryAttack = gpGlobals->curtime + 0.25;
 	}
+	if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) <= 0 )
+	{
+		m_flNextPrimaryAttack = m_flNextPrimaryAttack + GetRechargeTime();
+	}
 
-	SetWeaponIdleTime( random->RandomFloat( 10, 15 ) );
+	SetWeaponIdleTime( gpGlobals->curtime + random->RandomFloat( 10, 15 ) );
 }
 
 //-----------------------------------------------------------------------------
@@ -250,13 +262,18 @@ void CWeaponHgun::SecondaryAttack( void )
 	pHornet->SetThink( &CNPC_Hornet::StartDart );
 #endif
 
-	m_flRechargeTime = gpGlobals->curtime + 0.5;
+	m_flRechargeTime = gpGlobals->curtime + GetRechargeTime();
 
-	pPlayer->ViewPunch( QAngle( -2, 0, 0 ) );
+	pPlayer->ViewPunch( QAngle( SharedRandomInt( "hornetpunch", 0, 2 ), 0, 0 ) );
 	pPlayer->RemoveAmmo( 1, m_iPrimaryAmmoType );
 
 	m_flNextPrimaryAttack = m_flNextSecondaryAttack = gpGlobals->curtime + 0.1;
-	SetWeaponIdleTime( random->RandomFloat( 10, 15 ) );
+	if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) <= 0 )
+	{
+		m_flRechargeTime = gpGlobals->curtime + 0.5;
+		m_flNextPrimaryAttack = m_flNextSecondaryAttack = gpGlobals->curtime + 0.6;
+	}
+	SetWeaponIdleTime( gpGlobals->curtime + random->RandomFloat( 10, 15 ) );
 }
 
 void CWeaponHgun::WeaponIdle( void )
@@ -324,10 +341,16 @@ bool CWeaponHgun::Reload( void )
 	while ( ( m_flRechargeTime < gpGlobals->curtime ) && g_pGameRules->CanHaveAmmo( pPlayer, m_iPrimaryAmmoType ) )
 	{
 		pPlayer->GiveAmmo( 1, m_iPrimaryAmmoType, true );
-		m_flRechargeTime += 0.5;
+		m_flRechargeTime += GetRechargeTime();
 	}
 #endif
 
+	return true;
+}
+
+bool CWeaponHgun::HasAnyAmmo( void )
+{
+	// The hivehand regenerates, so it is always usable: never switch away or refuse to deploy
 	return true;
 }
 

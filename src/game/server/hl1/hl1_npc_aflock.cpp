@@ -84,6 +84,7 @@ public:
 	void MakeSound( void );
 	void FlockFollowerThink( void );
 	void Event_Killed( const CTakeDamageInfo &info );
+	void UpdateOnRemove( void );
 	void FallHack( void );
 	//void Poop ( void ); Adrian - wtf?!
 
@@ -152,10 +153,8 @@ bool CNPC_FlockingFlyerFlock::KeyValue(	const char *szKeyName, const char *szVal
 		m_flFlockRadius = atof( szValue );
 		return true;
 	}
-	else
-		BaseClass::KeyValue( szKeyName, szValue );
 
-	return false;
+	return BaseClass::KeyValue( szKeyName, szValue );
 }
 
 //=========================================================
@@ -230,6 +229,9 @@ void CNPC_FlockingFlyerFlock::SpawnFlock( void )
 
 void CNPC_FlockingFlyerFlock::PrecacheFlockSounds( void )
 {
+	// boids spawned by a flock never run their own Precache()
+	CBaseEntity::PrecacheScriptSound( "FlockingFlyer.Alert" );
+	CBaseEntity::PrecacheScriptSound( "FlockingFlyer.Idle" );
 }
 
 //=========================================================
@@ -274,9 +276,6 @@ void CNPC_FlockingFlyer::Precache( )
 	//PRECACHE_MODEL("models/aflock.mdl");
 	PrecacheModel("models/boid.mdl");
 	CNPC_FlockingFlyerFlock::PrecacheFlockSounds();
-
-	PrecacheScriptSound( "FlockingFlyer.Alert" );
-	PrecacheScriptSound( "FlockingFlyer.Idle" );
 }
 
 //=========================================================
@@ -456,10 +455,10 @@ void CNPC_FlockingFlyer::BoidAdvanceFrame ( void )
 	QAngle angVel = GetLocalAngularVelocity();
 
 	// lean
-	angVel.x = - GetAbsAngles().x + flapspeed * 5;
+	angVel.x = - ( GetAbsAngles().x + flapspeed * 5 );
 
 	// bank
-	angVel.z = - GetAbsAngles().z + angVel.y;
+	angVel.z = - ( GetAbsAngles().z + angVel.y );
 
 	SetLocalAngularVelocity( angVel );
 
@@ -585,7 +584,7 @@ void CNPC_FlockingFlyer::FlockLeaderThink( void )
 
 	if ( m_flFlockNextSoundTime < gpGlobals->curtime )
 	{
-//		MakeSound();
+		MakeSound();
 		m_flFlockNextSoundTime = gpGlobals->curtime + RandomFloat( 1, 3 );
 	}
 
@@ -838,13 +837,26 @@ void CNPC_FlockingFlyer::Event_Killed( const CTakeDamageInfo &info )
 	SetNextThink( gpGlobals->curtime + 0.1f );
 }
 
+//=========================================================
+// The squad list is made of raw pointers, so leave it before being deleted
+//=========================================================
+void CNPC_FlockingFlyer::UpdateOnRemove( void )
+{
+	if ( m_pSquadLeader )
+	{
+		m_pSquadLeader->SquadRemove( this );
+	}
+
+	BaseClass::UpdateOnRemove();
+}
+
 void CNPC_FlockingFlyer::FallHack( void )
 {
 	if ( GetFlags() & FL_ONGROUND )
 	{
-		CBaseEntity *groundentity = GetContainingEntity( GetGroundEntity()->edict() );
+		CBaseEntity *groundentity = GetGroundEntity();
 
-		if ( !FClassnameIs ( groundentity, "worldspawn" ) )
+		if ( groundentity && !FClassnameIs ( groundentity, "worldspawn" ) )
 		{
 			SetGroundEntity( NULL );
 			SetNextThink( gpGlobals->curtime + 0.1f );

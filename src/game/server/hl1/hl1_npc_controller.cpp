@@ -195,7 +195,7 @@ public:
 class CNPC_ControllerZapBall : public CAI_BaseNPC
 {	
 public:	
-	DECLARE_CLASS( CNPC_ControllerHeadBall, CAI_BaseNPC );
+	DECLARE_CLASS( CNPC_ControllerZapBall, CAI_BaseNPC );
 
 	DECLARE_DATADESC();
 
@@ -300,7 +300,8 @@ bool CNPC_Controller::ShouldGib( const CTakeDamageInfo &info )
 	if ( info.GetDamageType() & DMG_NEVERGIB )
 		 return false;
 
-	if ( ( g_pGameRules->Damage_ShouldGibCorpse( info.GetDamageType() ) && m_iHealth < GIB_HEALTH_VALUE ) || ( info.GetDamageType() & DMG_ALWAYSGIB ) )
+	// Any damage type that isn't NEVERGIB can gib on enough overkill (GoldSrc CBaseMonster::Killed).
+	if ( m_iHealth < GIB_HEALTH_VALUE || ( info.GetDamageType() & DMG_ALWAYSGIB ) )
 		 return true;
 	
 	return false;
@@ -397,7 +398,7 @@ void CNPC_Controller::HandleAnimEvent( animevent_t *pEvent )
 			Vector vecStart;
 			QAngle angleGun;
 			
-			GetAttachment( 0, vecStart, angleGun );
+			GetAttachment( 1, vecStart, angleGun );
 
 			// BUGBUG - attach to attachment point!
 
@@ -422,7 +423,7 @@ void CNPC_Controller::HandleAnimEvent( animevent_t *pEvent )
 			CBroadcastRecipientFilter filter;
 			te->DynamicLight( filter, 0.0, &vecStart, 255, 192, 64, 0, 1 /*radius*/, 0.1, 32 );
 
-			CAI_BaseNPC *pBall = (CAI_BaseNPC*)Create( "controller_head_ball", vecStart, angleGun );
+			CAI_BaseNPC *pBall = (CAI_BaseNPC*)Create( "controller_head_ball", vecStart, angleGun, this );
 
 			pBall->SetAbsVelocity( Vector(0,0,32) );
 			pBall->SetEnemy( GetEnemy() );
@@ -644,7 +645,7 @@ void CNPC_Controller::RunTask ( const Task_t *pTask )
 		Vector vecHand;
 		QAngle vecAngle;
 		
-		GetAttachment( 2, vecHand, vecAngle );
+		GetAttachment( 3, vecHand, vecAngle );
 	
 		while (m_flShootTime < m_flShootEnd && m_flShootTime < gpGlobals->curtime)
 		{
@@ -877,7 +878,7 @@ void CNPC_Controller::RunAI( void )
 
 		m_pBall[i]->SetBrightness( m_iBallCurrent[i] );
 
-		GetAttachment( i + 2, vecStart, angleGun );
+		GetAttachment( i + 3, vecStart, angleGun );
 		m_pBall[i]->SetAbsOrigin( vecStart );
 
 		CBroadcastRecipientFilter filter;
@@ -1023,9 +1024,10 @@ bool CNPC_Controller::OverrideMove( float flInterval )
 	}
 	else
 	{
-		//do nothing
-		Stop();
-		TaskComplete();
+		// No route: drift to a stop. Don't call Stop() or TaskComplete() here, that
+		// would cut short attack animations and every wait task while hovering.
+		m_velocity = m_velocity * 0.8;
+		SetAbsVelocity( m_velocity );
 	}
 
 	return true;
@@ -1093,6 +1095,7 @@ void CNPC_ControllerHeadBall::Spawn( void )
 void CNPC_ControllerHeadBall::Precache( void )
 {
 	PrecacheModel( "sprites/xspark4.vmt");
+	PrecacheScriptSound( "Controller.ElectroSound" );
 }
 
 extern short		g_sModelIndexLaser;	
@@ -1113,7 +1116,7 @@ void CNPC_ControllerHeadBall::HuntThink( void  )
 	te->DynamicLight( filter, 0.0, &GetAbsOrigin(), 255, 255, 255, 0, m_pSprite->GetBrightness() / 16, 0.2, 0 );
 
 	// check world boundaries
-	if (gpGlobals->curtime - m_flSpawnTime > 5 || m_pSprite->GetBrightness() < 64 /*|| GetEnemy() == NULL || m_hOwner == NULL*/ || !IsInWorld() )
+	if (gpGlobals->curtime - m_flSpawnTime > 5 || m_pSprite->GetBrightness() < 64 || GetEnemy() == NULL || m_hOwner == NULL || !IsInWorld() )
 	{
 		SetTouch( NULL );
 		SetThink( &CNPC_ControllerHeadBall::KillThink );
@@ -1121,10 +1124,7 @@ void CNPC_ControllerHeadBall::HuntThink( void  )
 		return;
 	}
 
-	if( !GetEnemy() )
-		return;
-
-	MovetoTarget( GetEnemy()->GetAbsOrigin() );
+	MovetoTarget( GetEnemy()->WorldSpaceCenter() );
 
 	if ((GetEnemy()->WorldSpaceCenter() - GetAbsOrigin()).Length() < 64)
 	{
@@ -1133,25 +1133,23 @@ void CNPC_ControllerHeadBall::HuntThink( void  )
 		UTIL_TraceLine( GetAbsOrigin(), GetEnemy()->WorldSpaceCenter(), MASK_ALL, this, COLLISION_GROUP_NONE, &tr );
 
 		CBaseEntity *pEntity = tr.m_pEnt;
-		if (pEntity != NULL && pEntity->m_takedamage == DAMAGE_YES)
+		if (pEntity != NULL && pEntity->m_takedamage != DAMAGE_NO)
 		{
 			ClearMultiDamage( );
 			Vector dir = GetAbsVelocity();
 			VectorNormalize( dir );
-			CTakeDamageInfo info( this, this, sk_controller_dmgball.GetFloat(), DMG_SHOCK );
+			CTakeDamageInfo info( this, m_hOwner, sk_controller_dmgzap.GetFloat(), DMG_SHOCK );
 			CalculateMeleeDamageForce( &info, dir, tr.endpos );
 			pEntity->DispatchTraceAttack( info, dir, &tr );
 			ApplyMultiDamage();
-
-			int haloindex = 0;
-			int fadelength = 0;
-			int amplitude = 0;
-			const Vector vecEnd = tr.endpos;
-			te->BeamEntPoint( filter, 0.0, entindex(), NULL, 0, &(tr.m_pEnt->GetAbsOrigin()), 
-				g_sModelIndexLaser, haloindex /* no halo */, 0, 10, 3, 20, 20, fadelength, 
-				amplitude, 255, 255, 255, 255, 10 );
-
 		}
+
+		int haloindex = 0;
+		int fadelength = 0;
+		int amplitude = 0;
+		te->BeamEntPoint( filter, 0.0, entindex(), NULL, 0, &tr.endpos,
+			g_sModelIndexLaser, haloindex /* no halo */, 0, 10, 0.3, 20, 20, fadelength, 
+			amplitude, 255, 255, 255, 255, 10 );
 
 		UTIL_EmitAmbientSound( GetSoundSourceIndex(), GetAbsOrigin(), "Controller.ElectroSound", 0.5, SNDLVL_NORM, 0, 100 );
 
@@ -1254,6 +1252,7 @@ void CNPC_ControllerZapBall::Spawn( void )
 void CNPC_ControllerZapBall::Precache( void )
 {
 	PrecacheModel( "sprites/xspark4.vmt");
+	PrecacheScriptSound( "Controller.ElectroSound" );
 }
 
 
@@ -1273,7 +1272,7 @@ void CNPC_ControllerZapBall::AnimateThink( void  )
 
 void CNPC_ControllerZapBall::ExplodeTouch( CBaseEntity *pOther )
 {
-	if (m_takedamage = DAMAGE_YES )
+	if ( pOther->m_takedamage != DAMAGE_NO )
 	{
 		trace_t tr;
 		tr = GetTouchTrace( );

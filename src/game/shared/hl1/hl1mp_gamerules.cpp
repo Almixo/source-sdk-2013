@@ -23,6 +23,7 @@
 #include "iscorer.h"
 #include "hl1mp_player.h"
 #include "team.h"
+#include "hl1mp_weapon_satchel.h"
 #include "voice_gamemgr.h"
 
 #ifdef DEBUG	
@@ -31,6 +32,7 @@
 
 ConVar sv_hl1mp_weapon_respawn_time( "sv_hl1mp_weapon_respawn_time", "20", FCVAR_GAMEDLL | FCVAR_NOTIFY );
 ConVar sv_hl1mp_item_respawn_time( "sv_hl1mp_item_respawn_time", "30", FCVAR_GAMEDLL | FCVAR_NOTIFY );
+ConVar sv_hl1mp_ammo_respawn_time( "sv_hl1mp_ammo_respawn_time", "20", FCVAR_GAMEDLL | FCVAR_NOTIFY );
 
 
 extern ConVar mp_chattime;
@@ -136,21 +138,21 @@ CHL1MPRules::CHL1MPRules()
 
 	if ( IsTeamplay() )
 	{
+		szTeams[2] = "scientist";
+		szTeams[3] = "hgrunt";
+
 		if ( !FStrEq( teamlist.GetString(), "" ) && teamoverride.GetBool() )
 		{
-			char *szTeamList = (char *)teamlist.GetString();
+			// don't let strtok chew up the cvar's own string
+			static char szTeamList[256];
+			Q_strncpy( szTeamList, teamlist.GetString(), sizeof( szTeamList ) );
 			char *szTeamName = strtok( szTeamList, ";" );
 
 			for ( int i = 2; i < 4 && szTeamName != NULL; i++ )
 			{
 				szTeams[i] = szTeamName;
-				szTeamName = strtok( NULL, "" );
+				szTeamName = strtok( NULL, ";" );
 			}
-		}
-		else
-		{
-			szTeams[2] = "scientist";
-			szTeams[3] = "hgrunt";
 		}
 	}
 
@@ -441,7 +443,24 @@ float CHL1MPRules::FlWeaponRespawnTime( CBaseCombatWeapon *pWeapon )
 
 float CHL1MPRules::FlItemRespawnTime( CItem *pItem )
 {
+	// ammo comes back faster than other items
+	if ( !Q_strncmp( pItem->GetClassname(), "ammo_", 5 ) )
+		return sv_hl1mp_ammo_respawn_time.GetInt();
+
 	return sv_hl1mp_item_respawn_time.GetInt();
+}
+
+bool CHL1MPRules::CanHavePlayerItem( CBasePlayer *pPlayer, CBaseCombatWeapon *pWeapon )
+{
+	// no more satchels while there are charges waiting to be detonated
+	if ( FClassnameIs( pWeapon, "weapon_satchel" ) )
+	{
+		CWeaponSatchel *pSatchel = static_cast< CWeaponSatchel * >( pPlayer->Weapon_OwnsThisType( "weapon_satchel" ) );
+		if ( pSatchel && pSatchel->HasChargeDeployed() )
+			return false;
+	}
+
+	return BaseClass::CanHavePlayerItem( pPlayer, pWeapon );
 }
 
 // This is a direct rip from CHalfLife1
@@ -594,7 +613,7 @@ void CHL1MPRules::InitDefaultAIRelationships( void )
 	CBaseCombatCharacter::SetDefaultRelationship( CLASS_ALIEN_PREDATOR, CLASS_ALIEN_PREY, D_HT, 0 );
 	CBaseCombatCharacter::SetDefaultRelationship( CLASS_ALIEN_PREDATOR, CLASS_ALIEN_MILITARY, D_NU, 0 );
 	CBaseCombatCharacter::SetDefaultRelationship( CLASS_ALIEN_PREDATOR, CLASS_ALIEN_MONSTER, D_NU, 0 );
-	CBaseCombatCharacter::SetDefaultRelationship( CLASS_ALIEN_PREDATOR, CLASS_ALIEN_PREDATOR, D_NU, 0 );
+	CBaseCombatCharacter::SetDefaultRelationship( CLASS_ALIEN_PREDATOR, CLASS_ALIEN_PREDATOR, D_HT, 0 );
 	CBaseCombatCharacter::SetDefaultRelationship( CLASS_ALIEN_PREDATOR, CLASS_HUMAN_MILITARY, D_HT, 0 );
 	CBaseCombatCharacter::SetDefaultRelationship( CLASS_ALIEN_PREDATOR, CLASS_MACHINE, D_NU, 0 );
 	CBaseCombatCharacter::SetDefaultRelationship( CLASS_ALIEN_PREDATOR, CLASS_ALIEN_BIOWEAPON, D_NU, 0 );

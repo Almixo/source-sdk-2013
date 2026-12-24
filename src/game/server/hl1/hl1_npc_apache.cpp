@@ -59,6 +59,8 @@ public:
 
 	bool FireGun( void );
 	void AimRocketGun( void );
+	float GetCrashDelay( void ) { return HasSpawnFlags( SF_NOWRECKAGE ) ? 4.0 : 15.0; }
+	int  OnTakeDamage_Alive( const CTakeDamageInfo &info );
 	void FireRocket( void );
 	void DyingThink( void );
 
@@ -109,12 +111,10 @@ public:
 	void TraceAttack( entvars_t *pevAttacker, float flDamage, Vector vecDir, TraceResult *ptr, int bitsDamageType);*/
 
 	int m_iRockets;
-	float m_flForce;
 	float m_flNextRocket;
 
 	int m_iAmmoType;
 
-	Vector m_vecTarget;
 	Vector m_posTarget;
 
 	Vector m_vecDesired;
@@ -123,14 +123,10 @@ public:
 	Vector m_vecGoal;
 
 	QAngle m_angGun;
-	
-	int m_iSoundState; // don't save this
 
 	int m_iExplode;
 	int m_iBodyGibs;
 	int	m_nDebrisModel;
-
-	float m_flGoalSpeed;
 
 	CHandle<SmokeTrail>	m_hSmoke;
 	CBeam *m_pBeam;
@@ -138,9 +134,7 @@ public:
 
 BEGIN_DATADESC( CNPC_Apache )
 	DEFINE_FIELD( m_iRockets, FIELD_INTEGER ),
-	DEFINE_FIELD( m_flForce, FIELD_FLOAT ),
 	DEFINE_FIELD( m_flNextRocket, FIELD_TIME ),
-	DEFINE_FIELD( m_vecTarget, FIELD_VECTOR ),
 	DEFINE_FIELD( m_posTarget, FIELD_POSITION_VECTOR ),
 	DEFINE_FIELD( m_vecDesired, FIELD_VECTOR ),
 	DEFINE_FIELD( m_posDesired, FIELD_POSITION_VECTOR ),
@@ -153,7 +147,6 @@ BEGIN_DATADESC( CNPC_Apache )
 //	DEFINE_FIELD( m_iExplode, FIELD_INTEGER ),
 //	DEFINE_FIELD( m_iBodyGibs, FIELD_INTEGER ),
 	DEFINE_FIELD( m_pBeam, FIELD_CLASSPTR ),
-	DEFINE_FIELD( m_flGoalSpeed, FIELD_FLOAT ),
 	DEFINE_FIELD( m_hSmoke, FIELD_EHANDLE ),
 END_DATADESC()
 
@@ -167,6 +160,12 @@ void CNPC_Apache::Spawn( void )
 {
 	Precache( );
 	SetModel( "models/apache.mdl" );
+
+	// HL1 maps use either bit for "wait for trigger"
+	if ( HasSpawnFlags( 0x04 ) )
+	{
+		AddSpawnFlags( SF_AWAITINPUT );
+	}
 
 	BaseClass::Spawn();
 
@@ -215,7 +214,7 @@ void CNPC_Apache::Precache( void )
 
 	// Gun
 	PrecacheScriptSound( "Apache.FireGun" );
-	m_iAmmoType = GetAmmoDef()->Index("9mmRound"); 
+	m_iAmmoType = GetAmmoDef()->Index("12mmRound"); 
 
 	// Rockets
 	UTIL_PrecacheOther( "grenade_homer" );
@@ -230,7 +229,11 @@ void CNPC_Apache::InitializeRotorSound( void )
 	CSoundEnvelopeController &controller = CSoundEnvelopeController::GetController();
 
 	CPASAttenuationFilter filter( this );
-	m_pRotorSound	= controller.SoundCreate( filter, entindex(), "Apache.Rotor" );
+	// the patch is saved, so don't make a second one after a restore
+	if ( !m_pRotorSound )
+	{
+		m_pRotorSound	= controller.SoundCreate( filter, entindex(), "Apache.Rotor" );
+	}
 
 	BaseClass::InitializeRotorSound();
 }
@@ -265,7 +268,7 @@ void CNPC_Apache::Flight( void )
 		}
 		VectorNormalize( m_vecGoalOrientation );
 	}
-	else
+	else if ( GetGoalEnt() )
 	{
 		AngleVectors( GetGoalEnt()->GetAbsAngles(), &m_vecGoalOrientation );
 	}
@@ -450,6 +453,10 @@ void CNPC_Apache::Flight( void )
 
 bool CNPC_Apache::FireGun( )
 {
+	// don't fire rockets and gun on easy mode
+	if ( g_pGameRules->IsSkillLevel( SKILL_EASY ) )
+		m_flNextRocket = gpGlobals->curtime + 10.0;
+
 	if ( !GetEnemy() )
 		return false;
 
@@ -495,17 +502,12 @@ bool CNPC_Apache::FireGun( )
 	m_angGun.y = SetBoneController( 0, m_angGun.y );
 	m_angGun.x = SetBoneController( 1, m_angGun.x );
 
-	Vector posBarrel;
-	QAngle angBarrel;
-	GetAttachment( 0, posBarrel, angBarrel );
+	// m_angGun is relative to the body
+	Vector vecGunLocal, forward;
+	AngleVectors( m_angGun, &vecGunLocal );
+	VectorRotate( vecGunLocal, GetAbsAngles(), forward );
 
-	Vector forward;
-	AngleVectors( angBarrel + m_angGun, &forward );
-
-	Vector2D vec2LOS = ( GetEnemy()->GetAbsOrigin() - GetAbsOrigin() ).AsVector2D();
-	vec2LOS.NormalizeInPlace();
-
-	float flDot = vec2LOS.Dot( forward.AsVector2D() );
+	float flDot = DotProduct( forward, vecTarget );
 
 	//forward
 //	NDebugOverlay::Line(  GetAbsOrigin(), GetAbsOrigin() + ( forward * 200 ), 255,0,0, false, 0.1);
@@ -519,8 +521,7 @@ bool CNPC_Apache::FireGun( )
 
 		EmitSound( filter, entindex(), "Apache.FireGun" );//<<TEMP>>temp sound
 
-		// gun is a bit dodgy, just fire at the target if we are close
-		FireBullets( 1, posGun, vecTarget, VECTOR_CONE_4DEGREES, 8192, m_iAmmoType, 2 );
+		FireBullets( 1, posGun, forward, VECTOR_CONE_4DEGREES, 8192, m_iAmmoType, 1 );
 
 		return true;
 	}
@@ -550,7 +551,7 @@ void CNPC_Apache::FireRocket( void )
 
 	Vector vTargetDir = m_vecTargetPosition - GetAbsOrigin();
 	VectorNormalize ( vTargetDir );
-	LaunchRocket( vTargetDir, 100, 150, vecSrc);
+	LaunchRocket( vTargetDir, 150, 375, vecSrc);
 
 	m_iRockets--;
 
@@ -591,23 +592,23 @@ void CNPC_Apache::AimRocketGun( void )
 			m_iRockets = 10;
 		}
 	}
-	else if (DotProduct( GetAbsVelocity(), vForward ) > -100 && m_flNextRocket < gpGlobals->curtime)
+	// only when leaning forward
+	else if (GetAbsAngles().x > 0 && DotProduct( GetAbsVelocity(), vForward ) > -100 && m_flNextRocket < gpGlobals->curtime)
 	{
 		if (m_flLastSeen + 60 > gpGlobals->curtime)
 		{
 			if (GetEnemy() != NULL)
 			{
 				// make sure it's a good shot
-				//if (DotProduct( vTargetDir, vecEst) > 0.5)
+				if (DotProduct( vTargetDir, vecEst) > 0.965)
 				{
 					trace_t tr;
 					
-					UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecEst * 4096, MASK_ALL, this, COLLISION_GROUP_NONE, &tr);
+					UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecEst * 4096, MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr);
 
 			//		NDebugOverlay::Line(GetAbsOrigin(), tr.endpos, 255,0,255, false, 5);
 
-//					if ((tr.endpos - m_vecTargetPosition).Length() < 512)
-					if ((tr.endpos - m_vecTargetPosition).Length() < 1024)
+					if ((tr.endpos - m_vecTargetPosition).Length() < 512)
 						FireRocket( );
 				}
 			}
@@ -615,7 +616,7 @@ void CNPC_Apache::AimRocketGun( void )
 			{
 				trace_t tr;
 				
-				UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecEst * 4096, MASK_ALL, this, COLLISION_GROUP_NONE, &tr);
+				UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecEst * 4096, MASK_SHOT, this, COLLISION_GROUP_NONE, &tr);
 				// just fire when close
 				if ((tr.endpos - m_vecTargetPosition).Length() < 512)
 					FireRocket( );
@@ -656,6 +657,13 @@ void CNPC_Apache::DyingThink( void )
 {
 	StudioFrameAdvance( );
 	SetNextThink( gpGlobals->curtime + 0.1f );
+
+	// didn't hit anything in time
+	if ( gpGlobals->curtime >= m_flCrashTime )
+	{
+		CrashExplode();
+		return;
+	}
 
 	if( gpGlobals->curtime > m_flNextCrashExplosion )
 	{
@@ -698,20 +706,34 @@ void CNPC_Apache::DyingThink( void )
 
 
 
+int CNPC_Apache::OnTakeDamage_Alive( const CTakeDamageInfo &info )
+{
+	// don't get hurt by our own rockets
+	if ( info.GetInflictor() && info.GetInflictor()->GetOwnerEntity() == this )
+		return 0;
+
+	CTakeDamageInfo dmgInfo = info;
+
+	if ( dmgInfo.GetDamageType() & DMG_BLAST )
+	{
+		dmgInfo.ScaleDamage( 2.0 );
+	}
+
+	return BaseClass::OnTakeDamage_Alive( dmgInfo );
+}
+
 void CNPC_Apache::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator )
 {
 
 	CTakeDamageInfo dmgInfo = info;
 
-	// HITGROUPS don't work currently.
 	// ignore blades
-	//if (ptr->hitgroup == 6 && (info.GetDamageType() & (DMG_ENERGYBEAM|DMG_BULLET|DMG_CLUB)))
-	//		return;
+	if ( ptr->hitgroup == 6 && ( info.GetDamageType() & (DMG_ENERGYBEAM|DMG_BULLET|DMG_CLUB) ) )
+		return;
 
-	// hit hard, hits cockpit
-	if (info.GetDamage() > 50 || ptr->hitgroup == 1 || ptr->hitgroup == 2 || ptr->hitgroup == 3 )
+	// hit hard, hits cockpit, hits engines
+	if (info.GetDamage() > 50 || ptr->hitgroup == 1 || ptr->hitgroup == 2 )
 	{
-		// ALERT( at_console, "%map .0f\n", flDamage );
 		AddMultiDamage( dmgInfo, this );
 
 		if ( info.GetDamage() > 50 )
@@ -737,9 +759,7 @@ void CNPC_Apache::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir
 	}
 	else
 	{
-		// do half damage in the body
-		dmgInfo.ScaleDamage(0.5);
-		AddMultiDamage( dmgInfo, this );
+		// the armor shrugs off light hits to the body
 		g_pEffects->Ricochet( ptr->endpos, ptr->plane.normal );
 	}
 

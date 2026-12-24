@@ -123,7 +123,7 @@ void CWeaponMP5::PrimaryAttack( void )
 	if ( tg.GetBool() )
 		EjectShell( pPlayer, 0 );
 
-	pPlayer->ViewPunch( QAngle( random->RandomFloat( -0.5, 0.5 ), 0, 0 ) );
+	pPlayer->ViewPunch( QAngle( SharedRandomFloat( "mp5punch", -2, 2 ), 0, 0 ) );
 #ifdef CLIENT_DLL
 	pPlayer->DoMuzzleFlash();
 #else
@@ -166,6 +166,10 @@ void CWeaponMP5::SecondaryAttack( void )
 	Vector vecSrc = pPlayer->Weapon_ShootPosition();
 	Vector vecThrow = pPlayer->GetAutoaimVector( 0 ) * 800;
 	QAngle angGrenAngle;
+
+	Vector vecForward;
+	pPlayer->EyeVectors( &vecForward );
+	vecSrc += vecForward * 16;
 
 	VectorAngles( vecThrow, angGrenAngle );
 

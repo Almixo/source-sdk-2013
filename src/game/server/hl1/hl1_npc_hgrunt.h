@@ -52,8 +52,6 @@ public:
 
 	Activity NPC_TranslateActivity( Activity eNewActivity );
 
-	void	ClearAttackConditions( void );
-
 	int		IRelationPriority( CBaseEntity *pTarget );
 
 	int     GetGrenadeConditions ( float flDot, float flDist );

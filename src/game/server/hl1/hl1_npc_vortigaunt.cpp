@@ -42,6 +42,7 @@ ConVar	sk_islave_dmg_clawrake( "sk_islave_dmg_clawrake","25");
 ConVar	sk_islave_dmg_zap( "sk_islave_dmg_zap","15");
 
 LINK_ENTITY_TO_CLASS( monster_alien_slave, CNPC_Vortigaunt );
+LINK_ENTITY_TO_CLASS( monster_vortigaunt, CNPC_Vortigaunt );
 
 BEGIN_DATADESC( CNPC_Vortigaunt )
 	DEFINE_FIELD( m_iBravery, FIELD_INTEGER ),
@@ -117,6 +118,7 @@ void CNPC_Vortigaunt::Precache()
 	PrecacheScriptSound( "Vortigaunt.AttackMiss" );
 	PrecacheScriptSound( "Vortigaunt.ZapPowerup" );
 	PrecacheScriptSound( "Vortigaunt.ZapShoot" );
+	PrecacheSound( "weapons/electro4.wav" );
 }
 
 Disposition_t CNPC_Vortigaunt::IRelationType ( CBaseEntity *pTarget )
@@ -198,7 +200,7 @@ void CNPC_Vortigaunt::PainSound( const CTakeDamageInfo &info )
 		if ( GetParametersForSound( "Vortigaunt.Pain", params, NULL ) )
 		{
 			EmitSound_t ep( params );
-			params.pitch = m_iVoicePitch;
+			ep.m_nPitch = m_iVoicePitch;
 
 			EmitSound( filter, entindex(), ep );
 		}
@@ -216,7 +218,7 @@ void CNPC_Vortigaunt::DeathSound( const CTakeDamageInfo &info )
 	if ( GetParametersForSound( "Vortigaunt.Die", params, NULL ) )
 	{
 		EmitSound_t ep( params );
-		params.pitch = m_iVoicePitch;
+		ep.m_nPitch = m_iVoicePitch;
 
 		EmitSound( filter, entindex(), ep );
 	}
@@ -277,7 +279,7 @@ void CNPC_Vortigaunt::HandleAnimEvent( animevent_t *pEvent )
 		case ISLAVE_AE_CLAW:
 		{
 			// SOUND HERE!
-			CBaseEntity *pHurt = CheckTraceHullAttack( 40, Vector(-10,-10,-10), Vector(10,10,10), sk_islave_dmg_claw.GetFloat(), DMG_SLASH );
+			CBaseEntity *pHurt = CheckTraceHullAttack( 70, Vector(-10,-10,-10), Vector(10,10,10), sk_islave_dmg_claw.GetFloat(), DMG_SLASH );
 			CPASAttenuationFilter filter( this );
 			if ( pHurt )
 			{
@@ -289,7 +291,7 @@ void CNPC_Vortigaunt::HandleAnimEvent( animevent_t *pEvent )
 				if ( GetParametersForSound( "Vortigaunt.AttackHit", params, NULL ) )
 				{
 					EmitSound_t ep( params );
-					params.pitch = m_iVoicePitch;
+					ep.m_nPitch = m_iVoicePitch;
 
 					EmitSound( filter, entindex(), ep );
 				}
@@ -301,7 +303,7 @@ void CNPC_Vortigaunt::HandleAnimEvent( animevent_t *pEvent )
 				if ( GetParametersForSound( "Vortigaunt.AttackMiss", params, NULL ) )
 				{
 					EmitSound_t ep( params );
-					params.pitch = m_iVoicePitch;
+					ep.m_nPitch = m_iVoicePitch;
 
 					EmitSound( filter, entindex(), ep );
 				}
@@ -311,18 +313,18 @@ void CNPC_Vortigaunt::HandleAnimEvent( animevent_t *pEvent )
 
 		case ISLAVE_AE_CLAWRAKE:
 		{
-			CBaseEntity *pHurt = CheckTraceHullAttack( 40, Vector(-10,-10,-10), Vector(10,10,10), sk_islave_dmg_clawrake.GetFloat(), DMG_SLASH );
+			CBaseEntity *pHurt = CheckTraceHullAttack( 70, Vector(-10,-10,-10), Vector(10,10,10), sk_islave_dmg_clawrake.GetFloat(), DMG_SLASH );
 			CPASAttenuationFilter filter2( this );
 			if ( pHurt )
 			{
 				if ( pHurt->GetFlags() & ( FL_NPC | FL_CLIENT ) )
-					 pHurt->ViewPunch( QAngle( 5, 0, 18 ) );
+					 pHurt->ViewPunch( QAngle( 5, 0, -18 ) );
 
 				CSoundParameters params;
 				if ( GetParametersForSound( "Vortigaunt.AttackHit", params, NULL ) )
 				{
 					EmitSound_t ep( params );
-					params.pitch = m_iVoicePitch;
+					ep.m_nPitch = m_iVoicePitch;
 
 					EmitSound( filter2, entindex(), ep );
 				}
@@ -333,7 +335,7 @@ void CNPC_Vortigaunt::HandleAnimEvent( animevent_t *pEvent )
 				if ( GetParametersForSound( "Vortigaunt.AttackMiss", params, NULL ) )
 				{
 					EmitSound_t ep( params );
-					params.pitch = m_iVoicePitch;
+					ep.m_nPitch = m_iVoicePitch;
 
 					EmitSound( filter2, entindex(), ep );
 				}
@@ -442,7 +444,8 @@ int CNPC_Vortigaunt::RangeAttack1Conditions( float flDot, float flDist )
 	if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
 		 return COND_NONE;
 	
-	return COND_CAN_RANGE_ATTACK1;
+	// standard range and facing checks
+	return BaseClass::RangeAttack1Conditions( flDot, flDist );
 }
 
 
@@ -459,8 +462,13 @@ void CNPC_Vortigaunt::StartTask( const Task_t *pTask )
 int CNPC_Vortigaunt::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 {
 	// don't slash one of your own
-	if ( ( inputInfo.GetDamageType() & DMG_SLASH ) && inputInfo.GetAttacker() && IRelationType( inputInfo.GetAttacker() ) == D_NU )
-		   return 0;
+	if ( ( inputInfo.GetDamageType() & DMG_SLASH ) && inputInfo.GetAttacker() )
+	{
+		Disposition_t relation = IRelationType( inputInfo.GetAttacker() );
+
+		if ( relation == D_NU || relation == D_LI || relation == D_FR )
+			return 0;
+	}
 
 	Remember( bits_MEMORY_PROVOKED );
 
@@ -481,6 +489,15 @@ void CNPC_Vortigaunt::TraceAttack( const CTakeDamageInfo &info, const Vector &ve
 int CNPC_Vortigaunt::SelectSchedule( void )
 {
 	ClearBeams();
+
+	if ( m_NPCState != NPC_STATE_SCRIPT && m_NPCState != NPC_STATE_DEAD )
+	{
+		if ( HasCondition( COND_HEAR_DANGER ) )
+			 return SCHED_TAKE_COVER_FROM_BEST_SOUND;
+
+		if ( HasCondition( COND_HEAR_COMBAT ) )
+			 Remember( bits_MEMORY_PROVOKED );
+	}
 
 	switch ( m_NPCState )
 	{
@@ -578,14 +595,6 @@ void CNPC_Vortigaunt::ArmBeam( int side )
 	// Couldn't find anything close enough
 	if ( flDist == 1.0 )
 		 return;
-
-	if( tr.m_pEnt && tr.m_pEnt->m_takedamage && !tr.m_pEnt->IsNPC() )
-	{
-		CTakeDamageInfo info( this, this, 10, DMG_SHOCK );
-		CalculateMeleeDamageForce( &info, vecAim, tr.endpos );
-
-		tr.m_pEnt->TakeDamage( info );
-	}
 
 	UTIL_DecalTrace( &tr, "FadingScorch" );
 
@@ -687,12 +696,13 @@ void CNPC_Vortigaunt::ZapBeam( int side )
 
 	pEntity = tr.m_pEnt;
 
-	if ( pEntity != NULL && m_takedamage )
+	if ( pEntity != NULL && pEntity->m_takedamage )
 	{
 		CTakeDamageInfo info( this, this, sk_islave_dmg_zap.GetFloat(), DMG_SHOCK );
 		CalculateMeleeDamageForce( &info, vecAim, tr.endpos );
 		pEntity->DispatchTraceAttack( info, vecAim, &tr );
 	}
+	UTIL_EmitAmbientSound( entindex(), tr.endpos, "weapons/electro4.wav", 0.5, SNDLVL_NORM, 0, random->RandomInt( 140, 160 ) );
 }
 
 //=========================================================
@@ -711,6 +721,8 @@ void CNPC_Vortigaunt::ClearBeams( )
 
 	m_iBeams = 0;
 	m_nSkin = 0;
+
+	StopSound( "Vortigaunt.ZapPowerup" );
 }
 
 

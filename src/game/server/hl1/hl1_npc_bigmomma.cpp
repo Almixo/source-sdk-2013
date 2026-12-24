@@ -135,7 +135,7 @@ LINK_ENTITY_TO_CLASS( bmortar, CBMortar );
 
 BEGIN_DATADESC( CBMortar )
 	DEFINE_FIELD( m_maxFrame, FIELD_INTEGER ),
-	DEFINE_FIELD( m_flDmgTime, FIELD_FLOAT ),
+	DEFINE_FIELD( m_flDmgTime, FIELD_TIME ),
 	DEFINE_FUNCTION( Animate ),
 	DEFINE_FIELD( m_iFrame, FIELD_INTEGER ),
 	DEFINE_FIELD( pSprite, FIELD_CLASSPTR ),
@@ -326,7 +326,11 @@ public:
 	void OnRestore( void )
 	{
 		BaseClass::OnRestore();
-		m_crabCount = 0;
+
+		if ( gpGlobals->eLoadType == MapLoad_Transition )
+		{
+			m_crabCount = 0;
+		}
 	}
 
 	int SelectSchedule( void );
@@ -441,6 +445,7 @@ void CNPC_BigMomma::Precache()
 	PrecacheModel("models/big_mom.mdl");
 
 	UTIL_PrecacheOther( BIG_CHILDCLASS );
+	UTIL_PrecacheOther( "bmortar" );	// its impact sounds
 
 	// TEMP: Squid
 	PrecacheModel("sprites/mommaspit.vmt");// spit projectile.
@@ -585,8 +590,8 @@ int CNPC_BigMomma::OnTakeDamage( const CTakeDamageInfo &info )
 		newInfo.SetDamage( 0 );
 	}
 	
-	// never die from damage, just advance to the next node
-	if ( ( GetHealth() - newInfo.GetDamage() ) < 1 ) 
+	// never die from damage while there's still a path, just advance to the next node
+	if ( !m_bDoneWithPath && ( GetHealth() - newInfo.GetDamage() ) < 1 ) 
 	{
 		newInfo.SetDamage( 0 );
 		Remember( bits_MEMORY_ADVANCE_NODE );
@@ -696,7 +701,7 @@ void CNPC_BigMomma::StartTask( const Task_t *pTask )
 		break;
 
 	case TASK_WAIT_NODE:
-		m_flWait = gpGlobals->curtime + GetNodeDelay();
+		m_flWaitFinished = gpGlobals->curtime + GetNodeDelay();
 
 		/*if ( GetTarget() && GetTarget()->GetSpawnFlags() & SF_INFOBM_WAIT )
 			Msg( "BM: Wait at node %s forever\n", STRING( m_iszTarget) );
@@ -760,6 +765,11 @@ void CNPC_BigMomma::RunTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{
+	case TASK_MOVE_TO_NODE_RANGE:
+		// the movement is watched by TASK_CHECK_NODE_PROXIMITY
+		TaskComplete();
+		break;
+
 	case TASK_CHECK_NODE_PROXIMITY:
 		{
 			float distance;
@@ -801,16 +811,9 @@ void CNPC_BigMomma::RunTask( const Task_t *pTask )
 
 		if ( IsSequenceFinished() )
 		{
-			CBaseEntity *pTarget = NULL;
-
-			if (  GetTarget() )
-				 pTarget = gEntList.FindEntityByName( NULL, STRING( GetTarget()->m_target ) );
-
-			if ( pTarget )
-			{
-				 SetActivity( ACT_IDLE );
-				 TaskComplete();
-			}
+			// the last node of the path has no next target, so don't wait for one
+			SetActivity( ACT_IDLE );
+			TaskComplete();
 		}
 		
 		break;
@@ -863,14 +866,12 @@ void CNPC_BigMomma::HandleAnimEvent( animevent_t *pEvent )
 					
 			if ( pHurt )
 			{
-				CTakeDamageInfo info( this, this, 15, DMG_CLUB | DMG_SLASH );
+				CTakeDamageInfo info( this, this, sk_bigmomma_dmg_slash.GetFloat(), DMG_CLUB | DMG_SLASH );
 				CalculateMeleeDamageForce( &info, (pHurt->GetAbsOrigin() - GetAbsOrigin()), pHurt->GetAbsOrigin() );
 				pHurt->TakeDamage( info );
-				QAngle newAngles = angles;
-				newAngles.x = 15;
 				if ( pHurt->IsPlayer() )
 				{
-					((CBasePlayer *)pHurt)->SetPunchAngle( newAngles );
+					((CBasePlayer *)pHurt)->SetPunchAngle( QAngle( 15, 0, 0 ) );
 				}
 				switch( pEvent->event )
 				{
@@ -968,6 +969,9 @@ void CNPC_BigMomma::HandleAnimEvent( animevent_t *pEvent )
 void CNPC_BigMomma::LayHeadcrab( void )
 {
 	CBaseEntity *pChild = CBaseEntity::Create( BIG_CHILDCLASS, GetAbsOrigin(), GetAbsAngles(), this );
+
+	if ( !pChild )
+		return;
 
 	pChild->AddSpawnFlags( SF_NPC_FALL_TO_GROUND );
 
@@ -1248,6 +1252,8 @@ void CBMortar::Touch( CBaseEntity *pOther )
 	MortarSpray( tr.endpos + Vector( 0, 0, 15 ), tr.plane.normal, gSpitSprite, 24 );
 
 	CBaseEntity *pOwner = GetOwnerEntity();
+	if ( !pOwner )
+		pOwner = this;
 
 	RadiusDamage( CTakeDamageInfo( this, pOwner, sk_bigmomma_dmg_blast.GetFloat(), DMG_ACID ), GetAbsOrigin(), sk_bigmomma_radius_blast.GetFloat(), CLASS_NONE, NULL );
 		
@@ -1277,7 +1283,7 @@ AI_BEGIN_CUSTOM_NPC( monster_bigmomma, CNPC_BigMomma )
 		SCHED_NODE_FAIL,
 
 		"	Tasks"
-		"		TASK_NODE_DELAY						3"
+		"		TASK_NODE_DELAY						10"
 		"		TASK_SET_ACTIVITY					ACTIVITY:ACT_IDLE"
 		"	"
 		"	Interrupts"

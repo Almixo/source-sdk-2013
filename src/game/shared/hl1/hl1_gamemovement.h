@@ -37,6 +37,7 @@ public:
 	virtual bool CanUnduck();
 	virtual void HandleDuckingSpeedCrop();
 	virtual void CheckParameters( void );
+	virtual float ClimbSpeed( void ) const;
 
 protected:
 	CHL1_Player *m_pHL1Player;

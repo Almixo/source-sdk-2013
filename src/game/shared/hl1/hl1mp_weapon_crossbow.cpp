@@ -65,6 +65,7 @@ public:
 	void Precache( void );
 	void BubbleThink( void );
 	void BoltTouch( CBaseEntity *pOther );
+	void BoltImpact( CBaseEntity *pOther, trace_t &tr );
     void ExplodeThink( void );
     void SetExplode( bool bVal ) { m_bExplode = bVal; }
 
@@ -127,13 +128,20 @@ void CCrossbowBolt::BoltTouch( CBaseEntity *pOther )
 	if ( !pOther->IsSolid() || pOther->IsSolidFlagSet(FSOLID_VOLUME_CONTENTS) )
 		return;
 
+	trace_t tr;
+	tr = BaseClass::GetTouchTrace();
+	BoltImpact( pOther, tr );
+}
+
+// Also used by the zoomed multiplayer shot, which has a trace but no touch event.
+void CCrossbowBolt::BoltImpact( CBaseEntity *pOther, trace_t &tr )
+{
 	SetTouch( NULL );
 	SetThink( NULL );
 
 	if ( pOther->m_takedamage != DAMAGE_NO )
 	{
-		trace_t tr, tr2;
-		tr = BaseClass::GetTouchTrace( );
+		trace_t tr2;
 		Vector	vecNormalizedVel = GetAbsVelocity();
 
 		ClearMultiDamage( );
@@ -231,7 +239,7 @@ void CCrossbowBolt::BoltTouch( CBaseEntity *pOther )
 void CCrossbowBolt::ExplodeThink( void )
 {
     //    int iContents = UTIL_PointContents( pev->origin );
-    CTakeDamageInfo	dmgInfo( this, GetOwnerEntity(), sk_plr_dmg_xbow_bolt_npc.GetFloat() * g_pGameRules->GetDamageMultiplier(), DMG_BLAST );
+    CTakeDamageInfo	dmgInfo( this, GetOwnerEntity(), sk_plr_dmg_xbow_bolt_npc.GetFloat() * g_pGameRules->GetDamageMultiplier(), DMG_BLAST | DMG_ALWAYSGIB );
 
     ::RadiusDamage( dmgInfo, GetAbsOrigin(), 128, CLASS_NONE, NULL );
 
@@ -303,6 +311,7 @@ public:
 	void	WeaponIdle( void );
 	bool	Deploy( void );
 	bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL );
+	void	Detach( void );
 
 //	DECLARE_SERVERCLASS();
 	DECLARE_DATADESC();
@@ -372,6 +381,7 @@ CWeaponCrossbow::CWeaponCrossbow( void )
 {
 	m_bReloadsSingly	= false;
 	m_bFiresUnderwater	= true;
+	m_bAltFiresUnderwater = true;	// scope can be toggled underwater
 	m_fInZoom			= false;
 }
 
@@ -427,7 +437,7 @@ void CWeaponCrossbow::FireBolt( void )
 		else
 		{
 			WeaponSound( EMPTY );
-			m_flNextPrimaryAttack = 0.15;
+			m_flNextPrimaryAttack = gpGlobals->curtime + 0.15;
 		}
 
 		return;
@@ -455,13 +465,17 @@ void CWeaponCrossbow::FireBolt( void )
         trace_t trace;
         UTIL_TraceLine( vecSrc, vecEnd, MASK_SHOT, GetOwner(), COLLISION_GROUP_NONE, &trace );
         pBolt->SetAbsOrigin( trace.endpos );
+        pBolt->SetExplode( false );
 
-        // We hit someone
-        if ( trace.m_pEnt && trace.m_pEnt->m_takedamage )
+        // The shot is instantaneous, resolve the hit now. Fall through afterwards so
+        // that ammo, sounds and fire delay still apply.
+        if ( trace.m_pEnt && !( trace.surface.flags & SURF_SKY ) )
         {
-            pBolt->SetExplode( false );            
-            pBolt->BoltTouch( trace.m_pEnt );
-            return;
+            pBolt->BoltImpact( trace.m_pEnt, trace );
+        }
+        else
+        {
+            UTIL_Remove( pBolt );
         }
     }
     else
@@ -538,7 +552,10 @@ bool CWeaponCrossbow::Reload( void )
 			ToggleZoom();
 		}
 
+#ifndef CLIENT_DLL
+		// DefaultReload already plays this for the predicting client
 		WeaponSound( RELOAD );
+#endif
 	}
 
 	return fRet;
@@ -596,6 +613,15 @@ bool CWeaponCrossbow::Holster( CBaseCombatWeapon *pSwitchingTo )
 	}
 
 	return BaseClass::Holster( pSwitchingTo );
+}
+
+
+void CWeaponCrossbow::Detach( void )
+{
+	// Dropped without being holstered: don't hand a zoomed state to the next owner.
+	m_fInZoom = false;
+
+	BaseClass::Detach();
 }
 
 

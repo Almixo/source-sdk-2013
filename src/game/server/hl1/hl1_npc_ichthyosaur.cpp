@@ -678,16 +678,19 @@ void CNPC_Ichthyosaur::RunTask(const Task_t *pTask )
 		angles.x = UTIL_ApproachAngle( 0, angles.x, 20 );
 		SetAbsAngles( angles );
 
-//		SetAbsVelocity( GetAbsVelocity() * 0.8 );
-//		if (pev->waterlevel > 1 && GetAbsVelocity().z < 64)
-//		{
-//			pev->velocity.z += 8;
-//		}
-//		else 
-//		{
-//			pev->velocity.z -= 8;
-//		}
-		// ALERT( at_console, "%f\n", m_vecAbsVelocity.z );
+		{
+			// drift slowly to the surface
+			Vector vecVelocity = GetAbsVelocity() * 0.8;
+			if ( GetWaterLevel() > 1 && vecVelocity.z < 64 )
+			{
+				vecVelocity.z += 8;
+			}
+			else
+			{
+				vecVelocity.z -= 8;
+			}
+			SetAbsVelocity( vecVelocity );
+		}
 		break;
 
 	default: 
@@ -780,7 +783,8 @@ void CNPC_Ichthyosaur::HandleAnimEvent( animevent_t *pEvent )
 			{
 				CBaseEntity *pHurt = GetEnemy();
 
-				if ( m_flEnemyTouched > gpGlobals->curtime && (pHurt->BodyTarget( GetAbsOrigin() ) - GetAbsOrigin()).Length() > (32+16+32) )
+				// miss if we haven't touched them recently and they're out of reach
+				if ( m_flEnemyTouched < gpGlobals->curtime && (pHurt->BodyTarget( GetAbsOrigin() ) - GetAbsOrigin()).Length() > (32+16+32) )
 					break;
 
 				Vector vecShootOrigin = Weapon_ShootPosition();
@@ -793,10 +797,13 @@ void CNPC_Ichthyosaur::HandleAnimEvent( animevent_t *pEvent )
 					pHurt->SetAbsVelocity( pHurt->GetAbsVelocity() - vRight * 300 );
 					if (pHurt->IsPlayer())
 					{
+						CBasePlayer *pPlayer = (CBasePlayer*) pHurt;
+						pPlayer->ViewPunch( QAngle( 5, 0, -18 ) );
+
 						angles.x += RandomFloat( -35, 35 );
 						angles.y += RandomFloat( -90, 90 );
 						angles.z = 0;
-						((CBasePlayer*) pHurt)->SetPunchAngle( angles );
+						pPlayer->SnapEyeAngles( angles );
 					}
 
 					CTakeDamageInfo info( this, this, sk_ichthyosaur_shake.GetInt(), DMG_SLASH );
@@ -835,7 +842,7 @@ Class_T CNPC_Ichthyosaur::Classify ( void )
 void CNPC_Ichthyosaur::NPCThink ( void )
 {
 	// blink the eye
-	if (m_flBlink < gpGlobals->curtime)
+	if (m_lifeState == LIFE_ALIVE && m_flBlink < gpGlobals->curtime)
 	{
 		m_nSkin = EYE_CLOSED;
 		if (m_flBlink + 0.2 < gpGlobals->curtime)

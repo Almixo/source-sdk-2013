@@ -55,6 +55,7 @@ $Project "Client (HL1)"
 
 		$Folder	"HL1 DLL"
 		{
+			$File	"hl1\c_hl1_npc_barnacle.cpp"
 			$File	"hl1\c_hl1mp_player.cpp"
 			$File	"hl1\c_hl1mp_player.h"
 			$File	"$SRCDIR\game\shared\hl1\hl1_basecombatweapon_shared.cpp"

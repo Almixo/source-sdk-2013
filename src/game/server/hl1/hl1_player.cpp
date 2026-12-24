@@ -84,10 +84,10 @@ BEGIN_DATADESC( CHL1_Player )
 	DEFINE_FIELD( m_nFlashBattery, FIELD_INTEGER ),
 	DEFINE_FIELD( m_flFlashLightTime, FIELD_TIME ),
 
-	DEFINE_FIELD( m_flStartCharge, FIELD_FLOAT ),
-	DEFINE_FIELD( m_flAmmoStartCharge, FIELD_FLOAT ),
-	DEFINE_FIELD( m_flPlayAftershock, FIELD_FLOAT ),
-	DEFINE_FIELD( m_flNextAmmoBurn, FIELD_FLOAT ),
+	DEFINE_FIELD( m_flStartCharge, FIELD_TIME ),
+	DEFINE_FIELD( m_flAmmoStartCharge, FIELD_TIME ),
+	DEFINE_FIELD( m_flPlayAftershock, FIELD_TIME ),
+	DEFINE_FIELD( m_flNextAmmoBurn, FIELD_TIME ),
 
 	DEFINE_PHYSPTR( m_pPullConstraint ),
 	DEFINE_FIELD( m_hPullObject, FIELD_EHANDLE ),
@@ -742,6 +742,7 @@ void CHL1_Player::CheatImpulseCommands( int iImpulse )
 		GiveNamedItem( "ammo_rpgclip" );
 		GiveNamedItem( "weapon_satchel" );
 		//GiveNamedItem( "weapon_snark" );
+		GiveNamedItem( "weapon_hornetgun" );
 
 		gEvilImpulse101 = false;
 		break;
@@ -810,7 +811,7 @@ int	CHL1_Player::OnTakeDamage( const CTakeDamageInfo &inputInfo )
 
 	// Armor. 
 	if ( ArmorValue() && 
-		!(info.GetDamageType() & (DMG_FALL | DMG_DROWN | DMG_POISON)) &&	// armor doesn't protect against fall or drown damage!
+		!(info.GetDamageType() & (DMG_FALL | DMG_DROWN)) &&	// armor doesn't protect against fall or drown damage!
 		!(GetFlags() & FL_GODMODE) )
 	{
 		float flNew = info.GetDamage() * flRatio;
@@ -942,8 +943,6 @@ int	CHL1_Player::OnTakeDamage( const CTakeDamageInfo &inputInfo )
 			if (bitsDamage & DMG_POISON)
 			{
 				m_nPoisonDmg += info.GetDamage();
-				m_tbdPrev = gpGlobals->curtime;
-				m_rgbTimeBasedDamage[itbd_PoisonRecover] = 0;
 			}
 
 			SetSuitUpdate("!HEV_DMG3", false, SUIT_NEXT_IN_1MIN);	// blood toxins detected
@@ -1116,6 +1115,9 @@ int CHL1_Player::FlashlightIsOn( void )
 //-----------------------------------------------------------------------------
 void CHL1_Player::FlashlightTurnOn( void )
 {
+	if ( !g_pGameRules->FAllowFlashlight() )
+		return;
+
 	if ( IsSuitEquipped() )
 	{
 		AddEffects( EF_DIMLIGHT );

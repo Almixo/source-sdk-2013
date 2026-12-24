@@ -82,6 +82,7 @@ public:
 
 	void	WeaponIdle( void );
 	bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL );
+	void	Detach( void );
 
     //	DECLARE_SERVERCLASS();
     //	DECLARE_DATADESC();
@@ -142,6 +143,7 @@ CWeaponEgon::CWeaponEgon( void )
 {
 	m_bReloadsSingly	= false;
 	m_bFiresUnderwater	= true;
+	m_bAltFiresUnderwater = true;	// Attack() handles water itself
 }
 
 //-----------------------------------------------------------------------------
@@ -271,6 +273,8 @@ void CWeaponEgon::PrimaryAttack( void )
 				m_flNextSecondaryAttack = gpGlobals->curtime + 1.0;
 			}
 		}
+		break;
+
 		case FIRE_CHARGE:
 		{
 			Fire( vecSrc, vecAiming );
@@ -305,15 +309,14 @@ void CWeaponEgon::Fire( const Vector &vecOrigSrc, const Vector &vecDir )
 	if ( tr.allsolid )
 		return;
 
+	// NULL when the beam reaches nothing; the beam and ammo use must still happen
 	CBaseEntity *pEntity = tr.m_pEnt;
-	if ( pEntity == NULL )
-		return;
 
 	if ( g_pGameRules->IsMultiplayer() )
 	{
 		if ( m_hSprite )
 		{
-			if ( pEntity->m_takedamage != DAMAGE_NO )
+			if ( pEntity && pEntity->m_takedamage != DAMAGE_NO )
 			{
 				m_hSprite->TurnOn();
 			}
@@ -327,7 +330,7 @@ void CWeaponEgon::Fire( const Vector &vecOrigSrc, const Vector &vecDir )
 	if ( m_flDmgTime < gpGlobals->curtime )
 	{
 		// wide mode does damage to the ent, and radius damage
-		if ( pEntity->m_takedamage != DAMAGE_NO )
+		if ( pEntity && pEntity->m_takedamage != DAMAGE_NO )
 		{
 			ClearMultiDamage();
 			CTakeDamageInfo info( this, pPlayer, sk_plr_dmg_egon_wide.GetFloat() * g_pGameRules->GetDamageMultiplier(), DMG_ENERGYBEAM | DMG_ALWAYSGIB );
@@ -498,6 +501,17 @@ bool CWeaponEgon::Holster( CBaseCombatWeapon *pSwitchingTo )
     EndAttack();
 
 	return BaseClass::Holster( pSwitchingTo );
+}
+
+void CWeaponEgon::Detach( void )
+{
+	// Weapons packed on death are detached without a holster; don't leave the beam behind
+	if ( m_fireState != FIRE_OFF || m_hBeam )
+	{
+		EndAttack();
+	}
+
+	BaseClass::Detach();
 }
 
 void CWeaponEgon::WeaponIdle( void )

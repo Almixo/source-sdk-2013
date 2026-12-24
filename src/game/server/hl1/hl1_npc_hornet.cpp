@@ -171,12 +171,17 @@ void CNPC_Hornet::DieTouch ( CBaseEntity *pOther )
 		return;
 	}
 
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "Hornet.Die" );
-			
-	CTakeDamageInfo info( this, GetOwnerEntity(), m_flDamage, DMG_BULLET );
-	CalculateBulletDamageForce( &info, GetAmmoDef()->Index("Hornet"), GetAbsVelocity(), GetAbsOrigin() );
-	pOther->TakeDamage( info );
+	// only make noise if we actually plug something
+	if ( pOther->m_takedamage != DAMAGE_NO )
+	{
+		CPASAttenuationFilter filter( this );
+		EmitSound( filter, entindex(), "Hornet.Die" );
+
+		CBaseEntity *pAttacker = GetOwnerEntity() ? GetOwnerEntity() : this;
+		CTakeDamageInfo info( this, pAttacker, m_flDamage, DMG_BULLET );
+		CalculateBulletDamageForce( &info, GetAmmoDef()->Index("Hornet"), GetAbsVelocity(), GetAbsOrigin() );
+		pOther->TakeDamage( info );
+	}
 
 	m_takedamage	= DAMAGE_NO;
 
@@ -303,7 +308,7 @@ void CNPC_Hornet::TrackTarget ( void )
 	// UNDONE: The player pointer should come back after returning from another level
 	if ( GetEnemy() == NULL )
 	{// enemy is dead.
-		GetSenses()->Look( 1024 );
+		GetSenses()->Look( 512 );
 		SetEnemy( BestEnemy() );
 	}
 	

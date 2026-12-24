@@ -48,6 +48,7 @@ void CGrenadeMP5::Spawn( void )
 
 	SetUse( &CBaseGrenade::DetonateUse );
 	SetTouch( &CGrenadeMP5::GrenadeMP5Touch );
+	SetThink( &CBaseGrenade::DangerSoundThink );	// let monsters hear it coming
 	SetNextThink( gpGlobals->curtime + 0.1f );
 
 	m_flDamage		= sk_plr_dmg_mp5_grenade.GetFloat();

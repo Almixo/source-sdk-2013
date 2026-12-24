@@ -96,6 +96,7 @@ public:
 	virtual bool ShouldPlayerAvoid( void ) { return false; }
 
 	bool IsValidSpeechTarget( int flags, CBaseEntity *pEntity );
+	virtual void SetAnswerQuestion( CNPCSimpleTalker *pSpeaker );
 
 	// MOVED FROM INHERITED CLASSES!!!
 	void Event_Killed( const CTakeDamageInfo &info );
@@ -109,6 +110,7 @@ public:
 protected:
 	virtual void 	FollowerUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
 	int FIdleSpeak ( void );
+	void LimitHL1Followers( CBaseEntity *pPlayer, int maxFollowers );
 
 private:
 	virtual void	DeclineFollowing( void ) {}

@@ -46,6 +46,7 @@ public:
 	void PrescheduleThink( void );
 	void Event_Killed( const CTakeDamageInfo &info );
 	void DeathEffect( void );
+	void UpdateOnRemove( void );
 
 	bool ShouldGib( const CTakeDamageInfo &info );
 

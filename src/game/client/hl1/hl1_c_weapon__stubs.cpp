@@ -30,7 +30,13 @@ STUB_WEAPON_CLASS( cycler_weapon, WeaponCycler, C_BaseCombatWeapon );
 //STUB_WEAPON_CLASS( weapon_satchel,		WeaponSatchel,		C_BaseHL1CombatWeapon );
 //STUB_WEAPON_CLASS( weapon_shotgun,		WeaponShotgun,		C_BaseHL1CombatWeapon );
 //STUB_WEAPON_CLASS( weapon_snark,		WeaponSnark,		C_BaseHL1MPCombatWeapon );
+// The stub's base must match the server class: custom builds use hl1mp_weapon_tripmine.cpp,
+// HL1 builds use server/hl1/hl1_weapon_tripmine.cpp.
+#ifdef CUSTOM_CLIENT_DLL
 STUB_WEAPON_CLASS( weapon_tripmine,		WeaponTripMine,		C_BaseHL1MPCombatWeapon );
+#else
+STUB_WEAPON_CLASS( weapon_tripmine,		WeaponTripMine,		C_BaseHL1CombatWeapon );
+#endif
 //STUB_WEAPON_CLASS( weapon_cubemap,		WeaponCubemap,		C_BaseCombatWeapon );
 STUB_WEAPON_CLASS( weapon_displacer_sv, Displacer_sv,		C_BaseHL1CombatWeapon );
 

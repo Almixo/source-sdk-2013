@@ -46,6 +46,7 @@ public:
 	bool	Reload( void );
 	void	WeaponIdle( void );
 	bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL );
+	void	Detach( void );
 
 //	DECLARE_SERVERCLASS();
 //	DECLARE_DATADESC();
@@ -90,6 +91,7 @@ CWeapon357::CWeapon357( void )
 {
 	m_bReloadsSingly	= false;
 	m_bFiresUnderwater	= false;
+	m_bAltFiresUnderwater = true;	// scope can be toggled underwater
 	m_fInZoom			= false;
 }
 
@@ -143,7 +145,7 @@ void CWeapon357::PrimaryAttack( void )
 		else
 		{
 			WeaponSound( EMPTY );
-			m_flNextPrimaryAttack = 0.15;
+			m_flNextPrimaryAttack = gpGlobals->curtime + 0.15;
 		}
 
 		return;
@@ -161,7 +163,7 @@ void CWeapon357::PrimaryAttack( void )
 	m_iClip1--;
 
 	Vector vecSrc		= pPlayer->Weapon_ShootPosition();
-	Vector vecAiming	= pPlayer->GetAutoaimVector( AUTOAIM_5DEGREES );	
+	Vector vecAiming	= pPlayer->GetAutoaimVector( AUTOAIM_10DEGREES );	
 
 //	pPlayer->FireBullets( 1, vecSrc, vecAiming, VECTOR_CONE_1DEGREES, MAX_TRACE_LENGTH, m_iPrimaryAmmoType, 0 );
 
@@ -249,6 +251,15 @@ bool CWeapon357::Holster( CBaseCombatWeapon *pSwitchingTo )
 	}
 
 	return BaseClass::Holster( pSwitchingTo );
+}
+
+
+void CWeapon357::Detach( void )
+{
+	// Dropped without being holstered: don't hand a zoomed state to the next owner.
+	m_fInZoom = false;
+
+	BaseClass::Detach();
 }
 
 

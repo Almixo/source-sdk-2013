@@ -41,6 +41,31 @@
 ConVar sk_nihilanth_health( "sk_nihilanth_health", "800" );
 ConVar sk_nihilanth_zap( "sk_nihilanth_zap", "30" );
 
+// The map's triggers may be logic_relays (which ignore Use) or anything else.
+static void NihilanthTrigger( CBaseEntity *pTarget, CBaseEntity *pActivator )
+{
+	CLogicRelay *pRelay = dynamic_cast<CLogicRelay *>( pTarget );
+
+	if ( pRelay )
+	{
+		pRelay->m_OnTrigger.FireOutput( pActivator, pActivator );
+	}
+	else
+	{
+		pTarget->Use( pActivator, pActivator, USE_ON, 1.0 );
+	}
+}
+
+static void NihilanthFireTargets( const char *pszName, CBaseEntity *pActivator )
+{
+	CBaseEntity *pTarget = NULL;
+
+	while ( ( pTarget = gEntList.FindEntityByName( pTarget, pszName ) ) != NULL )
+	{
+		NihilanthTrigger( pTarget, pActivator );
+	}
+}
+
 class CNPC_Nihilanth : public CHL1BaseNPC
 {
 	DECLARE_CLASS( CNPC_Nihilanth, CHL1BaseNPC );
@@ -380,7 +405,9 @@ void CNPC_Nihilanth::DeathSound( const CTakeDamageInfo &info )
 
 int	CNPC_Nihilanth::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 {
-	if ( info.GetInflictor() == this )
+	// don't get hurt by ourselves or by our own energy balls
+	CBaseEntity *pInflictor = info.GetInflictor();
+	if ( pInflictor && ( pInflictor == this || pInflictor->GetOwnerEntity() == this ) )
 		 return 0;
 
 	if ( m_bDead )
@@ -397,7 +424,7 @@ int	CNPC_Nihilanth::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 
 	m_iHealth -= info.GetDamage();
 
-	if( m_iHealth < 0 )
+	if( m_iHealth <= 0 )
 	{
 		m_iHealth = 1;
 		m_bDead = true;
@@ -517,8 +544,22 @@ void CNPC_Nihilanth::InputTurnBabyOff( inputdata_t &inputdata )
 {
 	CBaseEntity *pTouch = gEntList.FindEntityByName( NULL, m_szDeadTouch );
 	
-	if ( pTouch && GetEnemy() != NULL )
-		 pTouch->Touch( GetEnemy() );
+	if ( !pTouch )
+		return;
+
+	if ( GetEnemy() != NULL )
+	{
+		pTouch->Touch( GetEnemy() );
+	}
+	else
+	{
+		// with notarget there's no enemy, the ending still has to happen
+		CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+		if ( pPlayer && pPlayer->IsAlive() )
+		{
+			pTouch->Touch( pPlayer );
+		}
+	}
 }
 
 bool CNPC_Nihilanth::AbsorbSphere( void )
@@ -772,7 +813,7 @@ void CNPC_Nihilanth::NextActivity( )
 				char szText[64];
 
 				Q_snprintf( szText, sizeof( szText ), "%s%d", m_szDrawUse, m_iLevel );
-				FireTargets( szText, this, this, USE_ON, 1.0 );
+				NihilanthFireTargets( szText, this );
 
 				Msg( "fireing %s\n", szText );
 			}
@@ -1011,16 +1052,10 @@ void CNPC_Nihilanth::DyingThink( void )
 
 		if (fabs( GetAbsOrigin().z - m_flMaxZ ) < 16)
 		{
-			CBaseEntity *pTrigger = NULL;
-
 			SetAbsVelocity( Vector( 0, 0, 0 ) );
 			SetGravity( 0 );
 
-			while( ( pTrigger = gEntList.FindEntityByName( pTrigger, m_szDeadUse ) ) != NULL )
-			{
-				CLogicRelay *pRelay = (CLogicRelay*)pTrigger;
-				pRelay->m_OnTrigger.FireOutput( this, this );
-			}
+			NihilanthFireTargets( m_szDeadUse, this );
 
 			m_lifeState = LIFE_DEAD;
 		}
@@ -1290,6 +1325,7 @@ void CNihilanthHVR::Precache( void )
 
 	PrecacheScriptSound( "NihilanthHVR.Zap" );
 	PrecacheScriptSound( "NihilanthHVR.TeleAttack" );
+	PrecacheScriptSound( "Controller.ElectroSound" );
 }
 
 void CNihilanthHVR::CircleInit( CBaseEntity *pTarget )
@@ -1421,9 +1457,9 @@ bool CNihilanthHVR::CircleTarget( Vector vecTarget )
 	// move up/down
 	d1 = vecTarget.z - GetAbsOrigin().z;
 	if (d1 > 0 && m_vecIdeal.z < 200)
-		m_vecIdeal.z += 200;
+		m_vecIdeal.z += 20;
 	else if (d1 < 0 && m_vecIdeal.z > -200)
-		m_vecIdeal.z -= 200;
+		m_vecIdeal.z -= 20;
 
 	SetAbsVelocity( m_vecIdeal );
 
@@ -1449,7 +1485,7 @@ void CNihilanthHVR::ZapInit( CBaseEntity *pEnemy )
 
 	Vector vVelocity = pEnemy->GetAbsOrigin() - GetAbsOrigin();
 	VectorNormalize( vVelocity );
-	SetAbsVelocity ( vVelocity * 300 );
+	SetAbsVelocity ( vVelocity * 200 );
 
 	SetEnemy( pEnemy );
 	SetThink( &CNihilanthHVR::ZapThink );
@@ -1510,10 +1546,11 @@ void CNihilanthHVR::ZapThink( void  )
 		UTIL_EmitAmbientSound( GetSoundSourceIndex(), tr.endpos, "Controller.ElectroSound", 0.5, SNDLVL_NORM, 0, random->RandomInt( 140, 160 ) );
 
 		SetTouch( NULL );
-		GetSprite()->SetThink( &CBaseEntity::SUB_Remove );
-		SetThink( &CBaseEntity::SUB_Remove );
-		SetNextThink( gpGlobals->curtime + 0.2 );
-		GetSprite()->SetNextThink( gpGlobals->curtime + 0.2 );
+		if ( GetSprite() )
+		{
+			GetSprite()->SetThink( &CBaseEntity::SUB_Remove );
+			GetSprite()->SetNextThink( gpGlobals->curtime + 0.2 );
+		}
 		return;
 	}
 
@@ -1567,7 +1604,11 @@ void CNihilanthHVR::DissipateThink( void  )
 		UTIL_Remove( this );
 		UTIL_Remove( GetSprite() );
 		UTIL_Remove( GetBeam() );
+		return;
 	}
+
+	if ( pSprite == NULL )
+		return;
 
 	pSprite->SetBrightness( pSprite->GetBrightness() - 7, 0 );
 	
@@ -1674,8 +1715,7 @@ void CNihilanthHVR::TeleportThink( void  )
 
 		if ( GetTarget() != NULL)
 		{
-			 CLogicRelay *pRelay = (CLogicRelay*)GetTarget();
-			 pRelay->m_OnTrigger.FireOutput( this, this );
+			 NihilanthTrigger( GetTarget(), this );
 		}
 
 		if ( m_hTouch != NULL && GetEnemy() != NULL )
@@ -1700,8 +1740,7 @@ void CNihilanthHVR::TeleportTouch( CBaseEntity *pOther )
 		{
 			if ( GetTarget() != NULL)
 			{
-				 CLogicRelay *pRelay = (CLogicRelay*)GetTarget();
-				 pRelay->m_OnTrigger.FireOutput( this, this );
+				 NihilanthTrigger( GetTarget(), this );
 			}
 		}
 
@@ -1726,7 +1765,7 @@ void CNihilanthHVR::GreenBallInit( )
 
 	SetModel( "" );
 
-	CSprite *pSprite = SpriteInit( "sprites/exit1.spr", this );
+	CSprite *pSprite = SpriteInit( "sprites/exit1.vmt", this );
 	
 	if ( pSprite )
 	{

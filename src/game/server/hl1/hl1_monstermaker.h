@@ -28,7 +28,7 @@ class CNPCMaker : public CBaseEntity
 public:
 	DECLARE_CLASS( CNPCMaker, CBaseEntity );
 
-	CNPCMaker(void) {}
+	CNPCMaker(void) { m_iszChildTargetName = NULL_STRING; }
 
 	void Spawn( void );
 	void Precache( void );
@@ -58,6 +58,7 @@ public:
 	float		m_flSpawnFrequency;		// delay (in secs) between spawns 
 	int			m_iMaxLiveChildren;		// max number of NPCs that this maker may have out at one time.
 	string_t	m_iszNPCClassname;		// classname of the NPC(s) that will be created.
+	string_t	m_iszChildTargetName;	// targetname given to the NPC(s) that are created.
 
 	COutputEvent m_OnSpawnNPC;
 	

@@ -255,7 +255,7 @@ CFuncTank::~CFuncTank( void )
 
 int	CFuncTank::ObjectCaps( void ) 
 { 
-	int iCaps = BaseClass::ObjectCaps();
+	int iCaps = BaseClass::ObjectCaps() & ~FCAP_ACROSS_TRANSITION;
 
 	if ( m_spawnflags & SF_TANK_CANCONTROL )
 	{
@@ -578,7 +578,12 @@ void CFuncTank::Spawn( void )
 
 	m_sightOrigin = WorldBarrelPosition(); // Point at the end of the barrel
 
-	if ( m_spread > MAX_FIRING_SPREADS )
+	if ( m_fireRate <= 0 )
+	{
+		m_fireRate = 1;
+	}
+
+	if ( m_spread < 0 || m_spread >= (int)MAX_FIRING_SPREADS )
 	{
 		m_spread = 0;
 	}
@@ -1473,7 +1478,10 @@ void CFuncTankRocket::Fire( int bulletCount, const Vector &barrelEnd, const Vect
 	for ( i = 0; i < bulletCount; i++ )
 	{
 		CBaseEntity *pRocket = CBaseEntity::Create( "rpg_rocket", barrelEnd, GetAbsAngles(), this );
-		pRocket->SetAbsAngles( GetAbsAngles() );
+		if ( pRocket )
+		{
+			pRocket->SetAbsAngles( GetAbsAngles() );
+		}
 	}
 	CFuncTank::Fire( bulletCount, barrelEnd, forward, this );
 }

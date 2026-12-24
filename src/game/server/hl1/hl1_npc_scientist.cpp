@@ -261,15 +261,21 @@ float CNPC_Scientist::MaxYawSpeed( void )
 {
 	switch( GetActivity() )
 	{
-	case ACT_TURN_LEFT:
-	case ACT_TURN_RIGHT:
-		return 160;
+	case ACT_IDLE:
+		return 120;
+		break;
+	case ACT_WALK:
+		return 180;
 		break;
 	case ACT_RUN:
-		return 160;
+		return 150;
+		break;
+	case ACT_TURN_LEFT:
+	case ACT_TURN_RIGHT:
+		return 120;
 		break;
 	default:
-		return 60;
+		return 90;
 		break;
 	}
 }
@@ -353,7 +359,14 @@ void CNPC_Scientist::RunTask( const Task_t *pTask )
 		{
 			float distance;
 
-			if ( GetTarget() == NULL )
+			if ( random->RandomInt(0,63) < 8 )
+				Scream();
+
+			if ( GetEnemy() == NULL )
+			{
+				TaskFail(FAIL_NO_ENEMY);
+			}
+			else if ( GetTarget() == NULL )
 			{
 				TaskFail(FAIL_NO_TARGET);
 			}
@@ -454,8 +467,8 @@ void CNPC_Scientist::PainSound ( const CTakeDamageInfo &info )
 	CSoundParameters params;
 	if ( GetParametersForSound( "Scientist.Pain", params, NULL ) )
 	{
-		EmitSound_t ep( params );
 		params.pitch = GetExpresser()->GetVoicePitch();
+		EmitSound_t ep( params );
 
 		EmitSound( filter, entindex(), ep );
 	}
@@ -479,7 +492,7 @@ void CNPC_Scientist::Heal( void )
 	if ( target.Length() > 100 )
 		return;
 
-	GetTarget()->TakeHealth( sk_scientist_heal.GetFloat(), DMG_GENERIC );
+	GetFollowTarget()->TakeHealth( sk_scientist_heal.GetFloat(), DMG_GENERIC );
 	// Don't heal again for 1 minute
 	m_flHealTime = gpGlobals->curtime + 60;
 }
@@ -668,6 +681,9 @@ int CNPC_Scientist::SelectSchedule( void )
 			}
 			else	// UNDONE: When afraid, scientist won't move out of your way.  Keep This?  If not, write move away scared
 			{
+				// the fear and scared-follow schedules act on the target entity
+				SetTarget( GetFollowTarget() );
+
 				if ( HasCondition( COND_NEW_ENEMY ) ) // I just saw something new and scary, react
 					return SCHED_SCI_FEAR;					// React to something scary
 				return SCHED_SCI_FACETARGETSCARED;	// face and follow, but I'm scared!
@@ -775,7 +791,7 @@ float CNPC_Scientist::TargetDistance( void )
 
 bool CNPC_Scientist::IsValidEnemy( CBaseEntity *pEnemy )
 {
-	if( pEnemy->m_iClassname == s_iszBarnacleClassname )
+	if( pEnemy->ClassMatches( "monster_barnacle" ) )
 	{
 		// Scientists ignore barnacles rather than freak out.(sjb)
 		return false;
@@ -850,7 +866,7 @@ void CNPC_DeadScientist::Spawn( void )
 		Msg ( "Dead scientist with bad pose\n" );
 	}
 
-	m_iHealth			= 0.0;//gSkillData.barneyHealth;
+	m_iHealth			= 8;
 
 	NPCInitDead();
 
@@ -898,6 +914,12 @@ SITTING_ANIM_sitting3
 //
 void CNPC_SittingScientist::Spawn( )
 {
+	// pick the head first, it decides the voice pitch set up by Precache
+	if ( m_nBody == -1 )
+	{// -1 chooses a random head
+		m_nBody = random->RandomInt( 0, NUM_SCIENTIST_HEADS-1 );// pick a head, any head
+	}
+
 	PrecacheModel("models/scientist.mdl");
 	SetModel("models/scientist.mdl");
 	Precache();
@@ -905,7 +927,7 @@ void CNPC_SittingScientist::Spawn( )
 	InitBoneControllers();
 
 	SetHullType(HULL_HUMAN);
-	SetHullSizeNormal();
+	UTIL_SetSize( this, Vector( -14, -14, 0 ), Vector( 14, 14, 36 ) );
 
 	SetSolid( SOLID_BBOX );
 	AddSolidFlags( FSOLID_NOT_STANDABLE );
@@ -922,13 +944,9 @@ void CNPC_SittingScientist::Spawn( )
 
 	m_spawnflags |= SF_NPC_PREDISASTER; // predisaster only!
 
-	if ( m_nBody == -1 )
-	{// -1 chooses a random head
-		m_nBody = random->RandomInt( 0, NUM_SCIENTIST_HEADS-1 );// pick a head, any head
-	}
 	// Luther is black, make his hands black
 	if ( m_nBody == HEAD_LUTHER )
-		 m_nBody = 1;
+		 m_nSkin = 1;
 	
 	UTIL_DropToFloor( this,MASK_SOLID );
 
@@ -944,8 +962,10 @@ void CNPC_SittingScientist::Spawn( )
 
 void CNPC_SittingScientist::Precache( void )
 {
+	// also reached on restore, so the model and sounds must be precached here
+	BaseClass::Precache();
+
 	m_baseSequence = LookupSequence( "sitlookleft" );
-	TalkInit();
 }
 
 int CNPC_SittingScientist::FriendNumber( int arrayNumber )
@@ -966,10 +986,7 @@ void CNPC_SittingScientist::SittingThink( void )
 	StudioFrameAdvance( );
 
 	// try to greet player
-	//FIXMEFIXME
-
-	//MB - don't greet, done by base talker
-	if ( 0 && GetExpresser()->CanSpeakConcept( TLK_HELLO ) )
+	if ( FIdleHello() )
 	{
 		pent = FindNearestFriend(true);
 		if (pent)
@@ -987,8 +1004,6 @@ void CNPC_SittingScientist::SittingThink( void )
 			ResetSequenceInfo( );
 			SetCycle( 0 );
 			SetBoneController( 0, 0 );
-
-			GetExpresser()->Speak( TLK_HELLO );
 		}
 	}
 	else if ( IsSequenceFinished() )
@@ -999,7 +1014,7 @@ void CNPC_SittingScientist::SittingThink( void )
 		if (m_flResponseDelay && gpGlobals->curtime > m_flResponseDelay)
 		{
 			// respond to question
-			GetExpresser()->Speak( TLK_QUESTION );
+			IdleRespond();
 			SetSequence( m_baseSequence + SITTING_ANIM_sitscared );
 			m_flResponseDelay = 0;
 		}
@@ -1191,7 +1206,7 @@ AI_BEGIN_CUSTOM_NPC( monster_scientist, CNPC_Scientist )
 		"	Tasks"
 		"		TASK_SET_FAIL_SCHEDULE		SCHEDULE:SCHED_SCI_PANIC"
 		"		TASK_STOP_MOVING			0"
-		"		TASK_PLAY_SEQUENCE			ACTIVITY:ACT_CROUCHIDLE"
+		"		TASK_PLAY_SEQUENCE			ACTIVITY:ACT_CROUCH"
 		"		TASK_SET_ACTIVITY			ACTIVITY:ACT_CROUCHIDLE"
 		"		TASK_WAIT_RANDOM			10"
 		"	"

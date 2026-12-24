@@ -19,6 +19,7 @@ BEGIN_DATADESC( CNPCMaker )
 	DEFINE_KEYFIELD( m_flSpawnFrequency,		FIELD_FLOAT,	"delay" ),
 	DEFINE_KEYFIELD( m_bDisabled,			FIELD_BOOLEAN,	"StartDisabled" ),
 	DEFINE_KEYFIELD( m_iszNPCClassname,		FIELD_STRING,	"monstertype" ),
+	DEFINE_KEYFIELD( m_iszChildTargetName,	FIELD_STRING,	"netname" ),
 
 	DEFINE_FIELD( m_cLiveChildren,			FIELD_INTEGER ),
 	DEFINE_FIELD( m_flGround,				FIELD_FLOAT ),
@@ -128,7 +129,8 @@ bool CNPCMaker::CanMakeNPC( void )
 //-----------------------------------------------------------------------------
 bool CNPCMaker::IsDepleted()
 {
-	if ( (m_spawnflags & SF_NPCMAKER_INF_CHILD) || m_iMaxNumNPCs > 0 )
+	// a negative count ( -1 in HL1 maps ) never runs out
+	if ( (m_spawnflags & SF_NPCMAKER_INF_CHILD) || m_iMaxNumNPCs != 0 )
 		return false;
 
 	return true;
@@ -255,6 +257,12 @@ void CNPCMaker::MakeNPC( void )
 
 	DispatchSpawn( pent );
 	pent->SetOwnerEntity( this );
+
+	if ( m_iszChildTargetName != NULL_STRING )
+	{
+		// give the child that name as a targetname so the map can address it
+		pent->SetName( m_iszChildTargetName );
+	}
 
 	m_cLiveChildren++;// count this NPC
 

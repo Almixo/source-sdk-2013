@@ -62,6 +62,8 @@ public:
 	virtual void FlyTouch( CBaseEntity *pOther );
 	virtual void CrashTouch( CBaseEntity *pOther );
 	virtual void DyingThink( void );
+	virtual void CrashExplode( void );
+	virtual float GetCrashDelay( void ) { return 4.0; }	// seconds until a falling wreck explodes on its own
 	virtual void Startup( void );
 	virtual void NullThink( void );
 
@@ -133,4 +135,5 @@ public:
 	COutputEvent	m_LeaveTarget;		// Fired when pathcorner is left
 
 	float			m_flNextCrashExplosion;
+	float			m_flCrashTime;
 };

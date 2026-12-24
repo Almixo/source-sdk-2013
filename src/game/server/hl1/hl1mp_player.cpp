@@ -255,6 +255,10 @@ void CHL1MP_Player::DoAnimationEvent( PlayerAnimEvent_t event, int nData )
 
 void CHL1MP_Player::GiveDefaultItems( void )
 {
+	// the map's game_player_equip (applied by the gamerules) replaces the default loadout
+	if ( gEntList.FindEntityByClassname( NULL, "game_player_equip" ) )
+		return;
+
 	GiveNamedItem( "weapon_crowbar" );
 	GiveNamedItem( "weapon_glock" );
 
@@ -281,7 +285,7 @@ void CHL1MP_Player::DetonateSatchelCharges( void )
 	{
 		if ( pSatchel->GetOwnerEntity() == this )
 		{
-			pSatchel->Use( this, this, USE_ON, 0 );
+			UTIL_Remove( pSatchel );	// charges are deactivated on death, not set off
 		}
 	}
 }

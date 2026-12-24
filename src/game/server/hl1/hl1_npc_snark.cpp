@@ -163,6 +163,9 @@ void CSnark::Event_Killed( const CTakeDamageInfo &inputInfo )
 	CPASAttenuationFilter filter( this, 0.5 );
 	EmitSound( filter, entindex(), "Snark.Die" );
 
+	// snarks never gib ( see ShouldGib ), so play the splat here
+	EmitSound( filter, entindex(), "Snark.Gibbed" );
+
 	CSoundEnt::InsertSound( SOUND_COMBAT, GetAbsOrigin(), SNARK_EXPLOSION_VOLUME, 3.0 );
 
 	UTIL_BloodDrips( WorldSpaceCenter(), Vector( 0, 0, 0 ), BLOOD_COLOR_YELLOW, 80 );
@@ -257,7 +260,7 @@ void CSnark::HuntThink( void )
 	if ( GetEnemy() == NULL || !GetEnemy()->IsAlive() )
 	{
 		// find target, bounce a bit towards it.
-		GetSenses()->Look( 1024 );
+		GetSenses()->Look( 512 );
 		SetEnemy( BestEnemy() );
 	}
 
@@ -428,7 +431,7 @@ void CSnark::SuperBounceTouch( CBaseEntity *pOther )
 	// higher pitch as squeeker gets closer to detonation time
 	flpitch = 155.0 - 60.0 * ( ( m_flDie - gpGlobals->curtime ) / SQUEEK_DETONATE_DELAY );
 
-	if ( pOther->m_takedamage && m_flNextAttack < gpGlobals->curtime )
+	if ( pOther->m_takedamage && m_flNextAttack < gpGlobals->curtime && !pOther->IsWorld() )
 	{
 		// attack!
 

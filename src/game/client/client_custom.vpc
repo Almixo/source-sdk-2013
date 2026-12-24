@@ -57,6 +57,7 @@ $Project "Client (CUSTOM)"
 				
 		$Folder	"HL1 DLL"
 		{
+			$File	"hl1\c_hl1_npc_barnacle.cpp"
 			$File	"hl1\c_hl1mp_player.cpp"
 			$File	"hl1\c_hl1mp_player.h"
 			$File	"hl1\hl1_clientmode.cpp"

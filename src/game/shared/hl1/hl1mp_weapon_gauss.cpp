@@ -68,6 +68,8 @@ public:
 	void	AddViewKick( void );
 	bool	Deploy( void );
 	bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL );
+	void	Detach( void );
+	bool	HasAnyAmmo( void );
 
 //	DECLARE_SERVERCLASS();
 	DECLARE_DATADESC();
@@ -126,6 +128,7 @@ CWeaponGauss::CWeaponGauss( void )
 {
 	m_bReloadsSingly	= false;
 	m_bFiresUnderwater	= false;
+	m_bAltFiresUnderwater = true;	// SecondaryAttack() handles water itself
 
 	m_bPrimaryFire		= false;
 	m_nAttackState		= 0;
@@ -201,6 +204,9 @@ void CWeaponGauss::SecondaryAttack( void )
 		return;
 	}
 
+	// keep a charge start left over from a level transition from being in the future
+	pPlayer->m_flStartCharge = MIN( pPlayer->m_flStartCharge, gpGlobals->curtime );
+
 	// don't fire underwater
 	if ( pPlayer->GetWaterLevel() == 3 )
 	{
@@ -208,6 +214,7 @@ void CWeaponGauss::SecondaryAttack( void )
 		{
 			EmitSound( "Weapon_Gauss.Zap1" );
 			SendWeaponAnim( ACT_VM_IDLE );
+			StopSpinSound();
 			m_nAttackState = 0;
 		}
 		else
@@ -354,6 +361,8 @@ void CWeaponGauss::StartFire( void )
 	{
 		return;
 	}
+
+	pPlayer->m_flStartCharge = MIN( pPlayer->m_flStartCharge, gpGlobals->curtime );
 
 	Vector vecAiming	= pPlayer->GetAutoaimVector( 0 );
 	Vector vecSrc		= pPlayer->Weapon_ShootPosition( );
@@ -710,6 +719,24 @@ bool CWeaponGauss::Holster( CBaseCombatWeapon *pSwitchingTo )
 	m_nAttackState = 0;
 
 	return BaseClass::Holster(pSwitchingTo);
+}
+
+void CWeaponGauss::Detach( void )
+{
+	// Weapons packed on death are detached without a holster; stop the looping spin
+	StopSpinSound();
+	m_nAttackState = 0;
+
+	BaseClass::Detach();
+}
+
+bool CWeaponGauss::HasAnyAmmo( void )
+{
+	// Spinning up may have used the last cell; don't switch away before the shot goes off
+	if ( m_nAttackState != 0 )
+		return true;
+
+	return BaseClass::HasAnyAmmo();
 }
 
 void CWeaponGauss::StopSpinSound( void )

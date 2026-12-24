@@ -184,6 +184,7 @@ void CRpgRocket::RocketTouch( CBaseEntity *pOther )
 	if ( m_hOwner != NULL )
 	{
 		m_hOwner->NotifyRocketDied();
+		m_hOwner = NULL;
 	}
 
 	StopSound( "Weapon_RPG.RocketIgnite" );
@@ -300,6 +301,7 @@ void CRpgRocket::SeekThink( void )
 		if ( IsEffectActive( EF_DIMLIGHT ) )
 		{
 			ClearEffects();
+			StopSound( "Weapon_RPG.RocketIgnite" );
 		}
 
 		SetAbsVelocity( GetAbsVelocity() * 0.2 + vecTarget * flSpeed * 0.798 );
@@ -307,6 +309,18 @@ void CRpgRocket::SeekThink( void )
 		if ( GetWaterLevel() == 0 && GetAbsVelocity().Length() < 1500 )
 		{
 			Detonate();
+			return;
+		}
+	}
+
+	// Release the launcher from a rocket that is long gone, so it can be reloaded
+	if ( m_hOwner != NULL )
+	{
+		float flDistance = ( GetAbsOrigin() - m_hOwner->GetAbsOrigin() ).Length();
+		if ( flDistance > 8192.0f || gpGlobals->curtime - m_flIgniteTime > 6.0f )
+		{
+			m_hOwner->NotifyRocketDied();
+			m_hOwner = NULL;
 		}
 	}
 
@@ -316,6 +330,13 @@ void CRpgRocket::SeekThink( void )
 void CRpgRocket::Detonate( void )
 {
 	StopSound( "Weapon_RPG.RocketIgnite" );
+
+	if ( m_hOwner != NULL )
+	{
+		m_hOwner->NotifyRocketDied();
+		m_hOwner = NULL;
+	}
+
 	BaseClass::Detonate();
 }
 
@@ -604,13 +625,13 @@ BEGIN_NETWORK_TABLE( CWeaponRPG, DT_WeaponRPG )
 	RecvPropBool( RECVINFO( m_bIntialStateUpdate ) ),
 	RecvPropBool( RECVINFO( m_bGuiding ) ),
 	RecvPropBool( RECVINFO( m_bLaserDotSuspended ) ),
-//	RecvPropEHandle( RECVINFO( m_hMissile ), RecvProxy_MissileDied ),
+	RecvPropEHandle( RECVINFO( m_hMissile ) ),
 //	RecvPropVector( RECVINFO( m_vecLaserDot ) ),
 #else
 	SendPropBool( SENDINFO( m_bIntialStateUpdate ) ),
 	SendPropBool( SENDINFO( m_bGuiding ) ),
 	SendPropBool( SENDINFO( m_bLaserDotSuspended ) ),
-//	SendPropEHandle( SENDINFO( m_hMissile ) ),
+	SendPropEHandle( SENDINFO( m_hMissile ) ),
 //	SendPropVector( SENDINFO( m_vecLaserDot ) ),
 #endif
 END_NETWORK_TABLE()
@@ -622,6 +643,7 @@ BEGIN_PREDICTION_DATA( CWeaponRPG )
 	DEFINE_PRED_FIELD( m_bGuiding,				FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE ),
 	DEFINE_PRED_FIELD( m_bLaserDotSuspended,	FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE ),
 	DEFINE_PRED_FIELD( m_flLaserDotReviveTime,	FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_hMissile,				FIELD_EHANDLE, FTYPEDESC_INSENDTABLE ),
 #endif
 END_PREDICTION_DATA()
 
@@ -720,6 +742,21 @@ void CWeaponRPG::Drop( const Vector &vecVelocity )
 }
 
 
+void CWeaponRPG::Detach( void )
+{
+	// Weapons packed on death are detached without a holster; don't leave the dot behind
+#ifndef CLIENT_DLL
+	if ( m_hLaserDot != NULL )
+	{
+		UTIL_Remove( m_hLaserDot );
+		m_hLaserDot = NULL;
+	}
+#endif
+
+	BaseClass::Detach();
+}
+
+
 int CWeaponRPG::GetDefaultClip1( void ) const
 {
 	if ( g_pGameRules->IsMultiplayer() )
@@ -796,6 +833,8 @@ void CWeaponRPG::PrimaryAttack( void )
 			WeaponSound( EMPTY );
 			m_flNextPrimaryAttack = gpGlobals->curtime + 0.2;
 		}
+
+		return;
 	}
 
 	Vector vecOrigin;
@@ -812,6 +851,7 @@ void CWeaponRPG::PrimaryAttack( void )
 	CSoundEnt::InsertSound( SOUND_COMBAT, GetAbsOrigin(), 400, 0.2 );
 #endif
 	pOwner->DoMuzzleFlash();
+	pOwner->SetAnimation( PLAYER_ATTACK1 );
 
 #ifndef CLIENT_DLL
 	// Register a muzzleflash for the AI
@@ -840,7 +880,7 @@ void CWeaponRPG::PrimaryAttack( void )
 	m_iClip1--; 
 				
 	m_flNextPrimaryAttack = gpGlobals->curtime + 1.5;
-	SetWeaponIdleTime( 1.5 );
+	SetWeaponIdleTime( gpGlobals->curtime + 1.5 );
 
 	UpdateSpot();
 }
@@ -1019,7 +1059,7 @@ void CWeaponRPG::UpdateSpot( void )
 	Vector	endPos = muzzlePos + ( forward * MAX_TRACE_LENGTH );
 
 	// Trace out for the endpoint
-	UTIL_TraceLine( muzzlePos, endPos, MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
+	UTIL_TraceLine( muzzlePos, endPos, MASK_SHOT, pPlayer, COLLISION_GROUP_NONE, &tr );
 
 	// Move the laser sprite
 	Vector	laserPos = tr.endpos + ( tr.plane.normal * 2.0f );

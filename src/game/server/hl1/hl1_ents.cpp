@@ -410,6 +410,7 @@ void CMultiManager::ManagerReport ( void )
 /**********************/
 
 #define SF_PENDULUM_SWING 2
+#define SF_PENDULUM_AUTO_RETURN 16
 
 LINK_ENTITY_TO_CLASS( func_pendulum, CPendulum );
 
@@ -444,7 +445,7 @@ void CPendulum::Spawn( void )
 	if ( FBitSet ( m_spawnflags, SF_DOOR_PASSABLE ) )
 		SetSolid( SOLID_NONE );
 	else
-		SetSolid( SOLID_BBOX );
+		SetSolid( SOLID_VPHYSICS );	// brush model, needs real collision rather than its bounding box
 
 	SetMoveType( MOVETYPE_PUSH );
 	SetModel( STRING(GetModelName()) );
@@ -457,7 +458,7 @@ void CPendulum::Spawn( void )
 		m_flAccel = ( m_flSpeed * m_flSpeed ) / ( 2 * fabs( m_flMoveDistance ));	// Calculate constant acceleration from speed and distance
 		m_flMaxSpeed = m_flSpeed;
 		m_vStart = GetAbsAngles();
-		m_vCenter = GetAbsAngles() + ( m_flMoveDistance * 0.05 ) * m_vecMoveAng;
+		m_vCenter = GetAbsAngles() + ( m_flMoveDistance * 0.5 ) * m_vecMoveAng;
 
 		if ( FBitSet( m_spawnflags, SF_BRUSH_ROTATE_START_ON ) )
 		{		
@@ -483,7 +484,7 @@ void CPendulum::PendulumUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_
 {
 	if ( m_flSpeed )		// Pendulum is moving, stop it and auto-return if necessary
 	{
-		if ( FBitSet( m_spawnflags, SF_BRUSH_ROTATE_START_ON ) )
+		if ( FBitSet( m_spawnflags, SF_PENDULUM_AUTO_RETURN ) )
 		{		
 			float	delta;
 
@@ -491,6 +492,7 @@ void CPendulum::PendulumUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_
 
 			SetLocalAngularVelocity( m_flMaxSpeed * m_vecMoveAng );
 			SetNextThink( gpGlobals->curtime + delta / m_flMaxSpeed);
+			SetMoveDoneTime( delta / m_flMaxSpeed );	// pushers only move while this is running
 			SetThink( &CPendulum::Stop );
 		}
 		else
@@ -590,7 +592,7 @@ void CPendulum::Touch ( CBaseEntity *pOther )
 
 	pOther->TakeDamage( CTakeDamageInfo( this, this, damage, DMG_CRUSH ) );
 	
-	Vector vNewVel = (pOther->GetAbsOrigin() - GetAbsOrigin());
+	Vector vNewVel = (pOther->GetAbsOrigin() - WorldSpaceCenter());
 	
 	VectorNormalize( vNewVel );
 
@@ -605,7 +607,7 @@ void CPendulum::RopeTouch ( CBaseEntity *pOther )
 		return;
 	}
 
-	if ( pOther == GetEnemy() )
+	if ( pOther == m_hEnemy.Get() )
 		 return;
 	
 	m_hEnemy = pOther;
@@ -993,7 +995,7 @@ LINK_ENTITY_TO_CLASS( xen_plantlight, CXenPLight );
 
 BEGIN_DATADESC( CXenPLight )
 	DEFINE_FIELD( m_pGlow, FIELD_CLASSPTR ),
-	DEFINE_FIELD( m_flDmgTime, FIELD_FLOAT ),
+	DEFINE_FIELD( m_flDmgTime, FIELD_TIME ),
 END_DATADESC()
 
 void CXenPLight::Spawn( void )

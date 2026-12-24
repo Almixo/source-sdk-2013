@@ -101,6 +101,7 @@ CWeaponSatchel::CWeaponSatchel( void )
 {
 	m_bReloadsSingly	= false;
 	m_bFiresUnderwater	= true;
+	m_bAltFiresUnderwater = true;
 }
 
 void CWeaponSatchel::Equip( CBaseCombatCharacter *pOwner )

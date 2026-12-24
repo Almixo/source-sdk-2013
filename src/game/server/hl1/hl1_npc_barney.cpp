@@ -176,10 +176,10 @@ void CNPC_Barney::AlertSound( void )
 
 }
 //=========================================================
-// SetYawSpeed - allows each sequence to have a different
+// MaxYawSpeed - allows each sequence to have a different
 // turn rate associated with it.
 //=========================================================
-void CNPC_Barney::SetYawSpeed ( void )
+float CNPC_Barney::MaxYawSpeed ( void )
 {
 	int ys = 0;
 
@@ -199,7 +199,7 @@ void CNPC_Barney::SetYawSpeed ( void )
 		break;
 	}
 
-	GetMotor()->SetYawSpeed( ys );
+	return ys;
 }
 
 //=========================================================
@@ -244,7 +244,7 @@ bool CNPC_Barney::CheckRangeAttack1 ( float flDot, float flDist )
 			else
 				m_fLastAttackCheck = false;
 
-			m_flCheckAttackTime = gpGlobals->curtime + 2.5;
+			m_flCheckAttackTime = gpGlobals->curtime + 1.5;
 		}
 		return m_fLastAttackCheck;
 	}
@@ -579,6 +579,10 @@ int CNPC_Barney::TranslateSchedule( int scheduleType )
 //=========================================================
 int CNPC_Barney::SelectSchedule( void )
 {
+	// caught by a barnacle: don't let drawing the gun or anything else pre-empt that
+	if ( m_NPCState == NPC_STATE_PRONE )
+		return BaseClass::SelectSchedule();
+
 	if ( m_NPCState == NPC_STATE_COMBAT || GetEnemy() != NULL )
 	{
 		// Priority action!
@@ -704,7 +708,7 @@ AI_BEGIN_CUSTOM_NPC( monster_barney, CNPC_Barney )
 		"	Tasks"
 //		"		TASK_SET_FAIL_SCHEDULE			SCHEDULE:SCHED_BARNEY_STOP_FOLLOWING"
 		"		TASK_GET_PATH_TO_TARGET			0"
-		"		TASK_MOVE_TO_TARGET_RANGE		180"
+		"		TASK_MOVE_TO_TARGET_RANGE		128"
 		"		TASK_SET_SCHEDULE				SCHEDULE:SCHED_TARGET_FACE"
 		"	"
 		"	Interrupts"
@@ -842,7 +846,7 @@ void CNPC_DeadBarney::Spawn( void )
 		Msg ( "Dead barney with bad pose\n" );
 	}
 	// Corpses have less health
-	m_iHealth			= 0.0;//gSkillData.barneyHealth;
+	m_iHealth			= 8;
 
 	NPCInitDead();
 }

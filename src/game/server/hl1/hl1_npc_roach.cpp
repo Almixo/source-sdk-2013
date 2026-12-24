@@ -284,7 +284,11 @@ void CNPC_Roach::PickNewDest ( int iCondition )
 
 		if ( pSound )
 		{
-			GetNavigator()->SetRandomGoal( 3 - random->RandomInt( 0,5 ) );
+			Vector vecFood = pSound->GetSoundOrigin();
+			vecFood.x += 3 - random->RandomInt( 0,5 );
+			vecFood.y += 3 - random->RandomInt( 0,5 );
+
+			GetNavigator()->SetGoal( AI_NavGoal_t( GOALTYPE_LOCATION, vecFood, ACT_WALK ) );
 			return;
 		}
 	}
@@ -294,8 +298,9 @@ void CNPC_Roach::PickNewDest ( int iCondition )
 		// picks a random spot, requiring that it be at least 128 units away
 		// else, the roach will pick a spot too close to itself and run in 
 		// circles. this is a hack but buys me time to work on the real monsters.
-		vecNewDir.x = random->RandomInt( -1, 1 );
-		vecNewDir.y = random->RandomInt( -1, 1 );
+		vecNewDir.x = random->RandomFloat( -1, 1 );
+		vecNewDir.y = random->RandomFloat( -1, 1 );
+		vecNewDir.z = 0;
 		flDist		= 256 + ( random->RandomInt(0,255) );
 		vecDest = GetAbsOrigin() + vecNewDir * flDist;
 
@@ -328,7 +333,10 @@ void CNPC_Roach::Look ( int iDistance )
 	CBaseEntity	*pSightEnt = NULL;// the current visible entity that we're dealing with
 
 	// DON'T let visibility information from last frame sit around!
-	ClearCondition( COND_SEE_HATE | COND_SEE_DISLIKE |  COND_SEE_ENEMY | COND_SEE_FEAR );
+	ClearCondition( COND_SEE_HATE );
+	ClearCondition( COND_SEE_DISLIKE );
+	ClearCondition( COND_SEE_ENEMY );
+	ClearCondition( COND_SEE_FEAR );
 
 	// don't let monsters outside of the player's PVS act up, or most of the interesting
 	// things will happen before the player gets there!
@@ -445,7 +453,7 @@ void CNPC_Roach::Touch ( CBaseEntity *pOther )
 
 void CNPC_Roach::Event_Killed( const CTakeDamageInfo &info )
 {
-	RemoveSolidFlags( FSOLID_NOT_SOLID );
+	AddSolidFlags( FSOLID_NOT_SOLID );
 	
 	CPASAttenuationFilter filter( this );
 	
@@ -460,6 +468,13 @@ void CNPC_Roach::Event_Killed( const CTakeDamageInfo &info )
 	}
 	
 	CSoundEnt::InsertSound ( SOUND_WORLD, GetAbsOrigin(), 128, 1 );
+
+	// we don't chain to the base class, so tell the owner (monstermaker) and the map ourselves
+	CBaseEntity *pOwner = GetOwnerEntity();
+	if ( pOwner )
+		pOwner->DeathNotice( this );
+
+	m_OnDeath.FireOutput( info.GetAttacker(), this );
 
 	UTIL_Remove( this );
 }

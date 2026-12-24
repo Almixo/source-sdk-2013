@@ -137,7 +137,7 @@ private:
 	float			m_flSpeed;
 	unsigned int	m_uiFramerate;
 	float			m_flDmgTime;
-	CBaseEntity*	m_pOwner;
+	EHANDLE			m_pOwner;	// the gargantua can be gone before the stomp is
 
 // UNDONE: re-use this sprite list instead of creating new ones all the time
 //	CSprite		*m_pSprites[ STOMP_SPRITE_COUNT ];
@@ -149,7 +149,7 @@ BEGIN_DATADESC(CStomp)
 	DEFINE_FIELD( m_flSpeed, FIELD_FLOAT ),
 	DEFINE_FIELD( m_uiFramerate, FIELD_INTEGER ),
 	DEFINE_FIELD( m_flDmgTime, FIELD_TIME ),
-	DEFINE_FIELD( m_pOwner, FIELD_CLASSPTR ),
+	DEFINE_FIELD( m_pOwner, FIELD_EHANDLE ),
 END_DATADESC()
 
 LINK_ENTITY_TO_CLASS( garg_stomp, CStomp );
@@ -159,8 +159,7 @@ CStomp *CStomp::StompCreate( Vector &origin, Vector &end, float speed, CBaseEnti
 
 	pStomp->SetAbsOrigin( origin );
 	Vector dir = (end - origin);
-//	pStomp->m_flScale = dir.Length();
-	pStomp->m_flScale = 2048;
+pStomp->m_flScale = dir.Length();
 	pStomp->m_vecMoveDir = dir;
 	VectorNormalize( pStomp->m_vecMoveDir );
 	pStomp->m_flSpeed = speed;
@@ -216,7 +215,8 @@ void CStomp::Think( void )
 	if ( tr.m_pEnt )
 	{
 		CBaseEntity *pEntity = tr.m_pEnt;
-		CTakeDamageInfo info( this, this, 50, DMG_SONIC );
+		CBaseEntity *pAttacker = m_pOwner ? m_pOwner.Get() : this;
+		CTakeDamageInfo info( this, pAttacker, sk_gargantua_dmg_stomp.GetFloat(), DMG_SONIC );
 		CalculateMeleeDamageForce( &info, m_vecMoveDir, tr.endpos );
 		pEntity->TakeDamage( info );
 	}
@@ -255,8 +255,8 @@ void CStomp::Think( void )
 		{
 			// Life has run out
 			UTIL_Remove(this);
-			CPASAttenuationFilter filter( this );
-			StopSound( entindex(), CHAN_STATIC, "Garg.Stomp" );
+			StopSound( entindex(), "Garg.Stomp" );
+			return;
 		}
 	}
 }
@@ -334,6 +334,8 @@ void CNPC_Gargantua::Precache()
 	PrecacheScriptSound( "Garg.BeamAttackRun" );
 	PrecacheScriptSound( "Garg.BeamAttackOff" );
 	PrecacheScriptSound( "Garg.StompSound" );
+
+	UTIL_PrecacheOther( "garg_stomp" );
 }
 
 
@@ -794,7 +796,7 @@ void CNPC_Gargantua::FlameUpdate( void )
 
 	for ( i = 0; i < 2; i++ )
 	{
-		if ( m_pFlame[i] )
+		if ( m_pFlame[i] && m_pFlame[i+2] )
 		{
 			QAngle vecAim = GetAbsAngles();
 			vecAim.x += -m_flameX;
@@ -839,16 +841,15 @@ void CNPC_Gargantua::FlameDamage( Vector vecStart, Vector vecEnd, CBaseEntity *p
 
 	Vector vecMid = (vecStart + vecEnd) * 0.5;
 
-//	float searchRadius = (vecStart - vecMid).Length();
-	float searchRadius = GARG_FLAME_LENGTH;
-	float maxDamageRadius = searchRadius / 2.0;
+	float searchRadius = (vecStart - vecMid).Length();
+	float maxDamageRadius = 64.0f;
 
 	Vector vecAim = (vecEnd - vecStart);
 
 	VectorNormalize( vecAim );
 
 	// iterate on all entities in the vicinity.
-	while ((pEntity = gEntList.FindEntityInSphere( pEntity, GetAbsOrigin(), searchRadius )) != NULL)
+	while ((pEntity = gEntList.FindEntityInSphere( pEntity, vecMid, searchRadius )) != NULL)
 	{
 
 		if ( pEntity->m_takedamage != DAMAGE_NO )
@@ -869,7 +870,7 @@ void CNPC_Gargantua::FlameDamage( Vector vecStart, Vector vecEnd, CBaseEntity *p
 			
 			Vector vecSrc = vecMid + dist * vecAim;
 
-			UTIL_TraceLine ( vecStart, vecSpot, MASK_SOLID, this, COLLISION_GROUP_NONE, &tr);
+			UTIL_TraceLine ( vecSrc, vecSpot, MASK_SOLID, this, COLLISION_GROUP_NONE, &tr);
 //			NDebugOverlay::Line( vecStart, vecSpot, 0, 255, 0, false, 10.0f );
 
 			if ( tr.fraction == 1.0 || tr.m_pEnt == pEntity )
@@ -916,6 +917,8 @@ void CNPC_Gargantua::FlameDestroy( void )
 	int i;
 
 	CPASAttenuationFilter filter4( this );
+	StopSound( entindex(), "Garg.BeamAttackOn" );
+	StopSound( entindex(), "Garg.BeamAttackRun" );
 	EmitSound( filter4, entindex(), "Garg.BeamAttackOff" );
 	
 	for ( i = 0; i < 4; i++ )
@@ -968,11 +971,13 @@ void CNPC_Gargantua::StompAttack( void )
 	if ( !pPlayer )
 		return;
 
-	Vector vecAim = pPlayer->GetAbsOrigin() - GetAbsOrigin();
+	// aim at the enemy's body so that crouching players are still hit
+	Vector vecAim = pPlayer->BodyTarget( vecStart, false ) - vecStart;
 	VectorNormalize( vecAim );
 	Vector vecEnd = (vecAim * 1024) + vecStart;
 
-	UTIL_TraceLine( vecStart, vecEnd, MASK_SOLID, this, COLLISION_GROUP_NONE, &trace );
+	// the stomp travels until it would run into the world
+	UTIL_TraceLine( vecStart, vecEnd, MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &trace );
 //	NDebugOverlay::Line( vecStart, vecEnd, 255, 0, 0, false, 10.0f );
 
 	CStomp::StompCreate( vecStart, trace.endpos, 0, this );
@@ -1001,7 +1006,7 @@ void CNPC_Gargantua::DeathEffect( void )
 	CPASFilter filter( GetAbsOrigin() );
 	for ( i = 0; i < 7; i++)
 	{
-		te->Explosion( filter, i * 0.2,	&GetAbsOrigin(), g_sModelIndexFireball,	10, 15, TE_EXPLFLAG_NONE, 100, 0 );
+		te->Explosion( filter, i * 0.2,	&position, g_sModelIndexFireball,	10, 15, TE_EXPLFLAG_NONE, 100, 0 );
 		position.z += 15;
 	}
 
@@ -1010,8 +1015,34 @@ void CNPC_Gargantua::DeathEffect( void )
 
 }
 
+void CNPC_Gargantua::UpdateOnRemove( void )
+{
+	// don't leave the beams and the eye glow behind
+	for ( int i = 0; i < 4; i++ )
+	{
+		if ( m_pFlame[i] )
+		{
+			UTIL_Remove( m_pFlame[i] );
+			m_pFlame[i] = NULL;
+		}
+	}
+
+	if ( m_pEyeGlow )
+	{
+		UTIL_Remove( m_pEyeGlow );
+		m_pEyeGlow = NULL;
+	}
+
+	StopSound( entindex(), "Garg.BeamAttackRun" );
+
+	BaseClass::UpdateOnRemove();
+}
+
 void CNPC_Gargantua::Event_Killed( const CTakeDamageInfo &info )
 {
+	if ( FlameIsOn() )
+		FlameDestroy();
+
 	EyeOff();
 	UTIL_Remove( m_pEyeGlow );
 	m_pEyeGlow = NULL;

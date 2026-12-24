@@ -129,7 +129,7 @@ void CWeaponTripMine::PrimaryAttack( void )
 
 	trace_t tr;
 
-	UTIL_TraceLine( vecSrc, vecSrc + vecAiming * 64, MASK_SHOT, pPlayer, COLLISION_GROUP_NONE, &tr );
+	UTIL_TraceLine( vecSrc, vecSrc + vecAiming * 128, MASK_SHOT, pPlayer, COLLISION_GROUP_NONE, &tr );
 
 	if ( tr.fraction < 1.0 )
 	{
@@ -156,9 +156,7 @@ void CWeaponTripMine::PrimaryAttack( void )
 				SetWeaponIdleTime( gpGlobals->curtime + random->RandomFloat( 10, 15 ) );
 			}
 
-			m_flNextPrimaryAttack = gpGlobals->curtime + 0.5;
-			
-			SetWeaponIdleTime( gpGlobals->curtime ); // MO curtime correct ?
+			m_flNextPrimaryAttack = gpGlobals->curtime + 0.3;
 		}
 	}
 	else
@@ -465,7 +463,7 @@ void CTripmineGrenade::MakeBeam( void )
 	// set to follow laser spot
 	SetThink( &CTripmineGrenade::BeamBreakThink );
 
-	SetNextThink( gpGlobals->curtime + 1.0f );
+	SetNextThink( gpGlobals->curtime + 0.1f );
 
 	Vector vecTmpEnd = GetAbsOrigin() + m_vecDir * MAX_TRACE_LENGTH * m_flBeamLength;
 

@@ -148,7 +148,7 @@ if ( g_PR == NULL )
 	}
 
 	// update the team sections in the scoreboard
-	for ( int i = TEAM_SPECTATOR; i < TEAM_MAXCOUNT; i++ )
+	for ( int i = TEAM_UNASSIGNED; i < TEAM_MAXCOUNT; i++ )
 	{
 		wchar_t *teamName = NULL;
 		int sectionID = 0;

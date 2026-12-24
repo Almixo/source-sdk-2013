@@ -102,7 +102,7 @@ void CSpeaker::SpeakerThink( void )
 	if ( !g_AIFriendliesTalkSemaphore.IsAvailable( this ) || !g_AIFoesTalkSemaphore.IsAvailable( this ) )
 	{
 		float releaseTime = max( g_AIFriendliesTalkSemaphore.GetReleaseTime(), g_AIFoesTalkSemaphore.GetReleaseTime() );
-		SetNextThink( gpGlobals->curtime + releaseTime + random->RandomFloat( 5, 10 ) );
+		SetNextThink( releaseTime + random->RandomFloat( 5, 10 ) );	// releaseTime is absolute
 		return;
 	}
 	

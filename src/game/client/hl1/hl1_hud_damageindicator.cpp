@@ -123,6 +123,7 @@ void CHudDamageIndicator::DrawDamageIndicatorFront( float flFade )
 
 		int	x = ( ScreenWidth() / 2 ) - icon_up->Width() / 2;
 		int	y = ( ScreenHeight() / 2 ) - icon_up->Height() * 3;
+		m_clrIndicator[3] = 255 * min( max( m_flAttackFront, 0.5f ), 1.0f );
 		icon_up->DrawSelf( x, y, m_clrIndicator );
 
 		m_flAttackFront = max( 0.0f, m_flAttackFront - flFade );
@@ -149,6 +150,7 @@ void CHudDamageIndicator::DrawDamageIndicatorRear( float flFade )
 
 		int	x = ( ScreenWidth() / 2 ) - icon_down->Width() / 2;
 		int	y = ( ScreenHeight() / 2 ) + icon_down->Height() * 2;
+		m_clrIndicator[3] = 255 * min( max( m_flAttackRear, 0.5f ), 1.0f );
 		icon_down->DrawSelf( x, y, m_clrIndicator );
 
 		m_flAttackRear = max( 0.0f, m_flAttackRear - flFade );
@@ -176,6 +178,7 @@ void CHudDamageIndicator::DrawDamageIndicatorLeft( float flFade )
 
 		int	x = ( ScreenWidth() / 2 ) - icon_left->Width() * 3;
 		int	y = ( ScreenHeight() / 2 ) - icon_left->Height() / 2;
+		m_clrIndicator[3] = 255 * min( max( m_flAttackLeft, 0.5f ), 1.0f );
 		icon_left->DrawSelf( x, y, m_clrIndicator );
 
 		m_flAttackLeft = max( 0.0f, m_flAttackLeft - flFade );
@@ -203,6 +206,7 @@ void CHudDamageIndicator::DrawDamageIndicatorRight( float flFade )
 
 		int	x = ( ScreenWidth() / 2 ) + icon_right->Width() * 2;
 		int	y = ( ScreenHeight() / 2 ) - icon_right->Height() / 2;
+		m_clrIndicator[3] = 255 * min( max( m_flAttackRight, 0.5f ), 1.0f );
 		icon_right->DrawSelf( x, y, m_clrIndicator );
 
 		m_flAttackRight = max( 0.0f, m_flAttackRight - flFade );
@@ -219,16 +223,19 @@ void CHudDamageIndicator::DrawDamageIndicatorRight( float flFade )
 //-----------------------------------------------------------------------------
 void CHudDamageIndicator::Paint()
 {
-	/*int r, g, b;
-	int iHealth;
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	if ( !pPlayer )
+		return;
 
-	iHealth = C_BasePlayer::GetLocalPlayer()->GetHealth();
-
-	g = iHealth * 255 / 100;
-	r = 255 - g;
-	b = 0;
-
-	m_clrIndicator.SetColor( r, g, b, 255 );*/
+	// yellow while healthy, red when health is low
+	if ( pPlayer->GetHealth() > 25 )
+	{
+		m_clrIndicator = gHUD.m_clrYellowish;
+	}
+	else
+	{
+		m_clrIndicator.SetColor( 250, 0, 0, 255 );
+	}
 
 	// draw damage indicators	
 	float flFade = gpGlobals->frametime * 2;

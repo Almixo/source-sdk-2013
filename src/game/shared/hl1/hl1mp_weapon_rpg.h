@@ -94,6 +94,7 @@ public:
 	bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL );
 	void	NotifyRocketDied( void );
 	bool	Reload( void );
+	void	Detach( void );
 
 	void	Drop( const Vector &vecVelocity );
 

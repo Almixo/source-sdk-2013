@@ -129,7 +129,7 @@ PRECACHE_REGISTER(ammo_gaussclip);
 // ========================================================================
 //	>> Glock ammo
 // ========================================================================
-#define AMMO_GLOCK_GIVE		18
+#define AMMO_GLOCK_GIVE		17
 #define AMMO_GLOCK_MODEL	"models/w_9mmclip.mdl"
 
 class CGlockAmmo : public CHL1Item

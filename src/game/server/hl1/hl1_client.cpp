@@ -76,15 +76,15 @@ void ClientActive( edict_t *pEdict, bool bLoadGame )
 {
 	CHL1_Player *pPlayer = dynamic_cast< CHL1_Player* >( CBaseEntity::Instance( pEdict ) );
 
-	pPlayer->InitialSpawn();
-
 	if ( g_pGameRules->IsMultiplayer() )
 	{
-		pPlayer->Spawn();
+		// does InitialSpawn and Spawn; spawning twice would hand out the default ammo twice
 		FinishClientPutInServer( pPlayer );
 	}
 	else
 	{
+		pPlayer->InitialSpawn();
+
 		if ( !bLoadGame )
 			pPlayer->Spawn();
 	}

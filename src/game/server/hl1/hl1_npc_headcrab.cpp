@@ -170,6 +170,7 @@ void CNPC_Headcrab::StartTask( const Task_t *pTask )
 	{
 		case TASK_RANGE_ATTACK1:
 		{
+			AttackSound();
 			SetIdealActivity( ACT_RANGE_ATTACK1 );
 			SetTouch( &CNPC_Headcrab::LeapTouch );
 			break;
@@ -221,7 +222,7 @@ int CNPC_Headcrab::SelectSchedule( void )
 		{
 			if (HasCondition( COND_LIGHT_DAMAGE ) || HasCondition( COND_HEAVY_DAMAGE ))
 			{
-				if ( GetMotor()->DeltaIdealYaw() < ( 1.0 - m_flFieldOfView) * 60 ) // roughly in the correct direction //removed fabs( getmotor... )
+				if ( fabs( GetMotor()->DeltaIdealYaw() ) < ( 1.0 - m_flFieldOfView) * 60 ) // roughly in the correct direction
 				{
 					return SCHED_TAKE_COVER_FROM_ORIGIN;
 				}
@@ -350,11 +351,6 @@ void CNPC_Headcrab::PrescheduleThink( void )
 //-----------------------------------------------------------------------------
 int CNPC_Headcrab::RangeAttack1Conditions ( float flDot, float flDist )
 {
-	if ( gpGlobals->curtime < m_flNextAttack )
-	{
-		return( 0 );
-	}
-
 	if ( !(GetFlags() & FL_ONGROUND) )
 	{
 		return( 0 );
@@ -425,7 +421,7 @@ float CNPC_Headcrab::MaxYawSpeed ( void )
 
 	case ACT_TURN_LEFT:
 	case ACT_TURN_RIGHT:
-		return 15;
+		return 60;
 		break;
 
 	case ACT_RANGE_ATTACK1:	
@@ -447,13 +443,18 @@ float CNPC_Headcrab::MaxYawSpeed ( void )
 //-----------------------------------------------------------------------------
 void CNPC_Headcrab::LeapTouch( CBaseEntity *pOther )
 {
+	if ( pOther->m_takedamage == DAMAGE_NO )
+	{
+		return;
+	}
+
 	if ( pOther->Classify() == Classify() )
 	{
 		return;
 	}
 
 	// Don't hit if back on ground
-	if ( !(GetFlags() & FL_ONGROUND) && ( pOther->IsNPC() || pOther->IsPlayer() ) )
+	if ( !(GetFlags() & FL_ONGROUND) )
 	{
 		BiteSound();
 		TouchDamage( pOther );
@@ -519,10 +520,6 @@ void CNPC_Headcrab::HandleAnimEvent( animevent_t *pEvent )
 				if ( height < 16 )
 				{
 					height = 16;
-				}
-				else if ( height > 120 )
-				{
-					height = 120;
 				}
 				float speed = sqrt( 2 * gravity * height );
 				float time = speed / gravity;
@@ -643,11 +640,28 @@ public:
 	int RangeAttack1Conditions ( float flDot, float flDist );
 	float MaxYawSpeed( void ){ return 120.0f; }
 	float GetDamageAmount( void );
+	int TranslateSchedule( int scheduleType );
 
 	virtual int GetVoicePitch( void ) { return PITCH_NORM + random->RandomInt( 40,50 ); }
 	virtual float GetSoundVolume( void ) { return 0.8; }
 };
 LINK_ENTITY_TO_CLASS( monster_babycrab, CNPC_BabyCrab );
+
+int CNPC_BabyCrab::TranslateSchedule( int scheduleType )
+{
+	switch( scheduleType )
+	{
+		case SCHED_FAIL:	// If you fail, try to jump!
+			if ( GetEnemy() != NULL )
+				return SCHED_FAST_HEADCRAB_RANGE_ATTACK1;
+			break;
+
+		case SCHED_RANGE_ATTACK1:
+			return SCHED_FAST_HEADCRAB_RANGE_ATTACK1;
+	}
+
+	return BaseClass::TranslateSchedule( scheduleType );
+}
 
 unsigned int CNPC_BabyCrab::PhysicsSolidMaskForEntity( void ) const
 {

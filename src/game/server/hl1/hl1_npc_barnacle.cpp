@@ -53,6 +53,11 @@ void CNPC_Barnacle::InitCustomSchedules(void)
 }
 
 
+// the client needs the tongue length to size its render bounds, see c_hl1_npc_barnacle.cpp
+IMPLEMENT_SERVERCLASS_ST( CNPC_Barnacle, DT_HL1Barnacle )
+	SendPropFloat( SENDINFO( m_flAltitude ), 0, SPROP_NOSCALE ),
+END_SEND_TABLE()
+
 BEGIN_DATADESC( CNPC_Barnacle )
 
 	DEFINE_FIELD( m_flAltitude, FIELD_FLOAT ),
@@ -109,7 +114,7 @@ void CNPC_Barnacle::Spawn()
 	SetSolid( SOLID_BBOX );
 	AddSolidFlags( FSOLID_NOT_STANDABLE );
 	SetMoveType( MOVETYPE_NONE );
-	SetBloodColor( BLOOD_COLOR_GREEN );
+	SetBloodColor( BLOOD_COLOR_RED );
 	m_iHealth			= sk_barnacle_health.GetFloat();
 	m_flFieldOfView		= 0.5;// indicates the width of this monster's forward view cone ( as a dotproduct result )
 	m_NPCState			= NPC_STATE_NONE;
@@ -388,6 +393,17 @@ void CNPC_Barnacle::BarnacleThink ( void )
 	//NDebugOverlay::Box( GetAbsOrigin() - Vector( 0, 0, m_flAltitude ), Vector( -2, -2, -2 ), Vector( 2, 2, 2 ), 255,255,255, 0, 0.1 );
 
 	SetBoneController( 0, -(m_flAltitude + m_flTongueAdj) );
+
+	// the tongue hangs far below the collision box, so grow the bounds used for PVS checks to cover it
+	if ( m_flBoundsAltitude != m_flAltitude )
+	{
+		m_flBoundsAltitude = m_flAltitude;
+
+		Vector vecMins( -16, -16, -MAX( m_flAltitude, 32.0f ) );
+		Vector vecMaxs( 16, 16, 0 );
+		CollisionProp()->SetSurroundingBoundsType( USE_SPECIFIED_BOUNDS, &vecMins, &vecMaxs );
+	}
+
 	StudioFrameAdvance();
 }
 
@@ -399,6 +415,10 @@ void CNPC_Barnacle::Event_Killed( const CTakeDamageInfo &info )
 	AddSolidFlags( FSOLID_NOT_SOLID );
 	m_takedamage		= DAMAGE_NO;
 	m_lifeState			= LIFE_DEAD;
+
+	// we don't chain to the base class, so fire the map output ourselves
+	m_OnDeath.FireOutput( info.GetAttacker(), this );
+
 	if ( GetEnemy() != NULL )
 	{
 		CBaseCombatCharacter *pVictim = GetEnemyCombatCharacterPointer();

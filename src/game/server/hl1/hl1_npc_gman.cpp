@@ -50,16 +50,23 @@ public:
 	void StartTask( const Task_t *pTask );
 	void RunTask( const Task_t *pTask );
 	int	 OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo );
-	void TraceAttack( CBaseEntity *pAttacker, float flDamage, const Vector &vecDir, trace_t *ptr, int bitsDamageType);
+	void TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator );
 
 	virtual int PlayScriptedSentence( const char *pszSentence, float duration, float volume, soundlevel_t soundlevel, bool bConcurrent, CBaseEntity *pListener );
 	
 	EHANDLE m_hPlayer;
 	EHANDLE m_hTalkTarget;
 	float   m_flTalkTime;
+
+	DECLARE_DATADESC();
 };
 
 LINK_ENTITY_TO_CLASS( monster_gman, CNPC_GMan );
+
+BEGIN_DATADESC( CNPC_GMan )
+	DEFINE_FIELD( m_hTalkTarget, FIELD_EHANDLE ),
+	DEFINE_FIELD( m_flTalkTime, FIELD_TIME ),
+END_DATADESC()
 
 //=========================================================
 // Hack that tells us whether the GMan is in the final map
@@ -126,8 +133,8 @@ void CNPC_GMan::Spawn()
 	SetSolid( SOLID_BBOX );
 	AddSolidFlags( FSOLID_NOT_STANDABLE );
 	SetMoveType( MOVETYPE_STEP );
-	SetBloodColor( BLOOD_COLOR_MECH );
-	m_iHealth			= 8;
+	SetBloodColor( DONT_BLEED );
+	m_iHealth			= 100;
 	m_flFieldOfView		= 0.5;// indicates the width of this NPC's forward view cone ( as a dotproduct result )
 	m_NPCState			= NPC_STATE_NONE;
 	
@@ -189,11 +196,12 @@ void CNPC_GMan::RunTask( const Task_t *pTask )
 			AddLookTarget( GetAbsOrigin() + forward * 12.0f, 1.0, 1.0 );
 			SetBoneController( 0, 0 );
 		}
-		BaseClass::RunTask( pTask );
+		break;
+	default:
+		SetBoneController( 0, 0 );
 		break;
 	}
 
-	SetBoneController( 0, 0 );
 	BaseClass::RunTask( pTask );
 }
 
@@ -215,18 +223,25 @@ int CNPC_GMan::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 }
 
 
-void CNPC_GMan::TraceAttack( CBaseEntity *pAttacker, float flDamage, const Vector &vecDir, trace_t *ptr, int bitsDamageType)
+void CNPC_GMan::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator )
 {
 	g_pEffects->Ricochet( ptr->endpos, ptr->plane.normal );
-//	AddMultiDamage( pevAttacker, this, flDamage, bitsDamageType );
+
+	// the damage still has to reach OnTakeDamage_Alive for the damage trigger
+	BaseClass::TraceAttack( info, vecDir, ptr, pAccumulator );
 }
 
 int CNPC_GMan::PlayScriptedSentence( const char *pszSentence, float delay, float volume, soundlevel_t soundlevel, bool bConcurrent, CBaseEntity *pListener )
 {
-	BaseClass::PlayScriptedSentence( pszSentence, delay, volume, soundlevel, bConcurrent, pListener );
+	int sentenceIndex = BaseClass::PlayScriptedSentence( pszSentence, delay, volume, soundlevel, bConcurrent, pListener );
 
+	// look at the listener for as long as the sentence lasts
 	m_flTalkTime = gpGlobals->curtime + delay;
+	if ( sentenceIndex >= 0 )
+	{
+		m_flTalkTime += engine->SentenceLength( sentenceIndex );
+	}
 	m_hTalkTarget = pListener;
 
-	return 1;
+	return sentenceIndex;
 }

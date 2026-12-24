@@ -45,7 +45,7 @@ ConVar sk_leech_dmg_bite( "sk_leech_dmg_bite", "2" );
 #define		LEECH_SWIM_SPEED		50
 #define		LEECH_SWIM_ACCEL		80
 #define		LEECH_SWIM_DECEL		10
-#define		LEECH_TURN_RATE			70
+#define		LEECH_TURN_RATE			90
 #define		LEECH_SIZEX				10
 #define		LEECH_FRAMETIME			0.1
 
@@ -86,6 +86,7 @@ public:
 
 
 	bool ShouldGib(	const CTakeDamageInfo &info );
+	int OnTakeDamage_Alive( const CTakeDamageInfo &info );
 
 	
 /*	// Base entity functions
@@ -135,6 +136,21 @@ END_DATADESC()
 bool CNPC_Leech::ShouldGib(	const CTakeDamageInfo &info )
 {
 	return false;
+}
+
+int CNPC_Leech::OnTakeDamage_Alive( const CTakeDamageInfo &info )
+{
+	SetAbsVelocity( vec3_origin );
+
+	// Nudge the leech away from the damage
+	if ( info.GetInflictor() )
+	{
+		Vector vecDir = GetAbsOrigin() - info.GetInflictor()->GetAbsOrigin();
+		VectorNormalize( vecDir );
+		SetAbsVelocity( vecDir * 25 );
+	}
+
+	return BaseClass::OnTakeDamage_Alive( info );
 }
 
 void CNPC_Leech::Spawn( void )
@@ -426,10 +442,10 @@ void CNPC_Leech::SwimThink( void )
 			
 			targetYaw = UTIL_AngleDiff( targetYaw, UTIL_AngleMod( GetAbsAngles().y ) );
 
-			if ( targetYaw < (-LEECH_TURN_RATE) )
-				targetYaw = (-LEECH_TURN_RATE);
-			else if ( targetYaw > (LEECH_TURN_RATE) )
-				targetYaw = (LEECH_TURN_RATE);
+			if ( targetYaw < (-LEECH_TURN_RATE*0.75) )
+				targetYaw = (-LEECH_TURN_RATE*0.75);
+			else if ( targetYaw > (LEECH_TURN_RATE*0.75) )
+				targetYaw = (LEECH_TURN_RATE*0.75);
 			else
 				targetSpeed *= 2;
 		}
@@ -688,11 +704,15 @@ void CNPC_Leech::Event_Killed( const CTakeDamageInfo &info )
 	if (pOwner)
 		pOwner->DeathNotice( this );
 
+	// we don't chain to the base class, so do the death bookkeeping ourselves
+	m_lifeState = LIFE_DEAD;
+	m_OnDeath.FireOutput( info.GetAttacker(), this );
+
 	// When we hit the ground, play the "death_end" activity
 	if ( GetWaterLevel() )
 	{
 		QAngle qAngles = GetAbsAngles();
-		QAngle qAngularVel = GetLocalAngularVelocity();
+		QAngle qAngularVel = vec3_angle;
 		Vector  vOrigin = GetLocalOrigin();
 
 		qAngles.z = 0;

@@ -160,6 +160,7 @@ BEGIN_DATADESC( CNPC_AlienGrunt )
 	DEFINE_FIELD( m_flNextSpeakTime, FIELD_TIME ),
 	DEFINE_FIELD( m_flNextWordTime, FIELD_TIME ),
 	DEFINE_FIELD( m_flDamageTime, FIELD_TIME ),
+	DEFINE_KEYFIELD( m_SquadName, FIELD_STRING, "netname" ),
 END_DATADESC()
 
 int CNPC_AlienGrunt::IRelationPriority( CBaseEntity *pTarget )
@@ -291,7 +292,11 @@ void CNPC_AlienGrunt::HandleAnimEvent( animevent_t *pEvent )
 
 			if (HasCondition( COND_SEE_ENEMY) && GetEnemy())
 			{
-				Vector vecEnemyLKP = GetEnemy()->GetAbsOrigin();
+				Vector vecEnemyLKP = GetEnemyLKP();
+
+				// GoldSrc player origins are at the center of the body, ours are at the feet
+				if ( GetEnemy()->IsPlayer() )
+					vecEnemyLKP += GetEnemy()->WorldSpaceCenter() - GetEnemy()->GetAbsOrigin();
 
 				vecDirToEnemy = ( ( vecEnemyLKP ) - GetAbsOrigin() );
 				VectorAngles( vecDirToEnemy, angDir );
@@ -324,7 +329,7 @@ void CNPC_AlienGrunt::HandleAnimEvent( animevent_t *pEvent )
 			te->Sprite( filter, 0.0,
 				&vecArmPos, iAgruntMuzzleFlash, random->RandomFloat( 0.4, 0.8 ), 128 );
 
-			CBaseEntity *pHornet = CBaseEntity::Create( "hornet", vecArmPos, QAngle( 0, 0, 0 ), this );
+			CBaseEntity *pHornet = CBaseEntity::Create( "hornet", vecArmPos, angDir, this );
 
 			Vector vForward;
 			AngleVectors( angDir, &vForward );
@@ -371,7 +376,7 @@ void CNPC_AlienGrunt::HandleAnimEvent( animevent_t *pEvent )
 			if ( pHurt )
 			{
 				if ( pHurt->GetFlags() & ( FL_NPC | FL_CLIENT ) )
-					 pHurt->ViewPunch( QAngle( -25, 8, 0) );
+					 pHurt->ViewPunch( QAngle( 8, -25, 0) );
 
 				Vector vRight;
 				AngleVectors( GetAbsAngles(), NULL, &vRight, NULL );
@@ -387,7 +392,7 @@ void CNPC_AlienGrunt::HandleAnimEvent( animevent_t *pEvent )
 
 				Vector vecArmPos;
 				QAngle angArmAng;
-				GetAttachment( 0, vecArmPos, angArmAng );
+				GetAttachment( "0", vecArmPos, angArmAng );
 				SpawnBlood(vecArmPos, g_vecAttackDir, pHurt->BloodColor(), 25);// a little surface blood.
 			}
 			else
@@ -411,7 +416,7 @@ void CNPC_AlienGrunt::HandleAnimEvent( animevent_t *pEvent )
 			if ( pHurt )
 			{
 				if ( pHurt->GetFlags() & ( FL_NPC | FL_CLIENT ) )
-					 pHurt->ViewPunch( QAngle( 25, 8, 0) );
+					 pHurt->ViewPunch( QAngle( 8, 25, 0) );
 
 				// OK to use gpGlobals without calling MakeVectors, cause CheckTraceHullAttack called it above.
 				if ( pHurt->IsPlayer() )
@@ -426,7 +431,7 @@ void CNPC_AlienGrunt::HandleAnimEvent( animevent_t *pEvent )
 
 				Vector vecArmPos;
 				QAngle angArmAng;
-				GetAttachment( 0, vecArmPos, angArmAng );
+				GetAttachment( "0", vecArmPos, angArmAng );
 				SpawnBlood(vecArmPos, g_vecAttackDir, pHurt->BloodColor(), 25);// a little surface blood.
 			}
 			else
@@ -593,20 +598,12 @@ int CNPC_AlienGrunt::RangeAttack1Conditions ( float flDot, float flDist )
 {
 	if ( gpGlobals->curtime < m_flNextHornetAttackCheck )
 	{
-		if ( HasCondition( COND_SEE_ENEMY ) )
-		{
-			if ( m_fCanHornetAttack == true )
-			{
-				 return COND_CAN_RANGE_ATTACK1;
-			}
-			else
-			{
-				return COND_NONE;
-			}
-		}
-		else
-			return COND_NONE;
+		// hornets are smart weapons, so the enemy doesn't need to be visible anymore
+		return m_fCanHornetAttack ? COND_CAN_RANGE_ATTACK1 : COND_NONE;
 	}
+
+	// too close, too far, etc: drop the cached result too
+	m_fCanHornetAttack = false;
 
 	if ( flDist < AGRUNT_MELEE_DIST )
 		 return COND_NONE;
@@ -617,7 +614,7 @@ int CNPC_AlienGrunt::RangeAttack1Conditions ( float flDot, float flDist )
 	if ( flDot < 0.5 )
 		 return COND_NONE;
 	
-	if ( HasCondition( COND_SEE_ENEMY ) )
+	if ( HasCondition( COND_SEE_ENEMY ) && NoFriendlyFire() )
 	{
 		trace_t tr;
 		Vector	vecArmPos;
@@ -668,9 +665,7 @@ void CNPC_AlienGrunt::StartTask ( const Task_t *pTask )
 			AngleVectors( GetAbsAngles(), &forward );
 			Vector flEnemyLKP = GetEnemyLKP();
 
-			GetNavigator()->SetGoal( flEnemyLKP - forward * 64, AIN_CLEAR_TARGET);
-
-			if ( GetNavigator()->SetGoal( flEnemyLKP - forward * 64, AIN_CLEAR_TARGET) )
+			if ( GetNavigator()->SetGoal( flEnemyLKP - forward * 50, AIN_CLEAR_TARGET) )
 			{
 				TaskComplete();
 			}
@@ -856,12 +851,10 @@ int CNPC_AlienGrunt::TranslateSchedule( int scheduleType )
 			return SCHED_AGRUNT_TAKE_COVER_FROM_ENEMY;
 		break;
 	
-	/*case SCHED_RANGE_ATTACK1:
-			if ( HasCondition( COND_SEE_ENEMY ) )
-				return SCHED_AGRUNT_RANGE_ATTACK;
-		//	else 
-		//		return SCHED_AGRUNT_HIDDEN_RANGE_ATTACK;
-		break;*/
+	case SCHED_RANGE_ATTACK1:
+		// same schedule whether or not the enemy is visible
+		return SCHED_AGRUNT_RANGE_ATTACK;
+		break;
 
 	case SCHED_STANDOFF:
 		return SCHED_AGRUNT_STANDOFF;
@@ -1119,9 +1112,6 @@ AI_BEGIN_CUSTOM_NPC( monster_alien_grunt, CNPC_AlienGrunt )
 			"	COND_NEW_ENEMY"
 			"	COND_LIGHT_DAMAGE"
 			"	COND_HEAVY_DAMAGE"
-			"	COND_HEAR_PLAYER"
-			"	COND_HEAR_COMBAT"
-			"	COND_HEAR_WORLD"
 	)
 
 AI_END_CUSTOM_NPC()
