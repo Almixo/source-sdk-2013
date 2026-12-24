@@ -78,8 +78,9 @@ $Configuration
 							":BuildEventFailed" "\n" \
 							"echo *** ERROR! PostBuildStep FAILED for $(ProjectName)! EXE or DLL is probably running. ***" "\n" \
 							"del /q $QUOTE$(TargetDir)$(TargetFileName)$QUOTE" "\n" \
-							"exit 1" "\n" \
-							":BuildEventOK" "\n" 
+							"exit 1" "\n" "\n" \
+							":BuildEventOK" "\n" \
+							"exit 0" "\n"
 
 		$CommandLine		"$BASE" "\n" \
 							"$SRCDIR\devtools\signservice\signclient.exe $VSIGN_SERVER $OUTBINDIR\$(TargetFileName)" "\n" [$RETAIL && $PUBLISH && !$SOURCESDK && !$NO_SIGN]
