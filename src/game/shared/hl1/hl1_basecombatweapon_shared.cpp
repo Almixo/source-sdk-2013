@@ -96,15 +96,8 @@ void CBaseHL1CombatWeapon::Spawn( void )
 
 const char *CBaseHL1CombatWeapon::GetPModel(void) const
 {
-	/*if ( !GetWpnData().szPModel )
-	{
-		Warning("Missing P_ model!!!\n");
-		return GetWorldModel();
-	}
-	else
-	{*/
-		return GetWpnData().szPModel;
-	/*}*/
+	// weapons without a p_ model are carried as their w_ model
+	return GetWpnData().szPModel[0] ? GetWpnData().szPModel : GetWorldModel();
 }
 
 void CBaseHL1CombatWeapon::OnPickedUp( CBaseCombatCharacter *pNewOwner )
@@ -118,8 +111,7 @@ void CBaseHL1CombatWeapon::Detach( void )
 {
     BaseClass::Detach();
 
-    if ( !GameRules()->IsMultiplayer() )
-        m_iWorldModelIndex = GetWorldModelIndex();
+    m_iWorldModelIndex = GetWorldModelIndex();
 }
 
 #if defined( CLIENT_DLL )
