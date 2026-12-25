@@ -9,13 +9,8 @@
 
 #include "cbase.h"
 #include "hl1_grenade_spit.h"
-#include "soundent.h"
-#include "decals.h"
 
-#include "smoke_trail.h"
 #include "hl2_shareddefs.h"
-#include "vstdlib/random.h"
-#include "engine/IEngineSound.h"
 
 ConVar sk_bullsquid_dmg_spit ( "sk_bullsquid_dmg_spit", "0" );
 
@@ -114,11 +109,11 @@ void CGrenadeSpit::GrenadeSpitTouch( CBaseEntity *pOther )
 		// make some flecks
 		CPVSFilter filter( tr.endpos );
 		te->SpriteSpray( filter, 0.0,
-			&tr.endpos, &tr.plane.normal, m_nSquidSpitSprite, random->RandomInt( 90, 160 ), 50, random->RandomInt ( 5, 15 ) );
+			&tr.endpos, &tr.plane.normal, m_nSquidSpitSprite, RandomInt( 90, 160 ), 50, RandomInt ( 5, 15 ) );
 	}
 	else
 	{
-		RadiusDamage ( CTakeDamageInfo( this, GetThrower(), m_flDamage, DMG_BLAST ), GetAbsOrigin(), m_DmgRadius, CLASS_NONE, NULL );
+		RadiusDamage ( CTakeDamageInfo( this, GetThrower(), m_flDamage, DMG_BLAST ), GetAbsOrigin(), m_DmgRadius, CLASS_NONE, nullptr );
 	}
 
 	Detonate();
@@ -141,7 +136,7 @@ void CGrenadeSpit::Detonate(void)
 	int		iPitch;
 
 	// splat sound
-	iPitch = random->RandomFloat( 90, 110 );
+	iPitch = RandomFloat( 90, 110 );
 
 	EmitSound( "GrenadeSpit.Acid" );	
 	EmitSound( "GrenadeSpit.Hit" );	

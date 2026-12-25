@@ -7,7 +7,6 @@
 //=============================================================================//
 #include "cbase.h"
 #include "tier0/vprof.h"
-#include "gamerules.h"
 
 #include "hl1_player_shared.h"
 
@@ -117,7 +116,7 @@ IHL1MPPlayerAnimState* CreatePlayerAnimState( CHL1_Player *pPlayer )
 
 CPlayerAnimState::CPlayerAnimState()
 {
-	m_pOuter = NULL;
+	m_pOuter = nullptr;
 	m_bJumping = false;
 	m_bLongJump = false;
 	m_bFirstJumpFrame = false;
@@ -245,7 +244,7 @@ int CPlayerAnimState::CalcAimLayerSequence( float *flCycle, float *flAimSequence
 
 	int iSequence = -1;
 	float flStartTime = m_flFireStartTime;
-	bool *pbPlaying = NULL;
+	bool *pbPlaying = nullptr;
 
 	if ( m_bFiring )
 	{

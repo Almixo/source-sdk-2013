@@ -47,11 +47,8 @@ public:
 	{
 		C_HL1Gib *pGib = new C_HL1Gib;
 
-		if ( pGib == NULL )
-			return NULL;
-
 		if ( pGib->InitializeGib( pszModelName, vecOrigin, vecForceDir, vecAngularImp ) == false )
-			return NULL;
+			return nullptr;
 
 		return pGib;
 	}
@@ -131,12 +128,12 @@ void FX_HL1Gib( const Vector &origin, const Vector &direction, float scale, int 
 		AngularImpulse aImpulse;
 
 		// mix in some noise
-		vVelocity.x = random->RandomFloat( -100,100 );
-		vVelocity.y = random->RandomFloat ( -100,100 );
-		vVelocity.z = random->RandomFloat ( 200,300 );
+		vVelocity.x = RandomFloat( -100,100 );
+		vVelocity.y = RandomFloat ( -100,100 );
+		vVelocity.z = RandomFloat ( 200,300 );
 
-		aImpulse.x = random->RandomFloat ( 100, 200 );
-		aImpulse.y = random->RandomFloat ( 100, 300 );
+		aImpulse.x = RandomFloat ( 100, 200 );
+		aImpulse.y = RandomFloat ( 100, 300 );
 
 		if ( iHealth > -50)
 		{
@@ -165,7 +162,7 @@ void FX_HL1Gib( const Vector &origin, const Vector &direction, float scale, int 
 	// Spawn all the unique gibs
 	for ( i = 0; i < MAX_GIBS; i++ )
 	{
-		const char *pModelName = NULL;
+		const char *pModelName = nullptr;
 		int  iNumBody = 0;
 
 		offset = RandomVector( -16, 16 ) + origin;
@@ -175,11 +172,11 @@ void FX_HL1Gib( const Vector &origin, const Vector &direction, float scale, int 
 		AngularImpulse aAImpulse;
 
 		// mix in some noise
-		vVelocity.x += random->RandomFloat( -0.25, 0.25 );
-		vVelocity.y += random->RandomFloat ( -0.25, 0.25 );
-		vVelocity.z += random->RandomFloat ( -0.25, 0.25 );
+		vVelocity.x += RandomFloat( -0.25, 0.25 );
+		vVelocity.y += RandomFloat ( -0.25, 0.25 );
+		vVelocity.z += RandomFloat ( -0.25, 0.25 );
 
-		vVelocity = vVelocity * random->RandomFloat ( 300, 400 );
+		vVelocity = vVelocity * RandomFloat ( 300, 400 );
 
 		if ( iHealth > -50)
 		{
@@ -194,8 +191,8 @@ void FX_HL1Gib( const Vector &origin, const Vector &direction, float scale, int 
 			vVelocity = vVelocity * 4;
 		}
 
-		aAImpulse.x = random->RandomFloat ( 100, 200 );
-		aAImpulse.y = random->RandomFloat ( 100, 300 );
+		aAImpulse.x = RandomFloat ( 100, 200 );
+		aAImpulse.y = RandomFloat ( 100, 300 );
 
 		if ( iType == HUMAN_GIBS )
 		{
@@ -214,9 +211,9 @@ void FX_HL1Gib( const Vector &origin, const Vector &direction, float scale, int 
 		if ( pGib )
 		{
 			if ( iType == HUMAN_GIBS )
-				 pGib->m_nBody = random->RandomInt( 1, iNumBody-1 );
+				 pGib->m_nBody = RandomInt( 1, iNumBody-1 );
 			else 
-				 pGib->m_nBody = random->RandomInt( 0, iNumBody-1 );
+				 pGib->m_nBody = RandomInt( 0, iNumBody-1 );
 
 			pGib->m_iType = iType;
 		}
@@ -243,13 +240,13 @@ void FX_HL1Gib( const Vector &origin, const Vector &direction, float scale, int 
 	{
 		SimpleParticle *sParticle = (SimpleParticle *) pSimple->AddParticle( sizeof( SimpleParticle ), g_Mat_BloodPuff[0], origin );
 			
-		if ( sParticle == NULL )
+		if ( !sParticle )
 			return;
 
 		sParticle->m_flLifetime		= 0.0f;
 		sParticle->m_flDieTime		= 1;
 			
-		float	speed = random->RandomFloat( 32.0f, 128.0f );
+		float	speed = RandomFloat( 32.0f, 128.0f );
 
 		sParticle->m_vecVelocity	= vDir * -speed;
 		sParticle->m_vecVelocity[2] -= 16.0f;
@@ -258,17 +255,17 @@ void FX_HL1Gib( const Vector &origin, const Vector &direction, float scale, int 
 		
 		sParticle->m_uchStartAlpha	= 255;
 		sParticle->m_uchEndAlpha	= 0;
-		sParticle->m_uchStartSize	= random->RandomInt( 16, 32 );
-		sParticle->m_uchEndSize		= sParticle->m_uchStartSize*random->RandomInt( 1, 4 );
-		sParticle->m_flRoll			= random->RandomInt( 0, 360 );
-		sParticle->m_flRollDelta	= random->RandomFloat( -4.0f, 4.0f );
+		sParticle->m_uchStartSize	= RandomInt( 16, 32 );
+		sParticle->m_uchEndSize		= sParticle->m_uchStartSize*RandomInt( 1, 4 );
+		sParticle->m_flRoll			= RandomInt( 0, 360 );
+		sParticle->m_flRollDelta	= RandomFloat( -4.0f, 4.0f );
 	}
 
 	for ( i = 0; i < 4; i++ )
 	{
 		SimpleParticle *sParticle = (SimpleParticle *) pSimple->AddParticle( sizeof( SimpleParticle ), g_Mat_BloodPuff[1], origin );
 			
-		if ( sParticle == NULL )
+		if ( !sParticle )
 		{
 			return;
 		}
@@ -276,19 +273,19 @@ void FX_HL1Gib( const Vector &origin, const Vector &direction, float scale, int 
 		sParticle->m_flLifetime		= 0.0f;
 		sParticle->m_flDieTime		= 1;
 			
-		float	speed = random->RandomFloat( 16.0f, 128.0f );
+		float	speed = RandomFloat( 16.0f, 128.0f );
 
 		sParticle->m_vecVelocity	= vDir * -speed;
 		sParticle->m_vecVelocity[2] -= 16.0f;
 
 		GetBloodColorHL1( iColor, sParticle->m_uchColor[0], sParticle->m_uchColor[1], sParticle->m_uchColor[2] );
 
-		sParticle->m_uchStartAlpha	= random->RandomInt( 64, 128 );
+		sParticle->m_uchStartAlpha	= RandomInt( 64, 128 );
 		sParticle->m_uchEndAlpha	= 0;
-		sParticle->m_uchStartSize	= random->RandomInt( 16, 32 );
-		sParticle->m_uchEndSize		= sParticle->m_uchStartSize*random->RandomInt( 1, 4 );
-		sParticle->m_flRoll			= random->RandomInt( 0, 360 );
-		sParticle->m_flRollDelta	= random->RandomFloat( -2.0f, 2.0f );
+		sParticle->m_uchStartSize	= RandomInt( 16, 32 );
+		sParticle->m_uchEndSize		= sParticle->m_uchStartSize*RandomInt( 1, 4 );
+		sParticle->m_flRoll			= RandomInt( 0, 360 );
+		sParticle->m_flRollDelta	= RandomFloat( -2.0f, 2.0f );
 	}
 }
 

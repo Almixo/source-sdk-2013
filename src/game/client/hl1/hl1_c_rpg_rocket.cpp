@@ -7,7 +7,6 @@
 
 #include "cbase.h"
 #include "dlight.h"
-#include "tempent.h"
 #include "iefx.h"
 #include "c_te_legacytempents.h"
 #include "basegrenade_shared.h"

@@ -54,7 +54,7 @@ public:
 
 	void CallDyingThink( void ) { DyingThink(); }
 
-	bool HasEnemy( void ) { return GetEnemy() != NULL; }
+	bool HasEnemy( void ) { return GetEnemy(); }
 	void CheckEnemy( CBaseEntity *pEnemy );
 	virtual bool ChooseEnemy( void );
 	virtual void HelicopterThink( void );

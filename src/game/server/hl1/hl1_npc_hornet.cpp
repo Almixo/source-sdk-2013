@@ -6,28 +6,7 @@
 //
 //=============================================================================//
 #include	"cbase.h"
-#include	"ai_default.h"
-#include	"ai_task.h"
-#include	"ai_schedule.h"
-#include	"ai_node.h"
-#include	"ai_hull.h"
-#include	"ai_hint.h"
-#include	"ai_memory.h"
-#include	"ai_route.h"
-#include	"ai_motor.h"
-#include	"ai_senses.h"
-#include	"soundent.h"
-#include	"game.h"
-#include	"npcevent.h"
-#include	"entitylist.h"
-#include	"activitylist.h"
-#include	"animation.h"
-#include	"basecombatweapon.h"
-#include	"IEffects.h"
-#include	"vstdlib/random.h"
-#include	"engine/IEngineSound.h"
 #include	"ammodef.h"
-#include    "te.h"
 #include    "hl1_npc_hornet.h"
 
 int iHornetTrail;
@@ -79,7 +58,7 @@ void CNPC_Hornet::Spawn( void )
 
 	m_flFieldOfView = 0.9; // +- 25 degrees
 
-	if ( random->RandomInt ( 1, 5 ) <= 2 )
+	if ( RandomInt ( 1, 5 ) <= 2 )
 	{
 		m_iHornetType = HORNET_TYPE_RED;
 		m_flFlySpeed = HORNET_RED_SPEED;
@@ -305,13 +284,13 @@ void CNPC_Hornet::TrackTarget ( void )
 	}
 
 	// UNDONE: The player pointer should come back after returning from another level
-	if ( GetEnemy() == NULL )
+	if ( !GetEnemy() )
 	{// enemy is dead.
 		GetSenses()->Look( 512 );
 		SetEnemy( BestEnemy() );
 	}
 	
-	if ( GetEnemy() != NULL && FVisible( GetEnemy() ))
+	if ( GetEnemy() && FVisible( GetEnemy() ))
 	{
 		m_vecEnemyLKP = GetEnemy()->BodyTarget( GetAbsOrigin() );
 	}
@@ -353,16 +332,16 @@ void CNPC_Hornet::TrackTarget ( void )
 	{
 		// random pattern only applies to hornets fired by monsters, not players. 
 
-		vecVel.x += random->RandomFloat ( -0.10, 0.10 );// scramble the flight dir a bit.
-		vecVel.y += random->RandomFloat ( -0.10, 0.10 );
-		vecVel.z += random->RandomFloat ( -0.10, 0.10 );
+		vecVel.x += RandomFloat ( -0.10, 0.10 );// scramble the flight dir a bit.
+		vecVel.y += RandomFloat ( -0.10, 0.10 );
+		vecVel.z += RandomFloat ( -0.10, 0.10 );
 	}
 	
 	switch ( m_iHornetType )
 	{
 		case HORNET_TYPE_RED:
 			SetAbsVelocity( vecVel * ( m_flFlySpeed * flDelta ) );// scale the dir by the ( speed * width of turn )
-			SetNextThink( gpGlobals->curtime + random->RandomFloat( 0.1, 0.3 ) );
+			SetNextThink( gpGlobals->curtime + RandomFloat( 0.1, 0.3 ) );
 			break;
 		default:
 			Assert( false );	//fall through if release
@@ -380,7 +359,7 @@ void CNPC_Hornet::TrackTarget ( void )
 
 	// if hornet is close to the enemy, jet in a straight line for a half second.
 	// (only in the single player game)
-	if ( GetEnemy() != NULL && !g_pGameRules->IsMultiplayer() )
+	if ( GetEnemy() && !g_pGameRules->IsMultiplayer() )
 	{
 		if ( flDelta >= 0.4 && ( GetAbsOrigin() - m_vecEnemyLKP ).Length() <= 300 )
 		{

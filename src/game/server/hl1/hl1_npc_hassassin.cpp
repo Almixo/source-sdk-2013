@@ -6,31 +6,11 @@
 //
 //=============================================================================//
 #include	"cbase.h"
-#include	"ai_default.h"
-#include	"ai_task.h"
-#include	"ai_schedule.h"
-#include	"ai_node.h"
-#include	"ai_hull.h"
-#include	"ai_hint.h"
-#include	"ai_memory.h"
-#include	"ai_route.h"
-#include	"ai_motor.h"
-#include	"soundent.h"
-#include	"game.h"
 #include	"npcevent.h"
-#include	"entitylist.h"
-#include	"activitylist.h"
-#include	"animation.h"
-#include	"basecombatweapon.h"
-#include	"IEffects.h"
-#include	"vstdlib/random.h"
-#include	"engine/IEngineSound.h"
 #include	"ammodef.h"
-#include    "util.h"
 #include	"hl1_ai_basenpc.h"
 #include	"hl1_basegrenade.h"
 #include	"movevars_shared.h"
-#include	"ai_basenpc.h"
 
 
 ConVar sk_hassassin_health( "sk_hassassin_health", "50" );
@@ -220,11 +200,11 @@ Class_T	CNPC_HAssassin::Classify ( void )
 //=========================================================
 int CNPC_HAssassin::MeleeAttack1Conditions ( float flDot, float flDist )
 {
-	if ( m_flNextJump < gpGlobals->curtime && ( flDist <= 128 || HasMemory( MEMORY_BADJUMP )) && GetEnemy() != NULL )
+	if ( m_flNextJump < gpGlobals->curtime && ( flDist <= 128 || HasMemory( MEMORY_BADJUMP )) && GetEnemy() )
 	{
 		trace_t	tr;
 
-		Vector vecDest = GetAbsOrigin() + Vector( random->RandomFloat( -64, 64), random->RandomFloat( -64, 64 ), 160 );
+		Vector vecDest = GetAbsOrigin() + Vector( RandomFloat( -64, 64), RandomFloat( -64, 64 ), 160 );
 
 		// make sure we can actually make the jump
 		UTIL_TraceHull( GetAbsOrigin() + Vector( 0, 0, 36 ), vecDest + Vector( 0, 0, 36 ), Vector( -16, -16, -36 ), Vector( 16, 16, 36 ), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
@@ -303,7 +283,7 @@ int CNPC_HAssassin::RangeAttack2Conditions ( float flDot, float flDist )
 			m_vecTossVelocity = vecToss;
 
 			// throw a hand grenade
-			m_fThrowGrenade = TRUE;
+			m_fThrowGrenade = true;
 
 			return COND_CAN_RANGE_ATTACK2;
 		}
@@ -541,14 +521,14 @@ void CNPC_HAssassin::HandleAnimEvent( animevent_t *pEvent )
 			}
 
 			m_flNextGrenadeCheck = gpGlobals->curtime + 6;// wait six seconds before even looking again to see if a grenade can be thrown.
-			m_fThrowGrenade = FALSE;
+			m_fThrowGrenade = false;
 			// !!!LATER - when in a group, only try to throw grenade if ordered.
 		}
 		break;
 	case ASSASSIN_AE_JUMP:
 		{
 			SetMoveType( MOVETYPE_FLYGRAVITY );
-			SetGroundEntity( NULL );
+			SetGroundEntity( nullptr );
 			SetAbsVelocity( m_vecJumpVelocity );
 			m_flNextJump = gpGlobals->curtime + 3.0;
 		}
@@ -570,7 +550,7 @@ void CNPC_HAssassin::Shoot ( void )
 	Vector vecShootOrigin;
 	QAngle vAngles;
 
-	if ( GetEnemy() == NULL)
+	if ( !GetEnemy())
 	{
 		return;
 	}
@@ -593,7 +573,7 @@ void CNPC_HAssassin::Shoot ( void )
 
 	AngleVectors( GetAbsAngles(), &vForward, &vRight, &vUp );
 
-	Vector	vecShellVelocity = vRight * random->RandomFloat(40,90) + vUp * random->RandomFloat(75,200) + vForward * random->RandomFloat(-40, 40);
+	Vector	vecShellVelocity = vRight * RandomFloat(40,90) + vUp * RandomFloat(75,200) + vForward * RandomFloat(-40, 40);
 	EjectShell( GetAbsOrigin() + vUp * 32 + vForward * 12, vecShellVelocity, GetAbsAngles().y, 0 ); 
 	FireBullets( 1, vecShootOrigin, vecShootDir, Vector( m_flDiviation, m_flDiviation, m_flDiviation ), 2048, m_iAmmoType ); // shoot +-8 degrees
 
@@ -672,7 +652,7 @@ void CNPC_HAssassin::RunAI( void )
 
 	// always visible if moving
 	// always visible is not on hard
-	if (g_iSkillLevel != SKILL_HARD || GetEnemy() == NULL || m_lifeState == LIFE_DEAD || GetActivity() == ACT_RUN || GetActivity() == ACT_WALK || !(GetFlags() & FL_ONGROUND))
+	if (g_iSkillLevel != SKILL_HARD || !GetEnemy() || m_lifeState == LIFE_DEAD || GetActivity() == ACT_RUN || GetActivity() == ACT_WALK || !(GetFlags() & FL_ONGROUND))
 		m_iTargetRanderamt = 255;
 	else
 		m_iTargetRanderamt = 20;
@@ -686,12 +666,12 @@ void CNPC_HAssassin::RunAI( void )
 			EmitSound( filter, entindex(), "HAssassin.Beamsound" );
 		}
 
-		SetRenderColorA( MAX( GetRenderColor().a - 50, m_iTargetRanderamt ) );
+		SetRenderColorA( Max( GetRenderColor().a - 50, m_iTargetRanderamt ) );
 		m_nRenderMode = kRenderTransTexture;
 	}
 	else if ( GetRenderColor().a < m_iTargetRanderamt)
 	{
-		SetRenderColorA ( MIN( GetRenderColor().a + 50, m_iTargetRanderamt ) );
+		SetRenderColorA ( Min( GetRenderColor().a + 50, m_iTargetRanderamt ) );
 		if (GetRenderColor().a == 255)
 			m_nRenderMode = kRenderNormal;
 	}

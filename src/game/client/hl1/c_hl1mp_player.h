@@ -133,7 +133,7 @@ private:
 inline C_HL1MP_Player *ToHL1MPPlayer( CBaseEntity *pEntity )
 {
 	if ( !pEntity || !pEntity->IsPlayer() )
-		return NULL;
+		return nullptr;
 
 	return dynamic_cast<C_HL1MP_Player*>( pEntity );
 }

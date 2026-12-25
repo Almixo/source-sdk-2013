@@ -20,7 +20,7 @@ public:
 
 //private:
 	bool		PackAmmo( char *szName, int iCount );
-	int			GiveAmmo( int iCount, char *szName, int iMax, int *pIndex = NULL );
+	int			GiveAmmo( int iCount, char *szName, int iMax, int *pIndex = nullptr );
 	
 	int			m_cAmmoTypes;	// how many ammo types packed into this box (if packed by a level designer)
 	string_t	m_rgiszAmmo[MAX_AMMO_SLOTS];	// ammo names

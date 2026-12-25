@@ -6,16 +6,9 @@
 
 #include "cbase.h"
 #include "hl1_ai_basenpc.h"
-#include "ai_basenpc.h"
-#include "trains.h"
-#include "ndebugoverlay.h"
-#include "entitylist.h"
-#include "engine/IEngineSound.h"
 #include "hl1_ents.h"
 #include "doors.h"
-#include "soundent.h"
 #include "hl1_basegrenade.h"
-#include "shake.h"
 #include "globalstate.h"
 #include "soundscape.h"
 #include "buttons.h"
@@ -81,7 +74,7 @@ void CAutoTrigger::Think( void )
 {
 	if ( !m_globalstate || GlobalEntity_GetState( m_globalstate ) == GLOBAL_ON )
 	{
-		m_OnTrigger.FireOutput(NULL, this);
+		m_OnTrigger.FireOutput(nullptr, this);
 
 		if ( m_spawnflags & SF_AUTO_FIREONCE )
 			UTIL_Remove( this );
@@ -275,7 +268,7 @@ END_DATADESC()
 
 void CMultiManager::InputManagerTrigger( inputdata_t &data )
 {
-	ManagerUse ( NULL, NULL, USE_TOGGLE, 0 );
+	ManagerUse ( nullptr, nullptr, USE_TOGGLE, 0 );
 }
 
 bool CMultiManager::KeyValue( const char *szKeyName, const char *szValue )
@@ -692,7 +685,7 @@ void CFuncMortarField::InputTrigger( inputdata_t &inputdata )
 	case 0:	// random
 		break;
 	case 1: // Trigger Activator
-		if (inputdata.pActivator != NULL)
+		if (inputdata.pActivator)
 		{
 			vecStart.x = inputdata.pActivator->GetAbsOrigin().x;
 			vecStart.y = inputdata.pActivator->GetAbsOrigin().y;
@@ -704,8 +697,8 @@ void CFuncMortarField::InputTrigger( inputdata_t &inputdata )
 
 			if ( m_iszXController != NULL_STRING )
 			{
-				pController = gEntList.FindEntityByName( NULL, STRING(m_iszXController) );
-				if (pController != NULL)
+				pController = gEntList.FindEntityByName( nullptr, STRING(m_iszXController) );
+				if (pController)
 				{
 					if ( FClassnameIs( pController, "momentary_rot_button" ) )
 					{
@@ -723,8 +716,8 @@ void CFuncMortarField::InputTrigger( inputdata_t &inputdata )
 			}
 			if ( m_iszYController != NULL_STRING )
 			{
-				pController = gEntList.FindEntityByName( NULL, STRING(m_iszYController) );
-				if (pController != NULL)
+				pController = gEntList.FindEntityByName( nullptr, STRING(m_iszYController) );
+				if (pController)
 				{
 					if ( FClassnameIs( pController, "momentary_rot_button" ) )
 					{
@@ -751,15 +744,15 @@ void CFuncMortarField::InputTrigger( inputdata_t &inputdata )
 	for (int i = 0; i < m_iCount; i++)
 	{
 		Vector vecSpot = vecStart;
-		vecSpot.x += random->RandomFloat( -m_flSpread, m_flSpread );
-		vecSpot.y += random->RandomFloat( -m_flSpread, m_flSpread );
+		vecSpot.x += RandomFloat( -m_flSpread, m_flSpread );
+		vecSpot.y += RandomFloat( -m_flSpread, m_flSpread );
 
 		trace_t tr;
 		UTIL_TraceLine( vecSpot, vecSpot + Vector( 0, 0, -1 ) * MAX_TRACE_LENGTH, MASK_SOLID_BRUSHONLY, this,  COLLISION_GROUP_NONE, &tr );
 
 		CBaseEntity *pMortar = Create( "monster_mortar", tr.endpos, QAngle( 0, 0, 0 ), inputdata.pActivator );
 		pMortar->SetNextThink( gpGlobals->curtime + t );
-		t += random->RandomFloat( 0.2, 0.5 );
+		t += RandomFloat( 0.2, 0.5 );
 
 		if (i == 0)
 			CSoundEnt::InsertSound ( SOUND_DANGER, tr.endpos, 400, 0.3 );
@@ -935,8 +928,8 @@ void CRenderFxManager::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_T
 {
 	if ( m_target != NULL_STRING )
 	{
-		CBaseEntity *pEntity = NULL;
-		while ( ( pEntity = gEntList.FindEntityByName( pEntity, STRING( m_target ) ) ) != NULL )
+		CBaseEntity *pEntity = nullptr;
+		while ( ( pEntity = gEntList.FindEntityByName( pEntity, STRING( m_target ) ) ) )
 		{
 			if ( !HasSpawnFlags( SF_RENDER_MASKFX ) )
 				pEntity->m_nRenderFX = m_nRenderFX;
@@ -1012,9 +1005,9 @@ void CXenPLight::Spawn( void )
 	UTIL_SetSize( this, Vector(-80,-80,0), Vector(80,80,32));
 	SetActivity( ACT_IDLE );
 	SetNextThink( gpGlobals->curtime + 0.1 );
-	SetCycle( random->RandomFloat(0,1) );
+	SetCycle( RandomFloat(0,1) );
 
-	m_pGlow = CSprite::SpriteCreate( XEN_PLANT_GLOW_SPRITE, GetLocalOrigin() + Vector(0,0,(WorldAlignMins().z+WorldAlignMaxs().z)*0.5), FALSE );
+	m_pGlow = CSprite::SpriteCreate( XEN_PLANT_GLOW_SPRITE, GetLocalOrigin() + Vector(0,0,(WorldAlignMins().z+WorldAlignMaxs().z)*0.5), false );
 	m_pGlow->SetTransparency( kRenderGlow, GetRenderColor().r, GetRenderColor().g, GetRenderColor().b, GetRenderColor().a, m_nRenderFX );
 	m_pGlow->SetAttachment( this, 1 );
 }
@@ -1117,14 +1110,14 @@ void CXenHair::Spawn( void )
 	
 	if ( !HasSpawnFlags( SF_HAIR_SYNC ) )
 	{
-		SetCycle( random->RandomFloat( 0,1) );
-		m_flPlaybackRate = random->RandomFloat( 0.7, 1.4 );
+		SetCycle( RandomFloat( 0,1) );
+		m_flPlaybackRate = RandomFloat( 0.7, 1.4 );
 	}
 	ResetSequenceInfo( );
 
 	SetSolid( SOLID_NONE );
 	SetMoveType( MOVETYPE_NONE );
-	SetNextThink( gpGlobals->curtime + random->RandomFloat( 0.1, 0.4 ) );	// Load balance these a bit
+	SetNextThink( gpGlobals->curtime + RandomFloat( 0.1, 0.4 ) );	// Load balance these a bit
 }
 
 
@@ -1211,8 +1204,8 @@ void CXenTree::Spawn( void )
 	UTIL_SetSize( this, Vector(-30,-30,0), Vector(30,30,188));
 	SetActivity( ACT_IDLE );
 	SetNextThink( gpGlobals->curtime + 0.1 );
-	SetCycle( random->RandomFloat( 0,1 ) );
-	m_flPlaybackRate = random->RandomFloat( 0.7, 1.4 );
+	SetCycle( RandomFloat( 0,1 ) );
+	m_flPlaybackRate = RandomFloat( 0.7, 1.4 );
 
 	Vector triggerPosition, vForward;
 
@@ -1248,7 +1241,7 @@ void CXenTree::Attack( void )
 	if ( GetActivity() == ACT_IDLE )
 	{
 		SetActivity( ACT_MELEE_ATTACK1 );
-		m_flPlaybackRate = random->RandomFloat( 1.0, 1.4 );
+		m_flPlaybackRate = RandomFloat( 1.0, 1.4 );
 
 		EmitSound( "XenTree.AttackMiss" );
 	}
@@ -1262,7 +1255,7 @@ void CXenTree::HandleAnimEvent( animevent_t *pEvent )
 		case TREE_AE_ATTACK:
 		{
 			CBaseEntity *pList[8];
-			BOOL sound = FALSE;
+			bool sound = false;
 			int count = UTIL_EntitiesInBox( pList, 8, m_pTrigger->GetAbsOrigin() + m_pTrigger->WorldAlignMins(), m_pTrigger->GetAbsOrigin() +  m_pTrigger->WorldAlignMaxs(), FL_NPC|FL_CLIENT );
 
 			Vector forward;
@@ -1306,7 +1299,7 @@ void CXenTree::Think( void )
 		if ( IsSequenceFinished() )
 		{
 			SetActivity( ACT_IDLE );
-			m_flPlaybackRate = random->RandomFloat( 0.6f, 1.4f );
+			m_flPlaybackRate = RandomFloat( 0.6f, 1.4f );
 		}
 		break;
 
@@ -1411,7 +1404,7 @@ void CXenSporeLarge::Spawn( void )
 	
 	Vector forward, right;
 
-	AngleVectors( GetAbsAngles(), &forward, &right, NULL );
+	AngleVectors( GetAbsAngles(), &forward, &right, nullptr );
 
 	// Rotate the leg hulls into position
 	for ( int i = 0; i < ARRAYSIZE(m_hullSizes); i++ )
@@ -1431,10 +1424,10 @@ void CXenSpore::Spawn( void )
 
 //	SetActivity( ACT_IDLE );
 	SetSequence( 0 );
-	SetCycle( random->RandomFloat( 0.0f, 1.0f ) );
-	m_flPlaybackRate = random->RandomFloat( 0.7f, 1.4f );
+	SetCycle( RandomFloat( 0.0f, 1.0f ) );
+	m_flPlaybackRate = RandomFloat( 0.7f, 1.4f );
 	ResetSequenceInfo( );
-	SetNextThink( gpGlobals->curtime + random->RandomFloat( 0.1f, 0.4f ) );	// Load balance these a bit
+	SetNextThink( gpGlobals->curtime + RandomFloat( 0.1f, 0.4f ) );	// Load balance these a bit
 }
 
 const char *CXenSpore::pModelNames[] = 
@@ -1521,12 +1514,12 @@ void CHL1Gib::BounceGibTouch ( CBaseEntity *pOther )
 			m_cBloodDecals--; 
 		}
 
-		if ( m_material != matNone && random->RandomInt( 0, 2 ) == 0 )
+		if ( m_material != matNone && RandomInt( 0, 2 ) == 0 )
 		{
 			float volume;
 			float zvel = fabs( GetAbsVelocity().z );
 		
-			volume = 0.8 * min(1.0, ((float)zvel) / 450.0);
+			volume = 0.8 * Min(1.0, ((float)zvel) / 450.0);
 
 			CBreakable::MaterialSoundRandom( entindex(), (Materials)m_material, volume );
 		}

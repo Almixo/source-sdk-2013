@@ -7,18 +7,7 @@
 //=============================================================================//
 
 #include "cbase.h"
-#include "player.h"
-#include "mathlib/mathlib.h"
 #include "ai_speech.h"
-#include "stringregistry.h"
-#include "gamerules.h"
-#include "game.h"
-#include <ctype.h>
-#include "entitylist.h"
-#include "vstdlib/random.h"
-#include "engine/IEngineSound.h"
-#include "ndebugoverlay.h"
-#include "soundscape.h"
 
 #define SPEAKER_START_SILENT			1	// wait for trigger 'on' to start announcements
 
@@ -88,11 +77,11 @@ void CSpeaker::Precache( void )
 {
 	if ( !FBitSet ( GetSpawnFlags(), SPEAKER_START_SILENT ) )
 		// set first announcement time for random n second
-		SetNextThink( gpGlobals->curtime + random->RandomFloat( 5.0, 15.0 ) );
+		SetNextThink( gpGlobals->curtime + RandomFloat( 5.0, 15.0 ) );
 }
 void CSpeaker::SpeakerThink( void )
 {
-	char* szSoundFile = NULL;
+	char* szSoundFile = nullptr;
 	float flvolume = m_iHealth * 0.1;
 	int flags = 0;
 	int pitch = 100;
@@ -101,8 +90,8 @@ void CSpeaker::SpeakerThink( void )
 	// Wait for the talking characters to finish first.
 	if ( !g_AIFriendliesTalkSemaphore.IsAvailable( this ) || !g_AIFoesTalkSemaphore.IsAvailable( this ) )
 	{
-		float releaseTime = max( g_AIFriendliesTalkSemaphore.GetReleaseTime(), g_AIFoesTalkSemaphore.GetReleaseTime() );
-		SetNextThink( releaseTime + random->RandomFloat( 5, 10 ) );	// releaseTime is absolute
+		float releaseTime = Max( g_AIFriendliesTalkSemaphore.GetReleaseTime(), g_AIFoesTalkSemaphore.GetReleaseTime() );
+		SetNextThink( releaseTime + RandomFloat( 5, 10 ) );	// releaseTime is absolute
 		return;
 	}
 	
@@ -145,7 +134,7 @@ void CSpeaker::SpeakerThink( void )
 
 		// set next announcement time for random 5 to 10 minute delay
 		SetNextThink ( gpGlobals->curtime + 
-						random->RandomFloat( ANNOUNCE_MINUTES_MIN * 60.0, ANNOUNCE_MINUTES_MAX * 60.0 ) );
+						RandomFloat( ANNOUNCE_MINUTES_MIN * 60.0, ANNOUNCE_MINUTES_MAX * 60.0 ) );
 
 		// time delay until it's ok to speak: used so that two NPCs don't talk at once
 		g_AIFriendliesTalkSemaphore.Acquire( 5, this );		

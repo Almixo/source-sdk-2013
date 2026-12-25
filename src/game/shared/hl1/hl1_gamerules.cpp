@@ -15,10 +15,6 @@
 
 #else
 
-	#include "player.h"
-	#include "game.h"
-	#include "gamerules.h"
-	#include "teamplay_gamerules.h"
 	#include "hl1_player.h"
 	#include "voice_gamemgr.h"
 	#include "hl1mp_weapon_satchel.h"
@@ -594,7 +590,7 @@ int	CHalfLife1::Damage_GetShowOnHud( void )
 
 	void CHalfLife1::RadiusDamage( const CTakeDamageInfo &info, const Vector &vecSrcIn, float flRadius, int iClassIgnore )
 	{
-		CBaseEntity *pEntity = NULL;
+		CBaseEntity *pEntity = nullptr;
 		trace_t		tr;
 		float		flAdjustedDamage, falloff;
 		Vector		vecSpot;
@@ -611,7 +607,7 @@ int	CHalfLife1::Damage_GetShowOnHud( void )
 		vecSrc.z += 1;// in case grenade is lying on the ground
 
 		// iterate on all entities in the vicinity.
-		for ( CEntitySphereQuery sphere( vecSrc, flRadius ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+		for ( CEntitySphereQuery sphere( vecSrc, flRadius ); ( pEntity = sphere.GetCurrentEntity() ) != nullptr; sphere.NextEntity() )
 		{
 			if ( pEntity->m_takedamage != DAMAGE_NO )
 			{
@@ -752,31 +748,31 @@ CAmmoDef *GetAmmoDef()
 		bInitted = true;
 		
 		def.AddAmmoType( "9mmRound",		DMG_BULLET | DMG_NEVERGIB,	TRACER_LINE, "sk_plr_dmg_9mm_bullet",	"sk_npc_dmg_9mm_bullet","sk_max_9mm_bullet",	BULLET_IMPULSE(500, 1325), 0 );
-		def.AddAmmoType( "357Round",		DMG_BULLET | DMG_NEVERGIB,	TRACER_NONE, "sk_plr_dmg_357_bullet",	NULL,					"sk_max_357_bullet",	BULLET_IMPULSE(650, 6000), 0 );
-		def.AddAmmoType( "Buckshot",		DMG_BULLET | DMG_BUCKSHOT,	TRACER_LINE, "sk_plr_dmg_buckshot",		NULL,					"sk_max_buckshot",		BULLET_IMPULSE(200, 1200), 0 );
-		def.AddAmmoType( "XBowBolt",		DMG_BULLET | DMG_NEVERGIB,	TRACER_LINE, "sk_plr_dmg_xbow_bolt_plr",NULL,					"sk_max_xbow_bolt",		BULLET_IMPULSE( 200, 1200), 0 );
-		def.AddAmmoType( "MP5_Grenade",		DMG_BURN | DMG_BLAST,		TRACER_NONE, "sk_plr_dmg_mp5_grenade",	NULL,					"sk_max_mp5_grenade",	0, 0 );
-		def.AddAmmoType( "RPG_Rocket",		DMG_BURN | DMG_BLAST,		TRACER_NONE, "sk_plr_dmg_rpg",			NULL,					"sk_max_rpg_rocket",	0, 0 );
-		def.AddAmmoType( "Uranium",			DMG_ENERGYBEAM,				TRACER_NONE, NULL,						NULL,					"sk_max_uranium",		0, 0 );
-		def.AddAmmoType( "Grenade",			DMG_BURN | DMG_BLAST,		TRACER_NONE, "sk_plr_dmg_grenade",		NULL,					"sk_max_grenade",		0, 0 );
+		def.AddAmmoType( "357Round",		DMG_BULLET | DMG_NEVERGIB,	TRACER_NONE, "sk_plr_dmg_357_bullet",	nullptr,					"sk_max_357_bullet",	BULLET_IMPULSE(650, 6000), 0 );
+		def.AddAmmoType( "Buckshot",		DMG_BULLET | DMG_BUCKSHOT,	TRACER_LINE, "sk_plr_dmg_buckshot",		nullptr,					"sk_max_buckshot",		BULLET_IMPULSE(200, 1200), 0 );
+		def.AddAmmoType( "XBowBolt",		DMG_BULLET | DMG_NEVERGIB,	TRACER_LINE, "sk_plr_dmg_xbow_bolt_plr",nullptr,					"sk_max_xbow_bolt",		BULLET_IMPULSE( 200, 1200), 0 );
+		def.AddAmmoType( "MP5_Grenade",		DMG_BURN | DMG_BLAST,		TRACER_NONE, "sk_plr_dmg_mp5_grenade",	nullptr,					"sk_max_mp5_grenade",	0, 0 );
+		def.AddAmmoType( "RPG_Rocket",		DMG_BURN | DMG_BLAST,		TRACER_NONE, "sk_plr_dmg_rpg",			nullptr,					"sk_max_rpg_rocket",	0, 0 );
+		def.AddAmmoType( "Uranium",			DMG_ENERGYBEAM,				TRACER_NONE, nullptr,						nullptr,					"sk_max_uranium",		0, 0 );
+		def.AddAmmoType( "Grenade",			DMG_BURN | DMG_BLAST,		TRACER_NONE, "sk_plr_dmg_grenade",		nullptr,					"sk_max_grenade",		0, 0 );
 		def.AddAmmoType( "Hornet",			DMG_BULLET,					TRACER_NONE, "sk_plr_dmg_hornet",		"sk_npc_dmg_hornet",	"sk_max_hornet",		BULLET_IMPULSE(100, 1200), 0 );
-		def.AddAmmoType( "Snark",			DMG_SLASH,					TRACER_NONE, "sk_snark_dmg_bite",		NULL,					"sk_max_snark",			0, 0 );
-		def.AddAmmoType( "TripMine",		DMG_BURN | DMG_BLAST,		TRACER_NONE, "sk_plr_dmg_tripmine",		NULL,					"sk_max_tripmine",		0, 0 );
-		def.AddAmmoType( "Satchel",			DMG_BURN | DMG_BLAST,		TRACER_NONE, "sk_plr_dmg_satchel",		NULL,					"sk_max_satchel",		0, 0 );
+		def.AddAmmoType( "Snark",			DMG_SLASH,					TRACER_NONE, "sk_snark_dmg_bite",		nullptr,					"sk_max_snark",			0, 0 );
+		def.AddAmmoType( "TripMine",		DMG_BURN | DMG_BLAST,		TRACER_NONE, "sk_plr_dmg_tripmine",		nullptr,					"sk_max_tripmine",		0, 0 );
+		def.AddAmmoType( "Satchel",			DMG_BURN | DMG_BLAST,		TRACER_NONE, "sk_plr_dmg_satchel",		nullptr,					"sk_max_satchel",		0, 0 );
 
-		def.AddAmmoType( "12mmRound",		DMG_BULLET | DMG_NEVERGIB,	TRACER_LINE, NULL,						"sk_npc_dmg_12mm_bullet",NULL,					BULLET_IMPULSE(300, 1200), 0 );
+		def.AddAmmoType( "12mmRound",		DMG_BULLET | DMG_NEVERGIB,	TRACER_LINE, nullptr,						"sk_npc_dmg_12mm_bullet",nullptr,					BULLET_IMPULSE(300, 1200), 0 );
 
 		// custom
-		def.AddAmmoType( "GarandRound",		DMG_BULLET | DMG_NEVERGIB,	TRACER_LINE, "sk_plr_dmg_garand_bullet", NULL,					"sk_max_9mm_bullet",	1000 /*BULLET_IMPULSE(2910, 2820)*/, 0 ); //80 + 8
-		def.AddAmmoType( "Kar98Round",		DMG_BULLET | DMG_NEVERGIB,	TRACER_LINE, "sk_plr_dmg_kar98_bullet", NULL,					"sk_max_9mm_bullet",	1000 /*BULLET_IMPULSE(2910, 2820)*/, 0 ); //65 + 5
+		def.AddAmmoType( "GarandRound",		DMG_BULLET | DMG_NEVERGIB,	TRACER_LINE, "sk_plr_dmg_garand_bullet", nullptr,					"sk_max_9mm_bullet",	1000 /*BULLET_IMPULSE(2910, 2820)*/, 0 ); //80 + 8
+		def.AddAmmoType( "Kar98Round",		DMG_BULLET | DMG_NEVERGIB,	TRACER_LINE, "sk_plr_dmg_kar98_bullet", nullptr,					"sk_max_9mm_bullet",	1000 /*BULLET_IMPULSE(2910, 2820)*/, 0 ); //65 + 5
 
-		def.AddAmmoType( "K43Round",		DMG_BULLET | DMG_NEVERGIB,  TRACER_LINE, "sk_plr_dmg_k43_bullet", NULL,					    "sk_max_9mm_bullet",	1000 /*BULLET_IMPULSE(2910, 2820)*/, 0 ); //65 + 5
+		def.AddAmmoType( "K43Round",		DMG_BULLET | DMG_NEVERGIB,  TRACER_LINE, "sk_plr_dmg_k43_bullet", nullptr,					    "sk_max_9mm_bullet",	1000 /*BULLET_IMPULSE(2910, 2820)*/, 0 ); //65 + 5
 
-        def.AddAmmoType( ".30Carbine",      DMG_BULLET | DMG_NEVERGIB,  TRACER_LINE, "sk_plr_dmg_30car_bullet", NULL,                   "sk_max_9mm_bullet",    1000, 0 );
+        def.AddAmmoType( ".30Carbine",      DMG_BULLET | DMG_NEVERGIB,  TRACER_LINE, "sk_plr_dmg_30car_bullet", nullptr,                   "sk_max_9mm_bullet",    1000, 0 );
 
-		def.AddAmmoType( ".45ACP",			DMG_BULLET | DMG_NEVERGIB,  TRACER_LINE, "sk_plr_dmg_45acp_bullet", NULL,					"sk_max_9mm_bullet",	500, 0 );
+		def.AddAmmoType( ".45ACP",			DMG_BULLET | DMG_NEVERGIB,  TRACER_LINE, "sk_plr_dmg_45acp_bullet", nullptr,					"sk_max_9mm_bullet",	500, 0 );
 
-        def.AddAmmoType( "M6A1Rocket",      DMG_GENERIC,                TRACER_NONE, NULL,                      NULL,                   "sk_max_9mm_bullet",    0, 0 );
+        def.AddAmmoType( "M6A1Rocket",      DMG_GENERIC,                TRACER_NONE, nullptr,                      nullptr,                   "sk_max_9mm_bullet",    0, 0 );
 
 		def.AddAmmoType( "Gravity",			DMG_CRUSH,					TRACER_NONE, 0,							0,						8,					0, 0 );
 	}

@@ -8,23 +8,14 @@
 #include "cbase.h"
 #include "Sprite.h"
 #include "EnvLaser.h"
-#include "basecombatweapon.h"
 #include "explode.h"
 #include "eventqueue.h"
-#include "gamerules.h"
 #include "ammodef.h"
 #include "in_buttons.h"
 #include "soundent.h"
-#include "ndebugoverlay.h"
 #include "grenade_beam.h"
-#include "vstdlib/random.h"
-#include "engine/IEngineSound.h"
 #include "triggers.h"
 #include "physics_cannister.h"
-
-#include "player.h"
-#include "entitylist.h"
-
 
 #define SF_TANK_ACTIVE			0x0001
 #define SF_TANK_PLAYER			0x0002
@@ -76,7 +67,7 @@ public:
 	void	StartRotSound( void );
 	void	StopRotSound( void );
 
-	inline bool IsActive( void ) { return (m_spawnflags & SF_TANK_ACTIVE)?TRUE:FALSE; }
+	inline bool IsActive( void ) { return (m_spawnflags & SF_TANK_ACTIVE)?true:false; }
 
 	// Input handlers.
 	void InputActivate( inputdata_t &inputdata );
@@ -104,7 +95,7 @@ public:
 
 	void		UpdateMatrix( void )
 	{
-		m_parentMatrix.InitFromEntity( GetParent() ? GetParent() : NULL );
+		m_parentMatrix.InitFromEntity( GetParent() );
 	}
 	QAngle		AimBarrelAt( const Vector &parentTarget );
 
@@ -285,7 +276,7 @@ inline bool CFuncTank::CanFire( void )
 	// If less than persistence2, occasionally do another burst
 	else if (flTimeDelay <= m_persist2)
 	{
-		if (random->RandomInt(0,30)==0)
+		if (RandomInt(0,30)==0)
 		{
 			m_persist2burst = flTimeDelay+0.5;
 			return true;
@@ -353,7 +344,7 @@ void CFuncTank::InputSetTargetEntityName( inputdata_t &inputdata )
 //-----------------------------------------------------------------------------
 void CFuncTank::InputSetTargetEntity( inputdata_t &inputdata )
 {
-	if (inputdata.value.Entity() != NULL)
+	if (inputdata.value.Entity())
 	{
 		m_targetEntityName = inputdata.value.Entity()->GetEntityName();
 	}
@@ -383,7 +374,7 @@ void CFuncTank::InputSetFireRate( inputdata_t &inputdata )
 void CFuncTank::InputSetTargetPosition( inputdata_t &inputdata )
 {
 	m_spawnflags		|= SF_TANK_AIM_AT_POS; 
-	m_hTarget			= NULL;
+	m_hTarget			= nullptr;
 
 	inputdata.value.Vector3D(m_vTargetPosition);
 }
@@ -425,7 +416,7 @@ int CFuncTank::DrawDebugTextOverlays(void)
 		// --------------
 		// Print Target
 		// --------------
-		if (m_hTarget!=NULL) 
+		if (m_hTarget) 
 		{
 			Q_snprintf(tempstr,sizeof(tempstr),"Target: %s",m_hTarget->GetDebugName());
 		}
@@ -608,12 +599,12 @@ void CFuncTank::Activate( void )
 {
 	BaseClass::Activate();
 
-	m_hControlVolume = NULL;
+	m_hControlVolume = nullptr;
 
 	// Find our control volume
 	if ( m_iszControlVolume != NULL_STRING )
 	{
-		m_hControlVolume = dynamic_cast<CBaseTrigger*>( gEntList.FindEntityByName( NULL, m_iszControlVolume ) );
+		m_hControlVolume = dynamic_cast<CBaseTrigger*>( gEntList.FindEntityByName( nullptr, m_iszControlVolume ) );
 	}
 
 	if (( !m_hControlVolume ) && (m_spawnflags & SF_TANK_CANCONTROL))
@@ -656,26 +647,26 @@ void CFuncTank::Precache( void )
 bool CFuncTank::OnControls( CBaseEntity *pTest )
 {
 	if ( !(m_spawnflags & SF_TANK_CANCONTROL) )
-		return FALSE;
+		return false;
 
 	Vector offset = pTest->GetLocalOrigin() - GetLocalOrigin();
 
 	if ( (m_vecControllerUsePos - pTest->GetLocalOrigin()).Length() < 30 )
-		return TRUE;
+		return true;
 
-	return FALSE;
+	return false;
 }
 
 bool CFuncTank::StartControl( CBasePlayer *pController )
 {
-	if ( m_pController != NULL )
-		return FALSE;
+	if ( m_pController )
+		return false;
 
 	// Team only or disabled?
 	if ( m_iszMaster != NULL_STRING )
 	{
 		if ( !UTIL_IsMasterTriggered( m_iszMaster, pController ) )
-			return FALSE;
+			return false;
 	}
 
 	// Holster player's weapon
@@ -690,7 +681,7 @@ bool CFuncTank::StartControl( CBasePlayer *pController )
 	
 	SetNextThink( gpGlobals->curtime + 0.1f );
 	
-	return TRUE;
+	return true;
 }
 
 void CFuncTank::StopControl()
@@ -704,7 +695,7 @@ void CFuncTank::StopControl()
 
 	m_pController->m_Local.m_iHideHUD &= ~HIDEHUD_WEAPONSELECTION;
 	SetNextThink( TICK_NEVER_THINK );
-	m_pController = NULL;
+	m_pController = nullptr;
 
 	if ( IsActive() )
 		SetNextThink( gpGlobals->curtime + 1.0f );
@@ -713,7 +704,7 @@ void CFuncTank::StopControl()
 // Called each frame by the player's ItemPostFrame
 void CFuncTank::ControllerPostFrame( void )
 {
-	Assert(m_pController != NULL);
+	Assert(m_pController != nullptr);
 
 	if ( gpGlobals->curtime < m_flNextAttack )
 		return;
@@ -784,11 +775,11 @@ void CFuncTank::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE use
 bool CFuncTank::InRange( float range )
 {
 	if ( range < m_minRange )
-		return FALSE;
+		return false;
 	if ( m_maxRange > 0 && range > m_maxRange )
-		return FALSE;
+		return false;
 
-	return TRUE;
+	return true;
 }
 
 
@@ -848,10 +839,10 @@ QAngle CFuncTank::AimBarrelAt( const Vector &parentTarget )
 void CFuncTank::TrackTarget( void )
 {
 	trace_t tr;
-	bool updateTime = FALSE, lineOfSight;
+	bool updateTime = false, lineOfSight;
 	QAngle angles;
 	Vector barrelEnd;
-	CBaseEntity *pTarget = NULL;
+	CBaseEntity *pTarget = nullptr;
 
 	barrelEnd.Init();
 
@@ -889,14 +880,14 @@ void CFuncTank::TrackTarget( void )
 			{
 				if ( m_targetEntityName != NULL_STRING )	// New HL2 behavior
 				{
-					m_hTarget = FindTarget( m_targetEntityName, NULL );
+					m_hTarget = FindTarget( m_targetEntityName, nullptr );
 				}
 				else	// HL1 style
 				{
 					m_hTarget = ToBasePlayer( GetContainingEntity( UTIL_FindClientInPVS( edict() ) ) );
 				}
 
-				if ( m_hTarget != NULL )
+				if ( m_hTarget )
 				{
 					SetNextThink( gpGlobals->curtime );	// Think again immediately
 				}
@@ -934,21 +925,21 @@ void CFuncTank::TrackTarget( void )
 
 		if (m_spawnflags & SF_TANK_AIM_AT_POS)
 		{
-			updateTime		= TRUE;
+			updateTime		= true;
 			m_sightOrigin	= m_vTargetPosition;
 		}
 		else
 		{
-			lineOfSight = FALSE;
+			lineOfSight = false;
 			// No line of sight, don't track
 			if ( tr.fraction == 1.0 || tr.m_pEnt == pTarget )
 			{
-				lineOfSight = TRUE;
+				lineOfSight = true;
 
 				CBaseEntity *pInstance = pTarget;
 				if ( InRange( range ) && pInstance && pInstance->IsAlive() )
 				{
-					updateTime = TRUE;
+					updateTime = true;
 
 					// Sight position is BodyTarget with no noise (so gun doesn't bob up and down)
 					m_sightOrigin = pInstance->BodyTarget( GetLocalOrigin(), false );
@@ -1025,7 +1016,7 @@ void CFuncTank::TrackTarget( void )
 
 	if ( CanFire() && ( (fabs(distX) < m_pitchTolerance && fabs(distY) < m_yawTolerance) || (m_spawnflags & SF_TANK_LINEOFSIGHT) ) )
 	{
-		bool fire = FALSE;
+		bool fire = false;
 		Vector forward;
 		AngleVectors( GetLocalAngles(), &forward );
 		forward = m_parentMatrix.ApplyRotation( forward );
@@ -1037,10 +1028,10 @@ void CFuncTank::TrackTarget( void )
 			UTIL_TraceLine( barrelEnd, barrelEnd + forward * length, MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
 
 			if ( tr.m_pEnt == pTarget )
-				fire = TRUE;
+				fire = true;
 		}
 		else
-			fire = TRUE;
+			fire = true;
 
 		if ( fire )
 		{
@@ -1106,17 +1097,17 @@ void CFuncTank::Fire( int bulletCount, const Vector &barrelEnd, const Vector &fo
 {
 	if ( m_iszSpriteSmoke != NULL_STRING )
 	{
-		CSprite *pSprite = CSprite::SpriteCreate( STRING(m_iszSpriteSmoke), barrelEnd, TRUE );
-		pSprite->AnimateAndDie( random->RandomFloat( 15.0, 20.0 ) );
+		CSprite *pSprite = CSprite::SpriteCreate( STRING(m_iszSpriteSmoke), barrelEnd, true );
+		pSprite->AnimateAndDie( RandomFloat( 15.0, 20.0 ) );
 		pSprite->SetTransparency( kRenderTransAlpha, m_clrRender->r, m_clrRender->g, m_clrRender->b, 255, kRenderFxNone );
 
-		Vector vecVelocity( 0, 0, random->RandomFloat(40, 80) ); 
+		Vector vecVelocity( 0, 0, RandomFloat(40, 80) ); 
 		pSprite->SetAbsVelocity( vecVelocity );
 		pSprite->SetScale( m_spriteScale );
 	}
 	if ( m_iszSpriteFlash != NULL_STRING )
 	{
-		CSprite *pSprite = CSprite::SpriteCreate( STRING(m_iszSpriteFlash), barrelEnd, TRUE );
+		CSprite *pSprite = CSprite::SpriteCreate( STRING(m_iszSpriteFlash), barrelEnd, true );
 		pSprite->AnimateAndDie( 60 );
 		pSprite->SetTransparency( kRenderTransAdd, 255, 255, 255, 255, kRenderFxNoDissipation );
 		pSprite->SetScale( m_spriteScale );
@@ -1134,8 +1125,8 @@ void CFuncTank::TankTrace( const Vector &vecStart, const Vector &vecForward, con
 	// get circular gaussian spread
 	float x, y, z;
 	do {
-		x = random->RandomFloat(-0.5,0.5) + random->RandomFloat(-0.5,0.5);
-		y = random->RandomFloat(-0.5,0.5) + random->RandomFloat(-0.5,0.5);
+		x = RandomFloat(-0.5,0.5) + RandomFloat(-0.5,0.5);
+		y = RandomFloat(-0.5,0.5) + RandomFloat(-0.5,0.5);
 		z = x*x+y*y;
 	} while (z > 1);
 	Vector vecDir = vecForward +
@@ -1313,8 +1304,8 @@ void CFuncTankPulseLaser::Fire( int bulletCount, const Vector &barrelEnd, const 
 		// get circular gaussian spread
 		float x, y, z;
 		do {
-			x = random->RandomFloat(-0.5,0.5) + random->RandomFloat(-0.5,0.5);
-			y = random->RandomFloat(-0.5,0.5) + random->RandomFloat(-0.5,0.5);
+			x = RandomFloat(-0.5,0.5) + RandomFloat(-0.5,0.5);
+			y = RandomFloat(-0.5,0.5) + RandomFloat(-0.5,0.5);
 			z = x*x+y*y;
 		} while (z > 1);
 
@@ -1403,7 +1394,7 @@ CEnvLaser *CFuncTankLaser::GetLaser( void )
 	if ( m_pLaser )
 		return m_pLaser;
 
-	CBaseEntity *pLaser = gEntList.FindEntityByName( NULL, m_iszLaserName );
+	CBaseEntity *pLaser = gEntList.FindEntityByName( nullptr, m_iszLaserName );
 	while ( pLaser )
 	{
 		// Found the landmark
@@ -1621,12 +1612,12 @@ void CFuncTankMortar::Fire( int bulletCount, const Vector &barrelEnd, const Vect
 
 	TankTrace( barrelEnd, vecForward, gTankSpread[m_spread], tr );
 
-	const CBaseEntity * ent = NULL;
+	const CBaseEntity * ent = nullptr;
 	if ( g_pGameRules->IsMultiplayer() )
 	{
 		// temp remove suppress host
 		ent = te->GetSuppressHost();
-		te->SetSuppressHost( NULL );
+		te->SetSuppressHost( nullptr );
 	}
 
 	ExplosionCreate( tr.endpos, GetAbsAngles(), this, m_Magnitude, 0, true );
@@ -1672,12 +1663,12 @@ void CFuncTankPhysCannister::Activate( void )
 {
 	BaseClass::Activate();
 
-	m_hBarrelVolume = NULL;
+	m_hBarrelVolume = nullptr;
 
 	// Find our barrel volume
 	if ( m_iszBarrelVolume != NULL_STRING )
 	{
-		m_hBarrelVolume = dynamic_cast<CBaseTrigger*>( gEntList.FindEntityByName( NULL, m_iszBarrelVolume ) );
+		m_hBarrelVolume = dynamic_cast<CBaseTrigger*>( gEntList.FindEntityByName( nullptr, m_iszBarrelVolume ) );
 	}
 
 	if ( !m_hBarrelVolume )

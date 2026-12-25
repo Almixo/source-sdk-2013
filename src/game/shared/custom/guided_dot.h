@@ -37,7 +37,7 @@ public:
 	CGuidedDot( void );
 	~CGuidedDot( void );
 
-	static CGuidedDot *Create( const Vector &origin, CBaseEntity *pOwner = NULL, bool bVisibleDot = true );
+	static CGuidedDot *Create( const Vector &origin, CBaseEntity *pOwner = nullptr, bool bVisibleDot = true );
 
 	void	SetDotPosition( const Vector &origin, const Vector &normal = vec3_origin );
 	void	TurnOn( void );

@@ -7,20 +7,10 @@
 
 #include "cbase.h"
 #include "hl1_player.h"
-#include "gamerules.h"
 #include "trains.h"
-#include "hl1_basecombatweapon_shared.h"
-#include "vcollide_parse.h"
 #include "in_buttons.h"
-#include "igamemovement.h"
-#include "ai_hull.h"
-#include "hl2_shareddefs.h"
 #include "info_camera_link.h"
-#include "point_camera.h"
-#include "ndebugoverlay.h"
-#include "globals.h"
 #include "ai_interactions.h"
-#include "engine/IEngineSound.h"
 #include "vphysics/player_controller.h"
 #include "vphysics/constraints.h"
 #include "predicted_viewmodel.h"
@@ -215,7 +205,7 @@ void CHL1_Player::PreThink(void)
 		if ( pTrain )
 		{
 			if ( !(pTrain->ObjectCaps() & FCAP_DIRECTIONAL_USE) )
-				pTrain = NULL;
+				pTrain = nullptr;
 		}
 
 		if ( !pTrain )
@@ -438,17 +428,17 @@ CBaseEntity	*CHL1_Player::GiveNamedItem( const char *pszName, int iSubType )
 {
 	// If I already own this type don't create one
 	if ( Weapon_OwnsThisType(pszName, iSubType) )
-		return NULL;
+		return nullptr;
 
 	// Msg( "giving %s\n", pszName );
 
 	EHANDLE pent;
 
 	pent = CreateEntityByName(pszName);
-	if ( pent == NULL )
+	if ( !pent )
 	{
 		Msg( "NULL Ent in GiveNamedItem!\n" );
-		return NULL;
+		return nullptr;
 	}
 
 	pent->SetLocalOrigin( GetLocalOrigin() );
@@ -465,7 +455,7 @@ CBaseEntity	*CHL1_Player::GiveNamedItem( const char *pszName, int iSubType )
 
 	DispatchSpawn( pent );
 
-	if ( pent != NULL && !(pent->IsMarkedForDeletion()) ) 
+	if ( pent && !(pent->IsMarkedForDeletion()) ) 
 	{
 		pent->Touch( this );
 	}
@@ -477,7 +467,7 @@ CBaseEntity	*CHL1_Player::GiveNamedItem( const char *pszName, int iSubType )
 //-----------------------------------------------------------------------------
 void CHL1_Player::StartPullingObject( CBaseEntity *pObject )
 {
-	if ( pObject->VPhysicsGetObject() == NULL || VPhysicsGetObject() == NULL )
+	if ( !pObject->VPhysicsGetObject() || !VPhysicsGetObject() )
 	{
 		 return;
 	}
@@ -500,7 +490,7 @@ void CHL1_Player::StartPullingObject( CBaseEntity *pObject )
 	ballsocket.constraint.forceLimit = lbs2kg(1000);
 	ballsocket.constraint.torqueLimit = lbs2kg(1000);
 	ballsocket.InitWithCurrentObjectState( VPhysicsGetObject(), pObject->VPhysicsGetObject(), WorldSpaceCenter() );
-	m_pPullConstraint = physenv->CreateBallsocketConstraint( VPhysicsGetObject(), pObject->VPhysicsGetObject(), NULL, ballsocket );
+	m_pPullConstraint = physenv->CreateBallsocketConstraint( VPhysicsGetObject(), pObject->VPhysicsGetObject(), nullptr, ballsocket );
 
 	m_hPullObject.Set(pObject);
 	m_bIsPullingObject = true;
@@ -515,8 +505,8 @@ void CHL1_Player::StopPullingObject()
 		physenv->DestroyConstraint( m_pPullConstraint );
 	}
 
-	m_hPullObject.Set(NULL);
-	m_pPullConstraint = NULL;
+	m_hPullObject.Set(nullptr);
+	m_pPullConstraint = nullptr;
 	m_bIsPullingObject = false;
 }
 
@@ -1032,7 +1022,7 @@ int	CHL1_Player::OnTakeDamage( const CTakeDamageInfo &inputInfo )
 			SetSuitUpdate("!HEV_HLTH2", false, SUIT_NEXT_IN_10MIN);	// health critical
 	
 		// give critical health warnings
-		if (!random->RandomInt(0,3) && flHealthPrev < 50)
+		if (!RandomInt(0,3) && flHealthPrev < 50)
 			SetSuitUpdate("!HEV_DMG7", false, SUIT_NEXT_IN_5MIN); //seek medical attention
 	}
 
@@ -1041,7 +1031,7 @@ int	CHL1_Player::OnTakeDamage( const CTakeDamageInfo &inputInfo )
 		{
 			if (flHealthPrev < 50)
 			{
-				if (!random->RandomInt(0,3))
+				if (!RandomInt(0,3))
 					SetSuitUpdate("!HEV_DMG7", false, SUIT_NEXT_IN_5MIN); //seek medical attention
 			}
 			else
@@ -1101,7 +1091,7 @@ void CHL1_Player::FindMissTargets( void )
 
 	for ( int i = 0; i < numEnts; i++ )
 	{
-		if ( pEnts[i] == NULL )
+		if ( !pEnts[i] )
 			continue;
 
 		if ( m_nNumMissPositions >= 16 )
@@ -1130,7 +1120,7 @@ bool CHL1_Player::GetMissPosition( Vector *position )
 	if ( m_nNumMissPositions == 0 )
 		return false;
 
-	(*position) = m_vecMissPositions[ random->RandomInt( 0, m_nNumMissPositions-1 ) ];
+	(*position) = m_vecMissPositions[ RandomInt( 0, m_nNumMissPositions-1 ) ];
 
 	return true;
 }
@@ -1349,10 +1339,8 @@ static void TraceCollideAgainstBBox( const CPhysCollide *pCollide, const Vector 
 
 //---------------------------------------------
 
-#include "player_pickup.h"
 #include "props.h"
 #include "vphysics/friction.h"
-#include "physics_saverestore.h"
 ConVar hl2_normspeed( "hl2_normspeed", "190" );
 ConVar player_throwforce( "player_throwforce", "1000" );
 ConVar physcannon_maxmass( "physcannon_maxmass", "250" );
@@ -1516,7 +1504,7 @@ CGrabController::CGrabController( void )
 	m_shadow.maxAngular = DEFAULT_MAX_ANGULAR;
 	m_shadow.maxDampSpeed = m_shadow.maxSpeed*2;
 	m_shadow.maxDampAngular = m_shadow.maxAngular;
-	m_attachedEntity = NULL;
+	m_attachedEntity = nullptr;
 	m_vecPreferredCarryAngles = vec3_angle;
 	m_bHasPreferredCarryAngles = false;
 }
@@ -1546,7 +1534,7 @@ void CGrabController::SetTargetPosition( const Vector &target, const QAngle &tar
 	{
 		IPhysicsObject *pObj = pAttached->VPhysicsGetObject();
 		
-		if ( pObj != NULL )
+		if ( pObj )
 		{
 			pObj->Wake();
 		}
@@ -1569,7 +1557,7 @@ float CGrabController::ComputeError()
 		IPhysicsObject *pObj = pAttached->VPhysicsGetObject();
 		if ( pObj )
 		{
-			pObj->GetShadowPosition( &pos, NULL );
+			pObj->GetShadowPosition( &pos, nullptr );
 			float error = (m_shadow.targetPosition - pos).Length();
 			if ( m_errorTime > 0 )
 			{
@@ -1702,13 +1690,13 @@ void CGrabController::AttachEntity( CBasePlayer *pPlayer, CBaseEntity *pEntity, 
 	for ( int i = 0; i < count; i++ )
 	{
 		float mass = pList[i]->GetMass();
-		pList[i]->GetDamping( NULL, &m_savedRotDamping[i] );
+		pList[i]->GetDamping( nullptr, &m_savedRotDamping[i] );
 		m_flLoadWeight += mass;
 		m_savedMass[i] = mass;
 
 		// reduce the mass to prevent the player from adding crazy amounts of energy to the system
 		pList[i]->SetMass( REDUCED_CARRY_MASS / flFactor );
-		pList[i]->SetDamping( NULL, &damping );
+		pList[i]->SetDamping( nullptr, &damping );
 	}
 	
 	// Give extra mass to the phys object we're actually picking up
@@ -1772,9 +1760,9 @@ void CGrabController::DetachEntity()
 			pPhys->EnableDrag( true );
 			pPhys->Wake();
 			pPhys->SetMass( m_savedMass[i] );
-			pPhys->SetDamping( NULL, &m_savedRotDamping[i] );
+			pPhys->SetDamping( nullptr, &m_savedRotDamping[i] );
 			PhysClearGameFlags( pPhys, FVPHYSICS_PLAYER_HELD );
-			if ( pPhys->GetContactPoint( NULL, NULL ) )
+			if ( pPhys->GetContactPoint( nullptr, nullptr ) )
 			{
 				PhysForceClearVelocity( pPhys );
 			}
@@ -1786,9 +1774,9 @@ void CGrabController::DetachEntity()
 		}
 	}
 
-	m_attachedEntity = NULL;
+	m_attachedEntity = nullptr;
 	physenv->DestroyMotionController( m_controller );
-	m_controller = NULL;
+	m_controller = nullptr;
 }
 
 static bool InContactWithHeavyObject( IPhysicsObject *pObject, float heavyMass )
@@ -1828,7 +1816,7 @@ IMotionEvent::simresult_e CGrabController::Simulate( IPhysicsMotionController *p
 	AngularImpulse angVel;
 	pObject->GetVelocity( &velocity, &angVel );
 	PhysComputeSlideDirection( pObject, velocity, angVel, &velocity, &angVel, GetLoadWeight() );
-	pObject->SetVelocityInstantaneous( &velocity, NULL );
+	pObject->SetVelocityInstantaneous( &velocity, nullptr );
 
 	linear.Init();
 	angular.Init();
@@ -1905,7 +1893,7 @@ bool CGrabController::UpdateObject( CBasePlayer *pPlayer, float flError )
 	Vector playerMins, playerMaxs, nearest;
 	pPlayer->CollisionProp()->WorldSpaceAABB( &playerMins, &playerMaxs );
 	Vector playerLine = pPlayer->CollisionProp()->WorldSpaceCenter();
-	CalcClosestPointOnLine( end, playerLine+Vector(0,0,playerMins.z), playerLine+Vector(0,0,playerMaxs.z), nearest, NULL );
+	CalcClosestPointOnLine( end, playerLine+Vector(0,0,playerMins.z), playerLine+Vector(0,0,playerMaxs.z), nearest, nullptr );
 
 	Vector delta = end - nearest;
 	float len = VectorNormalize(delta);
@@ -2042,14 +2030,14 @@ void CPlayerPickupController::Shutdown( bool bThrown )
 
 	m_grabController.DetachEntity();
 
-	if ( pObject != NULL )
+	if ( pObject )
 	{
 		Pickup_OnPhysGunDrop( pObject, m_pPlayer, bThrown ? THROWN_BY_PLAYER : DROPPED_BY_PLAYER );
 	}
 
 	if ( m_pPlayer )
 	{
-		m_pPlayer->SetUseEntity( NULL );
+		m_pPlayer->SetUseEntity( nullptr );
 		if ( m_pPlayer->GetActiveWeapon() )
 		{
 			m_pPlayer->GetActiveWeapon()->Deploy();

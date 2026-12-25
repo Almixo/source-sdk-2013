@@ -158,7 +158,7 @@ CHL1MP_Player::CHL1MP_Player()
 
 	m_lifeState = LIFE_DEAD; // Start "dead".
 
-	m_hRagdoll = NULL;
+	m_hRagdoll = nullptr;
 }
 
 CHL1MP_Player::~CHL1MP_Player()
@@ -223,7 +223,7 @@ void CHL1MP_Player::Spawn( void )
 	SetMoveType( MOVETYPE_WALK );
 
 	m_bHasLongJump = false;
-	m_hRagdoll = NULL;
+	m_hRagdoll = nullptr;
 	m_iSpawnInterpCounter = (m_iSpawnInterpCounter + 1) % 8;
 
 	pl.deadflag = false;
@@ -239,7 +239,7 @@ void CHL1MP_Player::DoAnimationEvent( PlayerAnimEvent_t event, int nData )
 void CHL1MP_Player::GiveDefaultItems( void )
 {
 	// the map's game_player_equip (applied by the gamerules) replaces the default loadout
-	if ( gEntList.FindEntityByClassname( NULL, "game_player_equip" ) )
+	if ( gEntList.FindEntityByClassname( nullptr, "game_player_equip" ) )
 		return;
 
 	GiveNamedItem( "weapon_crowbar" );
@@ -253,7 +253,7 @@ void CHL1MP_Player::UpdateOnRemove( void )
 	if ( m_hRagdoll )
 	{
 		UTIL_RemoveImmediate( m_hRagdoll );
-		m_hRagdoll = NULL;
+		m_hRagdoll = nullptr;
 	}
 
 	BaseClass::UpdateOnRemove();
@@ -262,9 +262,9 @@ void CHL1MP_Player::UpdateOnRemove( void )
 
 void CHL1MP_Player::DetonateSatchelCharges( void )
 {
-	CBaseEntity *pSatchel = NULL;
+	CBaseEntity *pSatchel = nullptr;
 
-	while ( (pSatchel = gEntList.FindEntityByClassname( pSatchel, "monster_satchel" )) != NULL )
+	while ( (pSatchel = gEntList.FindEntityByClassname( pSatchel, "monster_satchel" )) != nullptr )
 	{
 		if ( pSatchel->GetOwnerEntity() == this )
 		{
@@ -288,7 +288,7 @@ void CHL1MP_Player::Event_Killed( const CTakeDamageInfo &info )
 	{
 		if ( m_hRagdoll )
 		{
-			m_hRagdoll->GetBaseAnimating()->Dissolve( NULL, gpGlobals->curtime, false, ENTITY_DISSOLVE_NORMAL );
+			m_hRagdoll->GetBaseAnimating()->Dissolve( nullptr, gpGlobals->curtime, false, ENTITY_DISSOLVE_NORMAL );
 		}
 	}
 
@@ -407,7 +407,7 @@ bool CHL1MP_Player::BumpWeapon( CBaseCombatWeapon *pWeapon )
 		return false;
 	}
 
-	bool bOwnsWeaponAlready = Weapon_OwnsThisType( pWeapon->GetClassname(), pWeapon->GetSubType() ) != NULL;
+	bool bOwnsWeaponAlready = Weapon_OwnsThisType( pWeapon->GetClassname(), pWeapon->GetSubType() ) != nullptr;
 
 	if ( bOwnsWeaponAlready == true )
 	{

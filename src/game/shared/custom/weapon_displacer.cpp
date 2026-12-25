@@ -71,7 +71,7 @@ CDisplacer::CDisplacer(void)
 
 	bInThink			=	false;
 	fNextThink			=	0;
-	pFound				=	NULL;
+	pFound				=	nullptr;
 }
 void CDisplacer::PrimaryAttack(void)
 {
@@ -140,7 +140,7 @@ void CDisplacer::ItemPostFrame(void)
 
 			CBasePlayer *pPlayer = ToBasePlayer(GetOwner());
 
-			auto ptemp = gEntList.FindEntityByName(NULL, pPoint->string);
+			auto ptemp = gEntList.FindEntityByName(nullptr, pPoint->string);
 			if (!ptemp) return;
 
 			pPlayer->SetAbsOrigin(ptemp->GetAbsOrigin());

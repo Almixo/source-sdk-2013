@@ -69,7 +69,7 @@ private:
 inline CHL1MP_Player *ToHL1MPPlayer( CBaseEntity *pEntity )
 {
 	if ( !pEntity || !pEntity->IsPlayer( ) )
-		return NULL;
+		return nullptr;
 
 	return dynamic_cast< CHL1MP_Player* >( pEntity );
 }

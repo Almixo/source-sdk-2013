@@ -257,7 +257,7 @@ void CDisplacer_sv::DelayedAttack(void)
 
 			DevWarning("keyval is %s.\n", keyval);
 
-			auto ptemp = gEntList.FindEntityByName(NULL, keyval);
+			auto ptemp = gEntList.FindEntityByName(nullptr, keyval);
 			if (!ptemp)
 			{
 				DevWarning("Invalid entity!\n");

@@ -5,10 +5,6 @@
 //=============================================================================//
 
 #include "cbase.h"
-#include "gamerules.h"
-#include "player.h"
-#include "items.h"
-#include "engine/IEngineSound.h"
 #include "hl1_items.h"
 #include "in_buttons.h"
 

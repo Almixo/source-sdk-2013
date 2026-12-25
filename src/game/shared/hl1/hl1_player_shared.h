@@ -19,7 +19,6 @@
 class C_HL1MP_Player;
 #define CHL1MP_Player C_HL1MP_Player
 #else
-//#include "hl1_player.h"
 class CHL1MP_Player;
 #endif
 

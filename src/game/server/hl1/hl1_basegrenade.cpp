@@ -6,12 +6,7 @@
 
 
 #include "cbase.h"
-#include "decals.h"
-#include "basecombatcharacter.h"
-#include "shake.h"
-#include "engine/IEngineSound.h"
 #include "soundent.h"
-#include "entitylist.h"
 #include "hl1_basegrenade.h"
 
 
@@ -88,11 +83,11 @@ void CHL1BaseGrenade::Explode( trace_t *pTrace, int bitsDamageType )
 	
 	CTakeDamageInfo info( this, GetThrower(), GetBlastForce(), GetAbsOrigin(), m_flDamage, bitsDamageType, 0, &vecReported );
 
-	RadiusDamage( info, GetAbsOrigin(), m_DmgRadius, CLASS_NONE, NULL );
+	RadiusDamage( info, GetAbsOrigin(), m_DmgRadius, CLASS_NONE, nullptr );
 
 	UTIL_DecalTrace( pTrace, "Scorch" );
 
-	flRndSound = random->RandomFloat( 0 , 1 );
+	flRndSound = RandomFloat( 0 , 1 );
 
 	EmitSound( "BaseGrenade.Explode" );
 
@@ -106,11 +101,11 @@ void CHL1BaseGrenade::Explode( trace_t *pTrace, int bitsDamageType )
 
 	if ( GetWaterLevel() == 0 )
 	{
-		int sparkCount = random->RandomInt( 0,3 );
+		int sparkCount = RandomInt( 0,3 );
 		QAngle angles;
 		VectorAngles( pTrace->plane.normal, angles );
 
 		for ( int i = 0; i < sparkCount; i++ )
-			Create( "spark_shower", GetAbsOrigin(), angles, NULL );
+			Create( "spark_shower", GetAbsOrigin(), angles, nullptr );
 	}
 }

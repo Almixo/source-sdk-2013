@@ -14,9 +14,6 @@
 */
 
 #include "cbase.h"
-#include "gamerules.h"
-#include "player.h"
-#include "engine/IEngineSound.h"
 #include "in_buttons.h"
 
 ConVar	sk_suitcharger( "sk_suitcharger","0" );
@@ -134,7 +131,7 @@ void CRecharge::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE use
 
 	CBasePlayer *pPlayer = dynamic_cast<CBasePlayer *>( pActivator );
 
-	if ( pPlayer == NULL )
+	if ( !pPlayer )
 		 return;
 
 	// Reset to a state of continuous use.

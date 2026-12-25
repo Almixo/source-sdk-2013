@@ -14,18 +14,9 @@
 */
 
 #include "cbase.h"
-#include "hl1_player.h"
 #include "hl1mp_player.h"
-#include "hl1_gamerules.h"
 #include "hl1mp_gamerules.h"
-#include "gamerules.h"
-#include "teamplay_gamerules.h"
-#include "entitylist.h"
-#include "physics.h"
 #include "game.h"
-#include "team.h"
-#include "player_resource.h"
-#include "engine/IEngineSound.h"
 
 #include "tier0/vprof.h"
 
@@ -60,7 +51,7 @@ called each time a player is spawned into the game
 */
 void ClientPutInServer( edict_t *pEdict, const char *playername )
 {
-	CHL1_Player *pPlayer = NULL;
+	CHL1_Player *pPlayer = nullptr;
 
 	// Allocate a CBasePlayer for pev, and call spawn
     if ( g_pGameRules->IsMultiplayer() )
@@ -120,7 +111,7 @@ CBaseEntity* FindEntity( edict_t *pEdict, char *classname)
 	{
 		return (FindPickerEntityClass( static_cast<CBasePlayer*>(GetContainingEntity(pEdict)), classname ));
 	}
-	return NULL;
+	return nullptr;
 }
 
 void PrecacheHL1PlayerModels();

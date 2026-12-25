@@ -13,24 +13,6 @@
 //=============================================================================//
 
 #include	"cbase.h"
-#include	"ai_default.h"
-#include	"ai_task.h"
-#include	"ai_schedule.h"
-#include	"ai_node.h"
-#include	"ai_hull.h"
-#include	"ai_hint.h"
-#include	"ai_route.h"
-#include	"soundent.h"
-#include	"game.h"
-#include	"npcevent.h"
-#include	"entitylist.h"
-#include	"activitylist.h"
-#include	"animation.h"
-#include	"basecombatweapon.h"
-#include	"IEffects.h"
-#include	"vstdlib/random.h"
-#include	"engine/IEngineSound.h"
-#include	"ammodef.h"
 #include	"hl1_ai_basenpc.h"
 
 #define		AFLOCK_MAX_RECRUIT_RADIUS	1024
@@ -91,7 +73,7 @@ public:
 	
 
 	int IsLeader( void ) { return m_pSquadLeader == this; }
-	int	InSquad( void ) { return m_pSquadLeader != NULL; }
+	bool	InSquad( void ) { return m_pSquadLeader; }
 	int	SquadCount( void );
 	void SquadRemove( CNPC_FlockingFlyer *pRemove );
 	void SquadUnlink( void );
@@ -188,7 +170,7 @@ void CNPC_FlockingFlyerFlock::SpawnFlock( void )
 	Vector vecSpot;
 	CNPC_FlockingFlyer *pBoid, *pLeader;
 
-	pLeader = pBoid = NULL;
+	pLeader = pBoid = nullptr;
 
 	for ( iCount = 0 ; iCount < m_cFlockSize ; iCount++ )
 	{
@@ -200,7 +182,7 @@ void CNPC_FlockingFlyerFlock::SpawnFlock( void )
 			pLeader = pBoid;
 			
 			pLeader->m_pSquadLeader = pLeader;
-			pLeader->m_pSquadNext = NULL;
+			pLeader->m_pSquadNext = nullptr;
 		}
 
 		vecSpot.x = RandomFloat( -R, R );
@@ -211,7 +193,7 @@ void CNPC_FlockingFlyerFlock::SpawnFlock( void )
 		UTIL_SetOrigin( pBoid, vecSpot);
 		pBoid->SetMoveType( MOVETYPE_FLY );
 		pBoid->SpawnCommonCode();
-		pBoid->SetGroundEntity( NULL );
+		pBoid->SetGroundEntity( nullptr );
 		pBoid->SetAbsVelocity( Vector ( 0, 0, 0 ) );
 		pBoid->SetAbsAngles( GetAbsAngles() );
 		
@@ -258,7 +240,7 @@ void CNPC_FlockingFlyer::SpawnCommonCode( )
 	m_takedamage	= DAMAGE_NO;
 	m_iHealth		= 1;
 
-	m_fPathBlocked	= FALSE;// obstacles will be detected
+	m_fPathBlocked	= false;// obstacles will be detected
 	m_flFieldOfView	= 0.2;
 	m_flTempVar		= 0;
 
@@ -299,8 +281,8 @@ void CNPC_FlockingFlyer::IdleThink( void )
 //=========================================================
 void CNPC_FlockingFlyer::SquadUnlink( void )
 {
-	m_pSquadLeader = NULL;
-	m_pSquadNext	= NULL;
+	m_pSquadLeader = nullptr;
+	m_pSquadNext	= nullptr;
 }
 
 //=========================================================
@@ -310,7 +292,7 @@ void CNPC_FlockingFlyer::SquadUnlink( void )
 //=========================================================
 void CNPC_FlockingFlyer::SquadAdd( CNPC_FlockingFlyer *pAdd )
 {
-	ASSERT( pAdd!=NULL );
+	ASSERT( pAdd!=nullptr );
 	ASSERT( !pAdd->InSquad() );
 	ASSERT( this->IsLeader() );
 
@@ -326,7 +308,7 @@ void CNPC_FlockingFlyer::SquadAdd( CNPC_FlockingFlyer *pAdd )
 //=========================================================
 void CNPC_FlockingFlyer::SquadRemove( CNPC_FlockingFlyer *pRemove )
 {
-	ASSERT( pRemove!=NULL );
+	ASSERT( pRemove!=nullptr );
 	ASSERT( this->IsLeader() );
 	ASSERT( pRemove->m_pSquadLeader == this );
 
@@ -363,7 +345,7 @@ void CNPC_FlockingFlyer::SquadRemove( CNPC_FlockingFlyer *pRemove )
 			while ( pList->m_pSquadNext != pRemove )
 			{
 				// assert to test valid list construction
-				ASSERT( pList->m_pSquadNext != NULL );
+				ASSERT( pList->m_pSquadNext != nullptr );
 				pList = pList->m_pSquadNext;
 			}
 			// List validity
@@ -489,14 +471,14 @@ void CNPC_FlockingFlyer::FlockLeaderThink( void )
 		// if the boid is turning, stop the trend.
 		if ( m_fTurning )
 		{
-			m_fTurning = FALSE;
+			m_fTurning = false;
 
 			QAngle angVel = GetLocalAngularVelocity();
 			angVel.y = 0;
 			SetLocalAngularVelocity( angVel );
 		}
 
-		m_fPathBlocked = FALSE;
+		m_fPathBlocked = false;
 
 		if ( m_flSpeed <= AFLOCK_FLY_SPEED )
 			 m_flSpeed += 5;
@@ -856,7 +838,7 @@ void CNPC_FlockingFlyer::FallHack( void )
 
 		if ( groundentity && !FClassnameIs ( groundentity, "worldspawn" ) )
 		{
-			SetGroundEntity( NULL );
+			SetGroundEntity( nullptr );
 			SetNextThink( gpGlobals->curtime + 0.1f );
 		}
 		else

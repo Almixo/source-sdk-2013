@@ -6,11 +6,6 @@
 //=============================================================================//
 
 #include "cbase.h"
-#include "player.h"
-#include "basecombatweapon.h"
-#include "gamerules.h"
-#include "items.h"
-#include "engine/IEngineSound.h"
 #include "hl1_items.h"
 
 
@@ -66,7 +61,7 @@ public:
 			Q_snprintf( szcharge,sizeof(szcharge),"!HEV_%1dP", pct );
 			
 			//UTIL_EmitSoundSuit(edict(), szcharge);
-			pPlayer->SetSuitUpdate(szcharge, FALSE, SUIT_NEXT_IN_30SEC);
+			pPlayer->SetSuitUpdate(szcharge, false, SUIT_NEXT_IN_30SEC);
 			return true;		
 		}
 		return false;

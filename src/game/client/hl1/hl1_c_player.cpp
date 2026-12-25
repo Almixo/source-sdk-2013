@@ -46,7 +46,7 @@ void C_HL1_Player::PostDataUpdate( DataUpdateType_t updateType )
 
 C_HL1_Player::C_HL1_Player()
 {
-	m_pSPAnimState = NULL;
+	m_pSPAnimState = nullptr;
 }
 
 C_HL1_Player::~C_HL1_Player()

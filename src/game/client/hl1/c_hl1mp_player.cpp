@@ -176,7 +176,7 @@ void C_HL1MP_Player::OnDataChanged( DataUpdateType_t type )
 C_BaseAnimating *C_HL1MP_Player::BecomeRagdollOnClient()
 {
     // Handled elsewhere
-    return NULL;
+    return nullptr;
 }
 
 void C_HL1MP_Player::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator )
@@ -411,7 +411,7 @@ IRagdoll* C_HL1MP_Player::GetRepresentativeRagdoll() const
 	}
 	else
 	{
-		return NULL;
+		return nullptr;
 	}
 }
 
@@ -518,7 +518,7 @@ IRagdoll* C_HL1MPRagdoll::GetIRagdoll() const
 
 void C_HL1MPRagdoll::UpdateOnRemove( void )
 {
-	VPhysicsSetObject( NULL );
+	VPhysicsSetObject( nullptr );
 
 	BaseClass::UpdateOnRemove();
 }

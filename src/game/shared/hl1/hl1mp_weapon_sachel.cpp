@@ -208,9 +208,9 @@ void CWeaponSatchel::PrimaryAttack( void )
 			SendWeaponAnim( ACT_VM_PRIMARYATTACK );
 
 #ifndef CLIENT_DLL
-			CBaseEntity *pSatchel = NULL;
+			CBaseEntity *pSatchel = nullptr;
 
-			while ( (pSatchel = gEntList.FindEntityByClassname( pSatchel, "monster_satchel" ) ) != NULL)
+			while ( (pSatchel = gEntList.FindEntityByClassname( pSatchel, "monster_satchel" ) ) != nullptr)
 			{
 				if ( pSatchel->GetOwnerEntity() == pPlayer )
 				{

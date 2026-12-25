@@ -24,11 +24,11 @@ inline bool HL1_IsHelmetHit( CBaseEntity *pEntity, int iHitgroup )
 #endif
 
 	if ( iHitgroup == HL1_HITGROUP_BARNEY_HELMET )
-		return !Q_stricmp( pszModel, "models/barney.mdl" );
+		return FStrEq( pszModel, "models/barney.mdl" );
 
 	// only the grunt head (bodygroup 1, choice 0) wears a helmet
 	if ( iHitgroup == HL1_HITGROUP_HGRUNT_HELMET )
-		return !Q_stricmp( pszModel, "models/hgrunt.mdl" ) && pEntity->GetBaseAnimating()->GetBodygroup( 1 ) == 0;
+		return FStrEq( pszModel, "models/hgrunt.mdl" ) && pEntity->GetBaseAnimating()->GetBodygroup( 1 ) == 0;
 
 	return false;
 }

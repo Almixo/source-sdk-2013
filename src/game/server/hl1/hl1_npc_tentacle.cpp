@@ -13,30 +13,8 @@
 //=============================================================================//
 
 #include	"cbase.h"
-#include	"ai_default.h"
-#include	"ai_task.h"
-#include	"ai_schedule.h"
-#include	"ai_node.h"
-#include	"ai_hull.h"
-#include	"ai_hint.h"
-#include	"ai_memory.h"
-#include	"ai_route.h"
-#include	"ai_motor.h"
-#include	"ai_senses.h"
-#include	"soundent.h"
-#include	"game.h"
 #include	"npcevent.h"
-#include	"entitylist.h"
-#include	"activitylist.h"
-#include	"animation.h"
-#include	"basecombatweapon.h"
-#include	"IEffects.h"
-#include	"vstdlib/random.h"
-#include	"engine/IEngineSound.h"
-#include	"ammodef.h"
 #include	"hl1_ai_basenpc.h"
-#include	"studio.h"			//hitbox parsing
-#include	"collisionutils.h"	//ComputeSeparatingPlane
 
 #include	"physics_bone_follower.h"	//For BoneFollowerManager
 
@@ -313,8 +291,8 @@ void CNPC_Tentacle::Spawn( )
 	m_flInitialYaw = GetAbsAngles().y;
 	GetMotor()->SetIdealYawAndUpdate( m_flInitialYaw );
 	
-	g_fFlySound = FALSE;
-	g_fSquirmSound = FALSE;
+	g_fFlySound = false;
+	g_fSquirmSound = false;
 
 	m_iHitDmg = 20;
 
@@ -459,12 +437,12 @@ void CNPC_Tentacle::Start( void )
 	if ( !g_fFlySound )
 	{
 		EmitSound( filter, entindex(), "Tentacle.Flies" );
-		g_fFlySound = TRUE;
+		g_fFlySound = true;
 	}
 	else if ( !g_fSquirmSound )
 	{
 		EmitSound( filter, entindex(), "Tentacle.Squirm" );
-		g_fSquirmSound = TRUE;
+		g_fSquirmSound = true;
 	}
 	
 	SetNextThink( gpGlobals->curtime + 0.1 );
@@ -505,7 +483,7 @@ void CNPC_Tentacle::Cycle( void )
 
 	GetMotor()->UpdateYaw( MaxYawSpeed() );
 	
-	CSound *pSound = NULL;
+	CSound *pSound = nullptr;
 
 	GetSenses()->Listen();
 	m_BoneFollowerManager.UpdateBoneFollowers(this);
@@ -514,8 +492,6 @@ void CNPC_Tentacle::Cycle( void )
 	// Listen will set this if there's something in my sound list
 	if ( HeardAnything() )
 		 pSound = GetSenses()->GetClosestSound( false, (SOUND_DANGER|SOUND_COMBAT|SOUND_WORLD|SOUND_PLAYER) );
-	else
-		 pSound = NULL;
 
 	if ( pSound )
 	{
@@ -550,7 +526,7 @@ void CNPC_Tentacle::Cycle( void )
 			// play "I hear new something" sound
 			 UTIL_EmitAmbientSound( GetSoundSourceIndex(), GetAbsOrigin() + Vector( 0, 0, MyHeight()), "Tentacle.Alert", 1.0, SNDLVL_GUNFIRE, 0, 100);
 		}
-		m_flSoundTime = gpGlobals->curtime + random->RandomFloat( 5.0, 10.0 );
+		m_flSoundTime = gpGlobals->curtime + RandomFloat( 5.0, 10.0 );
 	}
 
 	// clip ideal_yaw
@@ -662,7 +638,7 @@ void CNPC_Tentacle::Cycle( void )
 		{
 			if ( MyLevel() >= 0 && gpGlobals->curtime < m_flSoundTime)
 			{
-				if ( random->RandomInt(0,9) < m_flSoundTime - gpGlobals->curtime )
+				if ( RandomInt(0,9) < m_flSoundTime - gpGlobals->curtime )
 				{
 					// continue stike
 					switch ( m_iSoundLevel )
@@ -712,13 +688,13 @@ void CNPC_Tentacle::Cycle( void )
 					// play "I hear new something" sound
 					EmitSound( "Tentacle.Sing" );
 
-					m_flNextSong = gpGlobals->curtime + random->RandomFloat( 10, 20 );
+					m_flNextSong = gpGlobals->curtime + RandomFloat( 10, 20 );
 				}
 
-				if (random->RandomInt(0,15) == 0)
+				if (RandomInt(0,15) == 0)
 				{
 					// idle on new level
-					switch ( random->RandomInt( 0, 3 ) )
+					switch ( RandomInt( 0, 3 ) )
 					{
 						case 0:
 							m_iGoalAnim = SelectWeightedSequence ( ACT_1010 );
@@ -734,7 +710,7 @@ void CNPC_Tentacle::Cycle( void )
 							break;
 					}
 				}
-				else if ( random->RandomInt( 0, 3 ) == 0 )
+				else if ( RandomInt( 0, 3 ) == 0 )
 				{
 					// tap
 					switch ( MyLevel() )
@@ -774,9 +750,9 @@ void CNPC_Tentacle::Cycle( void )
 				}
 			}
 			if (m_flSoundYaw < 0)
-				m_flSoundYaw += random->RandomFloat( 2, 8 );
+				m_flSoundYaw += RandomFloat( 2, 8 );
 			else
-				m_flSoundYaw -= random->RandomFloat( 2, 8 );
+				m_flSoundYaw -= RandomFloat( 2, 8 );
 		}
 
 		SetSequence( FindTransitionSequence( GetSequence(), m_iGoalAnim, &m_iDir ) );
@@ -794,7 +770,7 @@ void CNPC_Tentacle::Cycle( void )
 
 		ResetSequenceInfo( );
 
-		m_flFramerateAdj = random->RandomFloat( -0.2, 0.2 );
+		m_flFramerateAdj = RandomFloat( -0.2, 0.2 );
 		m_flPlaybackRate = m_iDir * 1.0 + m_flFramerateAdj;
 
 		switch( GetSequence() )
@@ -817,7 +793,7 @@ void CNPC_Tentacle::Cycle( void )
 
 				// ALERT( at_console, "%f %f\n", tr1.flFraction * 512, tr2.flFraction * 512 );
 
-				m_flTapRadius = SetPoseParameter( 0, random->RandomFloat( tr1.fraction * 512, tr2.fraction * 512 ) );
+				m_flTapRadius = SetPoseParameter( 0, RandomFloat( tr1.fraction * 512, tr2.fraction * 512 ) );
 			}
 			break;
 		default:
@@ -889,7 +865,7 @@ void CNPC_Tentacle::HandleAnimEvent( animevent_t *pEvent )
 
 			vecSrc.z += MyHeight( );
 
-			float flVol = random->RandomFloat( 0.3, 0.5 );
+			float flVol = RandomFloat( 0.3, 0.5 );
 
 			switch( m_iTapSound )
 			{
@@ -931,7 +907,7 @@ void CNPC_Tentacle::HitTouch( CBaseEntity *pOther )
 		return;
 
 	// only look at the ones where the player hit me
-	if( pOther == NULL || pOther->GetModelIndex() == GetModelIndex() || ( pOther->GetSolidFlags() & FSOLID_TRIGGER ) )
+	if( !pOther || pOther->GetModelIndex() == GetModelIndex() || ( pOther->GetSolidFlags() & FSOLID_TRIGGER ) )
 		 return;
 
 	//Right now the BoneFollower will always be hit in box 0, and 

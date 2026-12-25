@@ -5,7 +5,6 @@
 //=============================================================================
 #include "cbase.h"
 #include "fx_impact.h"
-#include "c_baseplayer.h"
 #include "hl1/hl1_helmet.h"
 
 

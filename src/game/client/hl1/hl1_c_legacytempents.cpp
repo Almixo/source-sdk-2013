@@ -6,7 +6,6 @@
 
 
 #include "cbase.h"
-#include "tempentity.h"
 #include "tempent.h"
 #include "c_te_legacytempents.h"
 
@@ -85,17 +84,17 @@ void CHL1TempEnts::MuzzleFlash( const Vector& pos1, const QAngle& angles, int ty
 	pTemp->m_flSpriteScale = scale;
 	pTemp->SetAbsOrigin( pos1 );
 	pTemp->die = gpGlobals->curtime + 0.01;
-	pTemp->m_flFrame = random->RandomInt( 0, frameCount-1 );
+	pTemp->m_flFrame = RandomInt( 0, frameCount-1 );
 	pTemp->m_flFrameMax = frameCount - 1;
 
 	ang = vec3_angle;
 	if (index == 0)
 	{
-		ang.z = random->RandomInt( 0, 20 );
+		ang.z = RandomInt( 0, 20 );
 	}
 	else
 	{
-		ang.z = random->RandomInt( 0, 359 );
+		ang.z = RandomInt( 0, 359 );
 	}
 	pTemp->SetAbsAngles( ang );
 }

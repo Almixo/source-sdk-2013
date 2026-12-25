@@ -7,13 +7,7 @@
 
 #include "cbase.h"
 #include "hl1_grenade_mp5.h"
-#include "hl1mp_weapon_mp5.h"
 #include "soundent.h"
-#include "decals.h"
-#include "shake.h"
-#include "smoke_trail.h"
-#include "vstdlib/random.h"
-#include "engine/IEngineSound.h"
 #include "world.h"
 
 extern short	g_sModelIndexFireball;
@@ -130,18 +124,18 @@ void CGrenadeMP5::Detonate(void)
 
 	CSoundEnt::InsertSound ( SOUND_COMBAT, GetAbsOrigin(), BASEGRENADE_EXPLOSION_VOLUME, 3.0 );
 
-	RadiusDamage ( CTakeDamageInfo( this, GetThrower(), m_flDamage, DMG_BLAST ), GetAbsOrigin(), m_flDamage * 2.5, CLASS_NONE, NULL );
+	RadiusDamage ( CTakeDamageInfo( this, GetThrower(), m_flDamage, DMG_BLAST ), GetAbsOrigin(), m_flDamage * 2.5, CLASS_NONE, nullptr );
 
 	EmitSound( "GrenadeMP5.Detonate" );
 
 	if ( GetWaterLevel() == 0 )
 	{
-		int sparkCount = random->RandomInt( 0,3 );
+		int sparkCount = RandomInt( 0,3 );
 		QAngle angles;
 		VectorAngles( tr.plane.normal, angles );
 
 		for ( int i = 0; i < sparkCount; i++ )
-			Create( "spark_shower", GetAbsOrigin(), angles, NULL );
+			Create( "spark_shower", GetAbsOrigin(), angles, nullptr );
 	}
 
 	UTIL_Remove( this );

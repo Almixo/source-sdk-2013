@@ -7,7 +7,6 @@
 //=============================================================================//
 #include "cbase.h"
 #include "ivmodemanager.h"
-#include "clientmode_hlnormal.h"
 #include "hl1_clientmode.h"
 #include "hl1_clientscoreboard.h"
 
@@ -18,7 +17,7 @@ ConVar default_fov( "default_fov", "90", FCVAR_CHEAT );
 ConVar fov_desired( "fov_desired", "90", FCVAR_ARCHIVE | FCVAR_USERINFO, "Sets the base field-of-view.", true, 90.0, true, 120.0 );
 
 // The current client mode. Always ClientModeNormal in HL.
-IClientMode *g_pClientMode = NULL;
+IClientMode *g_pClientMode = nullptr;
 
 class CHLModeManager : public IVModeManager
 {
@@ -149,7 +148,7 @@ ClientModeHL1Normal* GetClientModeHL1Normal()
 
 IViewPortPanel* CHudViewport::CreatePanelByName( const char *szPanelName )
 {
-	IViewPortPanel* newpanel = NULL;
+	IViewPortPanel* newpanel = nullptr;
 
 	if ( V_strcmp( PANEL_SCOREBOARD, szPanelName) == 0 )
 	{

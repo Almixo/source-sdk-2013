@@ -162,7 +162,7 @@ public:
 inline CHL1_Player *ToHL1Player( CBaseEntity *pEntity )
 {
 	if ( !pEntity || !pEntity->IsPlayer() )
-		return NULL;
+		return nullptr;
 #if _DEBUG
 	return dynamic_cast<CHL1_Player *>( pEntity );
 #else
