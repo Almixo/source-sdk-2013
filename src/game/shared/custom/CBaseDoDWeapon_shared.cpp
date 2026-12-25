@@ -1,5 +1,8 @@
 #include "cbase.h"
 #include "CBaseDoDWeapon_shared.h"
+#ifdef CLIENT_DLL
+#include "prediction.h"
+#endif
 
 LINK_ENTITY_TO_CLASS( basedodcombatweapon, CBaseDoDCombatWeapon );
 
@@ -140,9 +143,20 @@ float CBaseDoDCombatWeapon::GetSecondaryFireDelay( void ) const
 	return GetDoDData().m_flSecondaryFireDelay;
 }
 
+// The client turns its own view, so the kick is felt as the shot is fired; the
+// server learns of it from the angles that come with the next command.
 void CBaseDoDCombatWeapon::ApplyRecoil( CBasePlayer *pPlayer )
 {
-#ifndef CLIENT_DLL
+#ifdef CLIENT_DLL
+	// once only, not on every replay
+	if ( !prediction->IsFirstTimePredicted() )
+		return;
+#else
+	// bots have no client to do this for them
+	if ( !( pPlayer->GetFlags() & FL_FAKECLIENT ) )
+		return;
+#endif
+
 	float recoil_y = GetDoDData().m_flRecoil;
 	float recoil_x = recoil_y / 2.0f;
 
@@ -155,10 +169,19 @@ void CBaseDoDCombatWeapon::ApplyRecoil( CBasePlayer *pPlayer )
 	recoil_y *= RandomFloat( 0.8f, 1.15f );
 	recoil_x *= RandomFloat( -0.8f, 0.8f );
 
-	QAngle ang = pPlayer->EyeAngles();
-	ang[PITCH] += recoil_y * -1;
+	QAngle ang;
+#ifdef CLIENT_DLL
+	engine->GetViewAngles( ang );
+#else
+	ang = pPlayer->EyeAngles();
+#endif
+
+	ang[PITCH] -= recoil_y;
 	ang[YAW] += recoil_x;
 
+#ifdef CLIENT_DLL
+	engine->SetViewAngles( ang );
+#else
 	pPlayer->SnapEyeAngles( ang );
 #endif
 }
