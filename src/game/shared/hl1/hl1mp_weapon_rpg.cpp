@@ -247,7 +247,7 @@ void CRpgRocket::SeekThink( void )
 		CLaserDot *pDot = dynamic_cast<CLaserDot*>(pOther);
 
 //		if ( pDot->IsActive() )
-		if ( pDot->IsOn() )
+		if ( pDot->IsOn() && GetOwnerEntity() && pDot->GetOwnerEntity() == GetOwnerEntity() )
 		{
 			UTIL_TraceLine( GetAbsOrigin(), pDot->GetAbsOrigin(), MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
 			if ( tr.fraction >= 0.90 )
