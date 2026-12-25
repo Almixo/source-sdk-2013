@@ -5,7 +5,7 @@
 #endif
 #include "cbase.h"
 #include "hl1mp_basecombatweapon_shared.h"
-#include "CGuidedDot.h"
+#include "guided_dot.h"
 //#ifdef CLIENT_DLL
 //#include "c_te_effect_dispatch.h"
 //#include "c_te_legacytempents.h"

@@ -1,5 +1,5 @@
 #include "cbase.h"
-#include "bazooka_rocket.h"
+#include "dod_bazooka_rocket.h"
 
 #define RICOCHET_SOUND "Metal_Barrel.ImpactHard"
 

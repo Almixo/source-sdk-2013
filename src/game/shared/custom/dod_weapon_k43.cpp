@@ -1,5 +1,5 @@
 #include "cbase.h"
-#include "CBaseDoDWeapon_shared.h"
+#include "dod_basecombatweapon_shared.h"
 
 #ifdef CLIENT_DLL
 #define CK43 C_K43

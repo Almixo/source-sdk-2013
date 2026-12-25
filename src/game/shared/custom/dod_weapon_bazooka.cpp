@@ -1,8 +1,8 @@
 #include "cbase.h"
-#include "CBaseDoDWeapon_shared.h"
+#include "dod_basecombatweapon_shared.h"
 
 #ifndef CLIENT_DLL
-#include "bazooka_rocket.h"
+#include "dod_bazooka_rocket.h"
 #endif
 
 #ifdef CLIENT_DLL

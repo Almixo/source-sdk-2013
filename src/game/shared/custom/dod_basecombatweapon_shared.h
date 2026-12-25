@@ -8,7 +8,7 @@
 
 #include "cbase.h"
 #include "hl1mp_basecombatweapon_shared.h"
-#include "CDoDWeaponParse.h"
+#include "dod_weapon_parse.h"
 #include "in_buttons.h"
 
 #ifndef CLIENT_DLL

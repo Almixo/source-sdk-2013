@@ -1,5 +1,5 @@
 #include "cbase.h"
-#include "CGuidedDot.h"
+#include "guided_dot.h"
 
 IMPLEMENT_NETWORKCLASS_ALIASED(GuidedDot, DT_GuidedDot)
 

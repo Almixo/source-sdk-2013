@@ -1,5 +1,5 @@
 #include "cbase.h"
-#include "CBaseDoDWeapon_shared.h"
+#include "dod_basecombatweapon_shared.h"
 
 #ifdef CLIENT_DLL
 #define CMP40 C_MP40

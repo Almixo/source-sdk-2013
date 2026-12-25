@@ -1,5 +1,5 @@
 #include "cbase.h"
-#include "CGDWeapon.h"
+#include "weapon_guided.h"
 #ifdef CLIENT_DLL
 #include "view.h"
 #endif

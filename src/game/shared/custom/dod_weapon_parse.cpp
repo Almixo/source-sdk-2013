@@ -1,5 +1,5 @@
 #include "cbase.h"
-#include "CDoDWeaponParse.h"
+#include "dod_weapon_parse.h"
 
 CDoDWeaponParse::CDoDWeaponParse()
 {

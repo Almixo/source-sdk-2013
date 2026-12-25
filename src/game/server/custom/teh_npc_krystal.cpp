@@ -5,7 +5,7 @@
 //=============================================================================//
 
 #include "cbase.h"
-#include "KBarney.h"
+#include "teh_npc_krystal.h"
 
 #define BA_ATTACK	"BA_ATTACK"
 #define BA_MAD		"BA_MAD"

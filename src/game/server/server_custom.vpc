@@ -185,11 +185,11 @@ $Project "Server (CUSTOM)"
 		
 		$Folder "CUSTOM"
 		{
-			$File	"..\shared\custom\CGuidedDot.h"
-			$File	"..\shared\custom\CGuidedDot.cpp"
-			$File	"..\shared\custom\CGDWeapon.h"
-			$File	"..\shared\custom\CGDWeapon.cpp"
-			$File	"custom\CWarpball.cpp"
+			$File	"..\shared\custom\guided_dot.h"
+			$File	"..\shared\custom\guided_dot.cpp"
+			$File	"..\shared\custom\weapon_guided.h"
+			$File	"..\shared\custom\weapon_guided.cpp"
+			$File	"custom\bshift_env_warpball.cpp"
 //			$File	"custom\CWarpball.h"
 			$File	"custom\CWeaponBox.h"
 			$File	"custom\CWeaponBox.cpp"
@@ -197,30 +197,30 @@ $Project "Server (CUSTOM)"
 			$File 	"custom\teh_npc_chumtoad.cpp"
 			$File 	"custom\teh_npc_chumtoad.h"
 			
-			$File	"custom\teh_hassault.cpp"
+			$File	"custom\teh_npc_hassault.cpp"
 			
 			$File 	"..\shared\custom\teh_weapon_chumtoad.cpp"
 			
 			$Folder "WEAPONS"
 			{
-				$File	"..\shared\custom\m1garand.cpp"
-				$File	"..\shared\custom\kar98.cpp"
-				$File	"..\shared\custom\colt.cpp"
-				$File	"..\shared\custom\luger.cpp"
-				$File	"..\shared\custom\m1carbine.cpp"
-				$File	"..\shared\custom\tommy.cpp"
-				$File	"..\shared\custom\mp40.cpp"
-				$File	"..\shared\custom\k43.cpp"
+				$File	"..\shared\custom\dod_weapon_garand.cpp"
+				$File	"..\shared\custom\dod_weapon_kar98.cpp"
+				$File	"..\shared\custom\dod_weapon_colt.cpp"
+				$File	"..\shared\custom\dod_weapon_luger.cpp"
+				$File	"..\shared\custom\dod_weapon_m1carbine.cpp"
+				$File	"..\shared\custom\dod_weapon_tommy.cpp"
+				$File	"..\shared\custom\dod_weapon_mp40.cpp"
+				$File	"..\shared\custom\dod_weapon_k43.cpp"
 				
-				$File	"..\shared\custom\CBaseDoDWeapon_shared.cpp"
-				$File	"..\shared\custom\CBaseDoDWeapon_shared.h"
-				$File	"..\shared\custom\CDoDWeaponParse.cpp"
-				$File	"..\shared\custom\CDoDWeaponParse.h"
+				$File	"..\shared\custom\dod_basecombatweapon_shared.cpp"
+				$File	"..\shared\custom\dod_basecombatweapon_shared.h"
+				$File	"..\shared\custom\dod_weapon_parse.cpp"
+				$File	"..\shared\custom\dod_weapon_parse.h"
 				
-				$File	"..\shared\custom\bazooka.cpp"
+				$File	"..\shared\custom\dod_weapon_bazooka.cpp"
 				
-				$File	"custom\bazooka_rocket.cpp"
-				$File	"custom\bazooka_rocket.h"
+				$File	"custom\dod_bazooka_rocket.cpp"
+				$File	"custom\dod_bazooka_rocket.h"
 			}
 		}
 		
