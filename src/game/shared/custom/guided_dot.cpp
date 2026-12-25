@@ -14,7 +14,7 @@ END_NETWORK_TABLE()
 #ifndef CLIENT_DLL
 // a list of laser dots to search quickly
 CEntityClassList<CGuidedDot> g_GuidedDotList;
-template <> CGuidedDot *CEntityClassList<CGuidedDot>::m_pClassList = NULL;
+template <> CGuidedDot *CEntityClassList<CGuidedDot>::m_pClassList = nullptr;
 CGuidedDot *GetGuidedDotList()
 {
 	return g_GuidedDotList.m_pClassList;
@@ -76,8 +76,8 @@ CGuidedDot *CGuidedDot::Create(const Vector &origin, CBaseEntity *pOwner, bool b
 #ifndef CLIENT_DLL
 	CGuidedDot *pLaserDot = assert_cast<CGuidedDot*>(CBaseEntity::Create("guided_dot", origin, vec3_angle));
 
-	if (pLaserDot == NULL)
-		return NULL;
+	if (pLaserDot == nullptr)
+		return nullptr;
 
 	/*pLaserDot->m_bIsOn = bVisibleDot;
 	pLaserDot->SetMoveType(MOVETYPE_NONE);
@@ -98,7 +98,7 @@ CGuidedDot *CGuidedDot::Create(const Vector &origin, CBaseEntity *pOwner, bool b
 
 	return pLaserDot;
 #else
-	return NULL;
+	return nullptr;
 #endif
 }
 

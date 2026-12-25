@@ -276,7 +276,7 @@ inline bool CGDWeapon::CheckForErrors(void)
 inline void CGDWeapon::RemoveDot(void)
 {
 #ifndef CLIENT_DLL
-	if (pSprite != NULL)
+	if (pSprite != nullptr)
 	{
 		pSprite->Remove();
 	}

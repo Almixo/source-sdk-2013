@@ -300,7 +300,7 @@ bool CWeaponShotgun::Reload( void )
 {
 	CBaseCombatCharacter *pOwner  = GetOwner();
 	
-	if ( pOwner == NULL )
+	if ( pOwner == nullptr )
 		return false;
 
 	if ( pOwner->GetAmmoCount( m_iPrimaryAmmoType ) <= 0 )
@@ -359,7 +359,7 @@ void CWeaponShotgun::FillClip( void )
 {
 	CBaseCombatCharacter *pOwner  = GetOwner();
 	
-	if ( pOwner == NULL )
+	if ( pOwner == nullptr )
 		return;
 
 	// Add them to the clip
@@ -394,7 +394,7 @@ void CWeaponShotgun::WeaponIdle( void )
 {
 	CBasePlayer *pPlayer = ToBasePlayer( GetOwner() );
 
-	if ( pPlayer == NULL )
+	if ( pPlayer == nullptr )
 		return;
 
 	pPlayer->GetAutoaimVector( AUTOAIM_10DEGREES );

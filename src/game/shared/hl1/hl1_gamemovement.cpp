@@ -73,7 +73,7 @@ bool CHL1GameMovement::CheckJumpButton( void )
 	if ( m_pHL1Player->GetWaterLevel() >= 2 )
 	{	
 		// swimming, not jumping
-		SetGroundEntity( NULL );
+		SetGroundEntity( nullptr );
 
 		if(m_pHL1Player->GetWaterType() == CONTENTS_WATER)    // We move up a certain amount
 			mv->m_vecVelocity[2] = 100;
@@ -94,7 +94,7 @@ bool CHL1GameMovement::CheckJumpButton( void )
 	}
 
 	// No more effect
- 	if (m_pHL1Player->GetGroundEntity() == NULL)
+ 	if (m_pHL1Player->GetGroundEntity() == nullptr)
 	{
 		mv->m_nOldButtons |= IN_JUMP;
 		return false;		// in air, so no effect
@@ -104,7 +104,7 @@ bool CHL1GameMovement::CheckJumpButton( void )
 		return false;		// don't pogo stick
 
 	// In the air now.
-	SetGroundEntity( NULL );
+	SetGroundEntity( nullptr );
 
 	// Only allow bunny jumping up to 1.7x the maxspeed setting
 	float flMaxScaledSpeed = 1.7f * mv->m_flMaxSpeed;
@@ -191,7 +191,7 @@ bool CHL1GameMovement::CanUnduck()
 
 	VectorCopy( vecOrigin, newOrigin );
 
-	if ( player->GetGroundEntity() != NULL )
+	if ( player->GetGroundEntity() != nullptr )
 	{
 		for ( i = 0; i < 3; i++ )
 		{
@@ -233,7 +233,7 @@ void CHL1GameMovement::FinishUnDuck( void )
 
 	VectorCopy( vecOrigin, newOrigin );
 
-	if ( player->GetGroundEntity() != NULL )
+	if ( player->GetGroundEntity() != nullptr )
 	{
 		for ( i = 0; i < 3; i++ )
 		{
@@ -284,7 +284,7 @@ void CHL1GameMovement::FinishDuck( void )
 	player->m_Local.m_bDucking = false;
 
 	// HACKHACK - Fudge for collision bug - no time to fix this properly
-	if ( player->GetGroundEntity() != NULL )
+	if ( player->GetGroundEntity() != nullptr )
 	{
 		for ( i = 0; i < 3; i++ )
 		{
@@ -318,7 +318,7 @@ void CHL1GameMovement::Duck( void )
 	int buttonsPressed	=  buttonsChanged & mv->m_nButtons;			// The changed ones still down are "pressed"
 
 	// Check to see if we are in the air.
-	bool bInAir = ( player->GetGroundEntity() == NULL );
+	bool bInAir = ( player->GetGroundEntity() == nullptr );
 	bool bInDuck = ( player->GetFlags() & FL_DUCKING ) ? true : false;
 
 	if ( mv->m_nButtons & IN_DUCK )
@@ -431,7 +431,7 @@ void CHL1GameMovement::CheckParameters( void )
 	}
 
 	// Holding +use on the ground (i.e. pulling something) slows you down
-	if ( player->GetGroundEntity() != NULL && ( mv->m_nButtons & IN_USE ) )
+	if ( player->GetGroundEntity() != nullptr && ( mv->m_nButtons & IN_USE ) )
 	{
 		mv->m_flMaxSpeed *= 1.0f / 3.0f;
 	}

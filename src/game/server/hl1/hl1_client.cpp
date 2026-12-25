@@ -60,7 +60,7 @@ called each time a player is spawned into the game
 */
 void ClientPutInServer( edict_t *pEdict, const char *playername )
 {
-	CHL1_Player *pPlayer = NULL;
+	CHL1_Player *pPlayer = nullptr;
 
 	// Allocate a CBasePlayer for pev, and call spawn
     if ( g_pGameRules->IsMultiplayer() )
@@ -120,7 +120,7 @@ CBaseEntity* FindEntity( edict_t *pEdict, char *classname)
 	{
 		return (FindPickerEntityClass( static_cast<CBasePlayer*>(GetContainingEntity(pEdict)), classname ));
 	}
-	return NULL;
+	return nullptr;
 }
 
 void PrecacheHL1PlayerModels();

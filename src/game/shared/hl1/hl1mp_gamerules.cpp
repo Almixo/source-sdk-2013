@@ -97,8 +97,8 @@ char *szTeams[]
 {
 	"Unassigned",
 	"Spectator",
-	NULL,
-	NULL,
+	nullptr,
+	nullptr,
 };
 
 CHL1MPRules::CHL1MPRules()
@@ -118,16 +118,16 @@ CHL1MPRules::CHL1MPRules()
 			Q_strncpy( szTeamList, teamlist.GetString(), sizeof( szTeamList ) );
 			char *szTeamName = strtok( szTeamList, ";" );
 
-			for ( int i = 2; i < 4 && szTeamName != NULL; i++ )
+			for ( int i = 2; i < 4 && szTeamName != nullptr; i++ )
 			{
 				szTeams[i] = szTeamName;
-				szTeamName = strtok( NULL, ";" );
+				szTeamName = strtok( nullptr, ";" );
 			}
 		}
 	}
 
 	// ===== CREATE TEAMS =====
-	for ( int i = 0; i < ARRAYSIZE( szTeams ) && szTeams[i] != NULL; i++ )
+	for ( int i = 0; i < ARRAYSIZE( szTeams ) && szTeams[i] != nullptr; i++ )
 	{
 		CTeam *pTeam = (CTeam *)CreateEntityByName( "team_manager" );
 		pTeam->Init( szTeams[i], i );

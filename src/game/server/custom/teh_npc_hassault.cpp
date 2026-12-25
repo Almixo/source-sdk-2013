@@ -278,7 +278,7 @@ float CHAssault::MaxYawSpeed( void )
 //=========================================================
 void CHAssault::AlertSound()
 {
-	if ( GetEnemy() != NULL )
+	if ( GetEnemy() != nullptr )
 	{
 		if ( !bAlerted )
 			EmitSound( "Hassault.Alert" );
@@ -347,7 +347,7 @@ void CHAssault::Event_Killed( const CTakeDamageInfo &info )
 {
 	SpinDown();
 
-	SetUse( NULL );
+	SetUse( nullptr );
 	BaseClass::Event_Killed( info );
 }
 
@@ -448,9 +448,9 @@ void CHAssault::CallForBackup( char* szClassname, float flDist, EHANDLE hEnemy, 
 	if (  m_SquadName != NULL_STRING )
 		return;
 
-	CBaseEntity* pEntity = NULL;
+	CBaseEntity* pEntity = nullptr;
 
-	while ( ( pEntity = gEntList.FindEntityByClassname( this, "monster_human_grunt" ) ) != NULL )//UTIL_FindEntityByString( pEntity, "netname", STRING( pev->netname ) ) ) != NULL )
+	while ( ( pEntity = gEntList.FindEntityByClassname( this, "monster_human_grunt" ) ) != nullptr )//UTIL_FindEntityByString( pEntity, "netname", STRING( pev->netname ) ) ) != NULL )
 	{
 		variant_t tmp;
 		pEntity->ReadKeyField( "netname", &tmp );

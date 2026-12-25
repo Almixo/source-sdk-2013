@@ -191,7 +191,7 @@ int CNPC_Krystal::OnTakeDamage_Alive(const CTakeDamageInfo &inputInfo)
 	{
 		// This is a heurstic to determine if the player intended to harm me
 		// If I have an enemy, we can't establish intent (may just be crossfire)
-		if (GetEnemy() == NULL)
+		if (GetEnemy() == nullptr)
 		{
 			// If the player was facing directly at me, or I'm already suspicious, get mad
 			if (HasMemory(bits_MEMORY_SUSPICIOUS) || IsFacing(inputInfo.GetAttacker(), GetAbsOrigin()))
@@ -256,7 +256,7 @@ void CNPC_Krystal::Event_Killed(const CTakeDamageInfo &info)
 		// drop the gun!
 		Vector vecGunPos;
 		QAngle angGunAngles;
-		CBaseEntity *pGun = NULL;
+		CBaseEntity *pGun = nullptr;
 
 		SetBodygroup(1, BARNEY_BODY_GUNGONE);
 
@@ -279,7 +279,7 @@ void CNPC_Krystal::RunTask(const Task_t *pTask)
 	switch (pTask->iTask)
 	{
 	case TASK_RANGE_ATTACK1:
-		if (GetEnemy() != NULL && (GetEnemy()->IsPlayer()))
+		if (GetEnemy() != nullptr && (GetEnemy()->IsPlayer()))
 		{
 			m_flPlaybackRate = 1.5;
 		}
@@ -349,7 +349,7 @@ int CNPC_Krystal::SelectSchedule(void)
 	{
 		CSound *pSound = GetBestSound();
 
-		ASSERT(pSound != NULL);
+		ASSERT(pSound != nullptr);
 
 		if (pSound && pSound->IsSoundType(SOUND_DANGER))
 			return SCHED_TAKE_COVER_FROM_BEST_SOUND;
