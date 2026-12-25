@@ -4,6 +4,7 @@
 //
 //=============================================================================//
 
+#include "in_buttons.h"
 #include "cbase.h"
 #include "weapon_selection.h"
 #include "iclientmode.h"
@@ -34,6 +35,10 @@ public:
 
 	C_BaseCombatWeapon *GetWeaponInSlot( int iSlot, int iSlotPos );
 	void SelectWeaponSlot( int iSlot );
+	void ProcessInput( void ) override;
+
+	// attack buttons held last frame
+	int m_iHeldAttackButtons = 0;
 
 	C_BaseCombatWeapon	*GetSelectedWeapon( void )
 	{ 
@@ -543,6 +548,26 @@ C_BaseCombatWeapon *CHudWeaponSelection::GetWeaponInSlot( int iSlot, int iSlotPo
 	return NULL;
 }
 
+
+//-----------------------------------------------------------------------------
+// Purpose: Selects the menu's weapon on attack
+//-----------------------------------------------------------------------------
+void CHudWeaponSelection::ProcessInput( void )
+{
+	const int iAttack = gHUD.m_iKeyBits & ( IN_ATTACK | IN_ATTACK2 );
+	const bool bAlreadyHeld = ( iAttack & m_iHeldAttackButtons ) != 0;
+	m_iHeldAttackButtons = iAttack;
+
+	// the base swallows attack until it is released, which is only wanted for a
+	// click on the menu, not for a button that was already held to keep firing
+	if ( bAlreadyHeld && IsInSelectionMode() && IsWeaponSelectable() )
+	{
+		SelectWeapon();
+		return;
+	}
+
+	CBaseHudWeaponSelection::ProcessInput();
+}
 
 //-----------------------------------------------------------------------------
 // Purpose: Moves selection to the specified slot
