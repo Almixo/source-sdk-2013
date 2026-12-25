@@ -6,6 +6,8 @@
 
 #include "cbase.h"
 #include "hl1_c_player.h"
+#include "gamerules.h"
+#include "prediction.h"
 
 ConVar cl_npc_speedmod_intime( "cl_npc_speedmod_intime", "0.25", FCVAR_CLIENTDLL | FCVAR_ARCHIVE );
 ConVar cl_npc_speedmod_outtime( "cl_npc_speedmod_outtime", "1.5", FCVAR_CLIENTDLL | FCVAR_ARCHIVE );
@@ -27,5 +29,51 @@ END_RECV_TABLE()
 
 C_HL1_Player::C_HL1_Player()
 {
-	
+	m_pSPAnimState = NULL;
+}
+
+C_HL1_Player::~C_HL1_Player()
+{
+	if ( m_pSPAnimState )
+		m_pSPAnimState->Release();
+}
+
+const QAngle &C_HL1_Player::GetRenderAngles()
+{
+	if ( m_pSPAnimState && IsAlive() && !IsRagdoll() )
+		return m_pSPAnimState->GetRenderAngles();
+
+	return BaseClass::GetRenderAngles();
+}
+
+// moves the legs apart from the aiming torso, as GoldSrc did
+void C_HL1_Player::UpdateClientSideAnimation()
+{
+	if ( g_pGameRules && !g_pGameRules->IsMultiplayer() && IsAlive() )
+	{
+		if ( !m_pSPAnimState )
+			m_pSPAnimState = CreatePlayerAnimState( this );
+
+		m_pSPAnimState->Update( EyeAngles()[YAW], EyeAngles()[PITCH] );
+	}
+
+	BaseClass::UpdateClientSideAnimation();
+}
+
+void C_HL1_Player::SetAnimation( PLAYER_ANIM playerAnim )
+{
+	// the weapons are predicted, so there's nothing to wait for from the server
+	if ( g_pGameRules->IsMultiplayer() || !prediction->IsFirstTimePredicted() )
+		return;
+
+	if ( playerAnim == PLAYER_ATTACK1 )
+		DoAnimationEvent( PLAYERANIMEVENT_FIRE_GUN );
+	else if ( playerAnim == PLAYER_RELOAD )
+		DoAnimationEvent( PLAYERANIMEVENT_RELOAD );
+}
+
+void C_HL1_Player::DoAnimationEvent( PlayerAnimEvent_t event, int nData )
+{
+	if ( m_pSPAnimState )
+		m_pSPAnimState->DoAnimationEvent( event, nData );
 }

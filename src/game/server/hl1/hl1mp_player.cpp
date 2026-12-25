@@ -455,7 +455,8 @@ void CHL1MP_Player::SetAnimation( PLAYER_ANIM playerAnim )
 		playerAnim = PLAYER_IDLE;
 	}
 
-	if ( playerAnim == PLAYER_ATTACK1 )
+	// firing and reloading are layered on top by the anim state, so the body carries on as before
+	if ( playerAnim == PLAYER_ATTACK1 || playerAnim == PLAYER_RELOAD )
 	{
 		if ( speed > 0 )
 		{
@@ -499,10 +500,6 @@ void CHL1MP_Player::SetAnimation( PLAYER_ANIM playerAnim )
 		{
 			idealActivity = ACT_RANGE_ATTACK1;
 		}
-	}
-	else if ( playerAnim == PLAYER_RELOAD )
-	{
-		idealActivity = ACT_GESTURE_RELOAD;
 	}
 	else if ( playerAnim == PLAYER_IDLE || playerAnim == PLAYER_WALK )
 	{
@@ -556,20 +553,6 @@ void CHL1MP_Player::SetAnimation( PLAYER_ANIM playerAnim )
 		SetActivity( idealActivity );
 		ResetSequence( animDesired );
 	}
-	else if ( idealActivity == ACT_HL2MP_GESTURE_RELOAD )
-	{
-		Q_strncpy( szAnim, "reload_", sizeof( szAnim ) );
-		Q_strncat( szAnim, m_szAnimExtension, sizeof( szAnim ), COPY_ALL_CHARACTERS );
-		animDesired = LookupSequence( szAnim );
-		if ( animDesired == -1 )
-			animDesired = 0;
-
-		if ( GetSequence() != animDesired || !SequenceLoops() )
-			SetCycle( 0 );
-
-		SetActivity( idealActivity );
-		ResetSequence( animDesired );
-	}
 	else if ( idealActivity == ACT_IDLE )
 	{
 		if ( GetFlags() & FL_DUCKING )
@@ -594,8 +577,10 @@ void CHL1MP_Player::SetAnimation( PLAYER_ANIM playerAnim )
 		}
 		else
 		{
-			animDesired = SelectWeightedSequence( ACT_RUN );
-			SetActivity( ACT_RUN );
+			// Half-Life walks up to this speed
+			const Activity moveActivity = speed > 220.0f ? ACT_RUN : ACT_WALK;
+			animDesired = SelectWeightedSequence( moveActivity );
+			SetActivity( moveActivity );
 		}
 
 	}

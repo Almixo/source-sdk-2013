@@ -44,7 +44,14 @@ public:
 	virtual void DoAnimationEvent( PlayerAnimEvent_t event, int nData ) = 0;
 };
 
-IHL1MPPlayerAnimState* CreatePlayerAnimState( CHL1MP_Player *pPlayer );
+// used by singleplayer's client as well as by both multiplayer sides
+#ifdef CLIENT_DLL
+class C_HL1_Player;
+IHL1MPPlayerAnimState* CreatePlayerAnimState( C_HL1_Player *pPlayer );
+#else
+class CHL1_Player;
+IHL1MPPlayerAnimState* CreatePlayerAnimState( CHL1_Player *pPlayer );
+#endif
 
 // If this is set, then the game code needs to make sure to send player animation events
 // to the local player if he's the one being watched.

@@ -11,6 +11,7 @@
 #endif
 
 #include "c_baseplayer.h"
+#include "hl1/hl1_player_shared.h"
 
 
 #define CHL1_Player C_HL1_Player
@@ -22,6 +23,13 @@ public:
 	DECLARE_CLIENTCLASS();
 
 	C_HL1_Player();
+	~C_HL1_Player();
+
+	// singleplayer animation; C_HL1MP_Player overrides these with its own
+	virtual const QAngle&	GetRenderAngles();
+	virtual void			UpdateClientSideAnimation();
+	virtual void			SetAnimation( PLAYER_ANIM playerAnim );
+	virtual void			DoAnimationEvent( PlayerAnimEvent_t event, int nData = 0 );
 
 	bool IsPullingObject() { return m_bIsPullingObject; }
 
@@ -36,6 +44,8 @@ public:
 
 private:
 	C_HL1_Player( const C_HL1_Player & );
+
+	IHL1MPPlayerAnimState *m_pSPAnimState;
 	
 };
 

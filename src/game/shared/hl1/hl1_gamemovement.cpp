@@ -20,6 +20,7 @@ EXPOSE_SINGLE_INTERFACE_GLOBALVAR( CGameMovement, IGameMovement, INTERFACENAME_G
 
 #ifdef CLIENT_DLL
 #include "hl1/c_hl1mp_player.h"
+#include "prediction.h"
 #else
 #include "hl1mp_player.h"
 #endif
@@ -129,6 +130,8 @@ bool CHL1GameMovement::CheckJumpButton( void )
 
 			mv->m_vecVelocity = m_vecForward * PLAYER_LONGJUMP_SPEED * 1.6;
 			mv->m_vecVelocity.z = sqrt(2 * 800 * 56.0);
+
+			MoveHelper()->PlayerSetAnimation( PLAYER_SUPERJUMP );
 		}
 		else
 		{
@@ -144,14 +147,16 @@ bool CHL1GameMovement::CheckJumpButton( void )
 	mv->m_outWishVel.z += mv->m_vecVelocity[2] - startz;
 	mv->m_outStepHeight += 0.1f;
 	
-	// the player is only a multiplayer one under multiplayer rules, regardless of maxClients
 #ifdef CLIENT_DLL
-	C_HL1MP_Player *pMPPlayer = dynamic_cast<C_HL1MP_Player*>(m_pHL1Player);
+	// virtual, so this reaches whichever player class it is; once only, not on every replay
+	if ( prediction->IsFirstTimePredicted() )
+		m_pHL1Player->DoAnimationEvent( PLAYERANIMEVENT_JUMP );
 #else
+	// the player is only a multiplayer one under multiplayer rules, regardless of maxClients
 	CHL1MP_Player *pMPPlayer = dynamic_cast<CHL1MP_Player*>(m_pHL1Player);
-#endif
 	if ( pMPPlayer )
 		pMPPlayer->DoAnimationEvent( PLAYERANIMEVENT_JUMP );
+#endif
 
 	// Flag that we jumped.
 	mv->m_nOldButtons |= IN_JUMP;	// don't jump again until released

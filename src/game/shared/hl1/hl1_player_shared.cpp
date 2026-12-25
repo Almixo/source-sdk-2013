@@ -7,6 +7,7 @@
 //=============================================================================//
 #include "cbase.h"
 #include "tier0/vprof.h"
+#include "gamerules.h"
 
 #include "hl1_player_shared.h"
 
@@ -18,7 +19,7 @@
 #endif
 
 // When moving this fast, he plays run anim.
-#define ARBITRARY_RUN_SPEED		175.0f
+#define ARBITRARY_RUN_SPEED		220.0f
 
 #define MAX_STANDING_RUN_SPEED	320
 #define MAX_CROUCHED_RUN_SPEED	110
@@ -35,7 +36,7 @@ public:
 	DECLARE_CLASS( CPlayerAnimState, CBasePlayerAnimState );
 
 	CPlayerAnimState();
-	void Init( CHL1MP_Player *pPlayer );
+	void Init( CHL1_Player *pPlayer );
 
 	// This is called by both the client and the server in the same way to trigger events for
 	// players firing, jumping, throwing grenades, etc.
@@ -56,13 +57,14 @@ public:
 private:
 	
 	const char* GetWeaponSuffix();
+	int LookupReloadSequence( const char *pPrefix, const char *pWeaponSuffix );
 	bool HandleJumping();
 	bool HandleDeath( Activity *deathActivity );
 
 
 private:
 	
-	CHL1MP_Player *m_pOuter;
+	CHL1_Player *m_pOuter;
 	
 	bool m_bJumping;
 	bool m_bFirstJumpFrame;
@@ -73,13 +75,14 @@ private:
 
 	bool m_bReloading;
 	float m_flReloadStartTime;
+	CHandle<CBaseCombatWeapon> m_hReloadWeapon;
 
 	bool m_bDying;
 	Activity m_DeathActivity;
 };
 
 
-IHL1MPPlayerAnimState* CreatePlayerAnimState( CHL1MP_Player *pPlayer )
+IHL1MPPlayerAnimState* CreatePlayerAnimState( CHL1_Player *pPlayer )
 {
 	CPlayerAnimState *pRet = new CPlayerAnimState;
 	pRet->Init( pPlayer );
@@ -101,7 +104,7 @@ CPlayerAnimState::CPlayerAnimState()
 }
 
 
-void CPlayerAnimState::Init( CHL1MP_Player *pPlayer )
+void CPlayerAnimState::Init( CHL1_Player *pPlayer )
 {
 	m_pOuter = pPlayer;
 	
@@ -124,6 +127,26 @@ const char* CPlayerAnimState::GetWeaponSuffix()
 }
 
 
+// not every model has every reload, or names them the same way; -1 if it has none
+int CPlayerAnimState::LookupReloadSequence( const char *pPrefix, const char *pWeaponSuffix )
+{
+	for ( int i = 0; i < 3; i++ )
+	{
+		char szName[64];
+		if ( i == 0 )
+			Q_snprintf( szName, sizeof( szName ), "%s_reload_%s", pPrefix, pWeaponSuffix );
+		else
+			Q_snprintf( szName, sizeof( szName ), i == 1 ? "ref_reload_%s" : "reload_%s", pWeaponSuffix );
+
+		int iSequence = m_pOuter->LookupSequence( szName );
+		if ( iSequence != -1 )
+			return iSequence;
+	}
+
+	return -1;
+}
+
+
 int CPlayerAnimState::CalcAimLayerSequence( float *flCycle, float *flAimSequenceWeight, bool bForceIdle )
 {
 	const char *pWeaponSuffix = GetWeaponSuffix();
@@ -133,15 +156,7 @@ int CPlayerAnimState::CalcAimLayerSequence( float *flCycle, float *flAimSequence
 	if ( strcmp( pWeaponSuffix, "glock" ) == 0 )
 		pWeaponSuffix = "onehanded";
 
-	// Are we aiming or firing?
-	const char *pAimOrShoot = "aim";
-	if ( m_bFiring )
-		pAimOrShoot = "shoot";
-	else if ( m_bReloading )
-		pAimOrShoot = "reload";
-
 	// Are we standing or crouching?
-	int iSequence = 0;
 	const char *pPrefix = "ref";
 	if ( m_bDying )
 	{
@@ -150,39 +165,63 @@ int CPlayerAnimState::CalcAimLayerSequence( float *flCycle, float *flAimSequence
 	}
 	else
 	{
-		if ( !m_bReloading )
+		switch ( GetCurrentMainSequenceActivity() )
 		{
-			switch ( GetCurrentMainSequenceActivity() )
-			{
-			case ACT_CROUCHIDLE:
-			case ACT_RUN_CROUCH:
-				pPrefix = "crouch";
-				break;
-			}
+		case ACT_CROUCHIDLE:
+		case ACT_RUN_CROUCH:
+			pPrefix = "crouch";
+			break;
 		}
 	}
 
-	iSequence = CalcSequenceIndex( "%s_%s_%s", pPrefix, pAimOrShoot, pWeaponSuffix );
-	
-	// Check if we're done firing.
+	// switching weapons abandons the reload
+	if ( m_bReloading && m_hReloadWeapon.Get() != m_pOuter->GetActiveWeapon() )
+		m_bReloading = false;
+
+	int iSequence = -1;
+	float flStartTime = m_flFireStartTime;
+	bool *pbPlaying = NULL;
+
 	if ( m_bFiring )
 	{
-		float dur = m_pOuter->SequenceDuration( iSequence );
-		*flCycle = (gpGlobals->curtime - m_flFireStartTime) / dur;
-		if ( *flCycle >= 1 )
-		{
-			*flCycle = 1;
-			m_bFiring = false;
-		}
+		pbPlaying = &m_bFiring;
 	}
 	else if ( m_bReloading )
 	{
+		iSequence = LookupReloadSequence( pPrefix, pWeaponSuffix );
+		if ( iSequence == -1 )
+		{
+			m_bReloading = false;	// keep aiming
+		}
+		else
+		{
+			flStartTime = m_flReloadStartTime;
+			pbPlaying = &m_bReloading;
+		}
+	}
+
+	if ( iSequence == -1 )
+	{
+		const char *pAction = m_bFiring ? "shoot" : "aim";
+
+		// not every model has a pose for every weapon (rfink has no hive)
+		char szName[64];
+		Q_snprintf( szName, sizeof( szName ), "%s_%s_%s", pPrefix, pAction, pWeaponSuffix );
+		if ( m_pOuter->LookupSequence( szName ) == -1 )
+			pWeaponSuffix = "shotgun";
+
+		iSequence = CalcSequenceIndex( "%s_%s_%s", pPrefix, pAction, pWeaponSuffix );
+	}
+
+	// Check if we're done firing or reloading.
+	if ( pbPlaying )
+	{
 		float dur = m_pOuter->SequenceDuration( iSequence );
-		*flCycle = ( gpGlobals->curtime - m_flReloadStartTime ) / dur;
+		*flCycle = ( gpGlobals->curtime - flStartTime ) / dur;
 		if ( *flCycle >= 1 )
 		{
 			*flCycle = 1;
-			m_bReloading = false;
+			*pbPlaying = false;
 		}
 	}
 
@@ -204,11 +243,13 @@ void CPlayerAnimState::DoAnimationEvent( PlayerAnimEvent_t event, int nData )
 		// The middle part of the aim layer sequence becomes "shoot" until that animation is complete.
 		m_bFiring = true;
 		m_flFireStartTime = gpGlobals->curtime;
+		m_bReloading = false;	// e.g. a shotgun interrupted mid-reload
 	}
 	else if ( event == PLAYERANIMEVENT_RELOAD )
 	{
 		m_bReloading = true;
 		m_flReloadStartTime = gpGlobals->curtime;
+		m_hReloadWeapon = m_pOuter->GetActiveWeapon();
 	}
 }
 
@@ -256,7 +297,21 @@ bool CPlayerAnimState::HandleJumping()
 
 int CPlayerAnimState::SelectWeightedSequence( Activity activity ) 
 {
-	return m_pOuter->m_iRealSequence;
+	// in multiplayer the server picks the sequence
+	if ( g_pGameRules->IsMultiplayer() )
+		return static_cast<CHL1MP_Player *>( m_pOuter )->m_iRealSequence;
+
+	if ( m_pOuter->GetWaterLevel() > 1 )
+		activity = GetOuterXYSpeed() > 0.1f ? ACT_SWIM : ACT_HOVER;
+	else if ( activity == ACT_RUN_CROUCH )
+		activity = ACT_CROUCH;
+	else if ( activity == ACT_HOP && GetOuterXYSpeed() > 400.0f )
+		activity = ACT_LEAP;	// only the long jump is this fast
+
+	// there are several idles, and choosing at random would change every frame
+	int iSequence = ( activity == ACT_IDLE ) ? m_pOuter->LookupSequence( "look_idle" ) : m_pOuter->SelectWeightedSequence( activity );
+
+	return iSequence == -1 ? 0 : iSequence;
 }
 
 bool CPlayerAnimState::HandleDeath( Activity *deathActivity )
@@ -333,6 +388,7 @@ void CPlayerAnimState::ClearAnimationState()
 {
 	m_bJumping = false;
 	m_bFiring = false;
+	m_bReloading = false;
 	m_bDying = false;
 
 	BaseClass::ClearAnimationState();

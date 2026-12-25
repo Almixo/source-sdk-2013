@@ -320,6 +320,11 @@ bool CWeaponShotgun::Reload( void )
 		WeaponSound( RELOAD );
 		SendWeaponAnim( ACT_VM_RELOAD );
 
+		// DefaultReload isn't used here, so tell the player model ourselves
+		CBasePlayer *pPlayer = ToBasePlayer( pOwner );
+		if ( pPlayer )
+			pPlayer->SetAnimation( PLAYER_RELOAD );
+
 		SetWeaponIdleTime( gpGlobals->curtime + 0.5 );
 	}
 	else

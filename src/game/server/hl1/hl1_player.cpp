@@ -552,6 +552,10 @@ void CHL1_Player::Spawn(void)
 
 	BaseClass::Spawn();
 
+	// the client animates the legs and torso separately; multiplayer sets this up itself
+	if ( !g_pGameRules->IsMultiplayer() )
+		UseClientSideAnimation();
+
 	//
 	// Our player movement speed is set once here. This will override the cl_xxxx
 	// cvars unless they are set to be lower than this.
@@ -1234,6 +1238,9 @@ void CHL1_Player::CreateViewModel( int index /*=0*/ )
 void CHL1_Player::OnRestore( void )
 {
 	BaseClass::OnRestore();
+
+	if ( !g_pGameRules->IsMultiplayer() )
+		UseClientSideAnimation();
 
 	// If we are controlling a train, resend our train status
 	if( !FBitSet( m_iTrain, TRAIN_OFF ) )
