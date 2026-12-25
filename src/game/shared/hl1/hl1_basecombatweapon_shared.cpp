@@ -94,6 +94,24 @@ void CBaseHL1CombatWeapon::Spawn( void )
 	AddEffects( EF_NOSHADOW );
 }
 
+bool CBaseHL1CombatWeapon::DefaultDeploy( char *szViewModel, char *szWeaponModel, int iActivity, char *szAnimExt )
+{
+	if ( !BaseClass::DefaultDeploy( szViewModel, szWeaponModel, iActivity, szAnimExt ) )
+		return false;
+
+	// the base waits for the whole draw animation
+	const float flReady = gpGlobals->curtime + GetDeployTime();
+
+	CBasePlayer *pOwner = ToBasePlayer( GetOwner() );
+	if ( pOwner )
+		pOwner->SetNextAttack( flReady );
+
+	m_flNextPrimaryAttack = flReady;
+	m_flNextSecondaryAttack = flReady;
+
+	return true;
+}
+
 const char *CBaseHL1CombatWeapon::GetPModel(void) const
 {
 	// weapons without a p_ model are carried as their w_ model

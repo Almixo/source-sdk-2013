@@ -24,6 +24,11 @@ class CBaseHL1CombatWeapon : public CBaseCombatWeapon
 public:
 
     void Spawn( void );
+
+	// like HL1, a weapon can fire this long after being drawn, even if the
+	// draw animation is still playing
+	virtual float GetDeployTime( void ) const { return 0.5f; }
+	bool DefaultDeploy( char *szViewModel, char *szWeaponModel, int iActivity, char *szAnimExt ) override;
 	const char *GetPModel( void ) const;
 
     void OnPickedUp( CBaseCombatCharacter *pNewOwner );
