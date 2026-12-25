@@ -16,7 +16,6 @@
 // default FOV for HL1
 ConVar default_fov( "default_fov", "90", FCVAR_CHEAT );
 ConVar fov_desired( "fov_desired", "90", FCVAR_ARCHIVE | FCVAR_USERINFO, "Sets the base field-of-view.", true, 90.0, true, 120.0 );
-extern ConVar forcebullets_toggle( "forcebullets_toggle", "1", FCVAR_USERINFO, "Turns on/off Half-Life Source's coded in bullet eject." );
 
 // The current client mode. Always ClientModeNormal in HL.
 IClientMode *g_pClientMode = NULL;

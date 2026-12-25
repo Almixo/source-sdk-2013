@@ -253,12 +253,8 @@ void CWeaponShotgun::SecondaryAttack( void )
 //		pPlayer->FireBullets( 12, vecSrc, vecAiming, VECTOR_CONE_10DEGREES, MAX_TRACE_LENGTH, m_iPrimaryAmmoType, 0 );
 	}
 
-	ConVarRef tg( "forcebullets_toggle" );
-	if ( tg.GetBool() )
-	{
-		EjectShell( pPlayer, 1 );
-		EjectShell( pPlayer, 1 );
-	}
+	EjectShell( pPlayer, 1 );
+	EjectShell( pPlayer, 1 );
 
 	pPlayer->ViewPunch( QAngle( -10, 0, 0 ) );
 #if !defined(CLIENT_DLL)

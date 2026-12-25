@@ -119,9 +119,7 @@ void CWeaponMP5::PrimaryAttack( void )
 		pPlayer->FireBullets( info );
 	}
 
-	ConVarRef tg( "forcebullets_toggle" );
-	if ( tg.GetBool() )
-		EjectShell( pPlayer, 0 );
+	EjectShell( pPlayer, 0 );
 
 	pPlayer->ViewPunch( QAngle( SharedRandomFloat( "mp5punch", -2, 2 ), 0, 0 ) );
 #ifdef CLIENT_DLL

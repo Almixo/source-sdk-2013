@@ -34,7 +34,7 @@ CBaseHL1MPCombatWeapon::CBaseHL1MPCombatWeapon()
 	AddSolidFlags( FSOLID_TRIGGER ); // Nothing collides with these but it gets touches.
 }
 
-static ConVar cl_enable_hl1_bullet_eject("cl_enable_hl1_bullet_eject", 0, FCVAR_USERINFO | FCVAR_ARCHIVE);
+static ConVar cl_enable_hl1_bullet_eject( "cl_enable_hl1_bullet_eject", "0", FCVAR_USERINFO | FCVAR_ARCHIVE, "Turns on/off Half-Life Source's coded in bullet eject." );
 
 void CBaseHL1MPCombatWeapon::EjectShell( CBaseEntity *pPlayer, int iType )
 {

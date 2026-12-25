@@ -158,9 +158,7 @@ void CWeaponGlock::GlockFire( float flSpread , float flCycleTime, bool fUseAutoA
 	info.m_pAttacker = pPlayer;
 	pPlayer->FireBullets( info );
 
-	ConVarRef tg( "forcebullets_toggle" );
-	if ( tg.GetBool() )
-		EjectShell( pPlayer, 0 );
+	EjectShell( pPlayer, 0 );
 
 	pPlayer->ViewPunch( QAngle( -2, 0, 0 ) );
 #if !defined(CLIENT_DLL)
