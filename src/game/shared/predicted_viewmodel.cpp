@@ -86,6 +86,14 @@ void CPredictedViewModel::CalcViewModelLag( Vector& origin, QAngle& angles, QAng
 	
 		// Interpolate back 100ms.
 		m_LagAnglesHistory.Interpolate( gpGlobals->curtime, interp );
+
+		// Looking straight up or down, view punch takes the pitch past 90 degrees, and
+		// interpolation returns the same orientation turned over, which would read as a
+		// half turn below. Write it the same way round as the current angles again.
+		if ( fabs( AngleDiff( m_vLagAngles.z, angles.z ) ) > 90.0f )
+		{
+			m_vLagAngles.Init( 180.0f - m_vLagAngles.x, m_vLagAngles.y + 180.0f, m_vLagAngles.z + 180.0f );
+		}
 	
 		// Now take the 100ms angle difference and figure out how far the forward vector moved in local space.
 		Vector vLaggedForward;
