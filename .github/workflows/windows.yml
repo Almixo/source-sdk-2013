@@ -10,7 +10,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
+      # not a full dev prompt: it makes PATH so long that custom build steps cannot find python
+      - uses: microsoft/setup-msbuild@v2
       - name: Create project
         working-directory: src
         run: devtools\bin\vpc.exe /custom /define:SOURCESDK +game /mksln sdk_custom.sln
