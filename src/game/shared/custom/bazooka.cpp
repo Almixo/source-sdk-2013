@@ -84,8 +84,6 @@ CWeaponBazooka::CWeaponBazooka()
     m_bShouldered = false;
     m_bShouldering = false;
     m_flShoulderTime = 0.0f;
-
-    m_iWeaponType = WEAPON_M1A1BAZOOKA;
 }
 
 void CWeaponBazooka::Precache()

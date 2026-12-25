@@ -4,7 +4,6 @@
 
 #ifdef GAME_DLL
 #include "soundent.h"
-#include "hl1_items.h"
 #endif // GAME_DLL
 
 #ifdef CLIENT_DLL
@@ -19,6 +18,9 @@ class CM1Carbine : public CBaseDoDCombatWeapon
 	DECLARE_PREDICTABLE();
 public:
 	CM1Carbine();
+
+	float GetAirSpreadScale( void ) const { return 4.0f; }
+	float GetMovingSpreadScale( void ) const { return 2.0f; }
 
     Activity GetIdleEmptyActivity( void ) { return ACT_VM_IDLE; }
     Activity GetReloadActivity( void ) { return ACT_VM_RELOAD; }
@@ -42,42 +44,8 @@ CM1Carbine::CM1Carbine()
 {
 	m_bReloadsSingly = false;
 	m_bFiresUnderwater = false;
-
-	m_iWeaponType = WEAPON_M1CARBINE;
 }
 
-#ifdef GAME_DLL
-#define AMMO_MODEL "models/w_chainammo.mdl"
-class CM1CarbineMag : public CHL1Item
-{
-public:
-    DECLARE_CLASS( CM1CarbineMag, CHL1Item );
-
-    void Spawn( void )
-    {
-        Precache();
-        SetModel( AMMO_MODEL );
-        BaseClass::Spawn();
-    }
-    void Precache( void )
-    {
-        PrecacheModel( AMMO_MODEL );
-    }
-    bool MyTouch( CBasePlayer* pPlayer )
-    {
-        ConVarRef h( "sk_max_9mm_bullet" );
-
-        if ( pPlayer->GiveAmmo( h.GetInt() > 0 ? h.GetInt() : 128, ".30Carbine" ) )
-        {
-            if ( g_pGameRules->ItemShouldRespawn( this ) == GR_ITEM_RESPAWN_NO )
-            {
-                UTIL_Remove( this );
-            }
-            return true;
-        }
-        return false;
-    }
-};
-LINK_ENTITY_TO_CLASS( ammo_m1carbinemag, CM1CarbineMag );
-PRECACHE_REGISTER( ammo_m1carbinemag );
+#ifndef CLIENT_DLL
+LINK_DOD_AMMO( ammo_m1carbinemag, CM1CarbineMag, ".30Carbine" );
 #endif

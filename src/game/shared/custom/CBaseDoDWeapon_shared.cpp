@@ -11,33 +11,6 @@ END_NETWORK_TABLE()
 BEGIN_PREDICTION_DATA( CBaseDoDCombatWeapon )
 END_PREDICTION_DATA()
 
-CBaseDoDCombatWeapon::CBaseDoDCombatWeapon()
-{
-	m_iWeaponType = -1;
-
-	m_pWpnInfo = nullptr;
-}
-
-void CBaseDoDCombatWeapon::Spawn( void )
-{
-	DoDSpawn();
-}
-
-void CBaseDoDCombatWeapon::DoDSpawn( void )
-{
-	WEAPON_FILE_INFO_HANDLE	hWpnInfo = LookupWeaponInfoSlot( GetClassname() );
-
-	Assert( hWpnInfo != GetInvalidWeaponInfoHandle() );
-
-	CDoDWeaponParse *pWeaponInfo = dynamic_cast<CDoDWeaponParse*>( GetFileWeaponInfoFromHandle( hWpnInfo ) );
-
-	Assert( pWeaponInfo && "Failed to get CDoDWeaponParse in weapon spawn" );
-
-	m_pWpnInfo = pWeaponInfo;
-
-	BaseClass::Spawn();
-}
-
 void CBaseDoDCombatWeapon::ItemPostFrame( void )
 {
     CBasePlayer *pOwner = ToBasePlayer( GetOwner() );
@@ -159,18 +132,18 @@ void CBaseDoDCombatWeapon::ItemPostFrame( void )
 
 float CBaseDoDCombatWeapon::GetFireDelay( void ) const
 {
-	return m_pWpnInfo->m_flFireDelay;
+	return GetDoDData().m_flFireDelay;
 }
 
 float CBaseDoDCombatWeapon::GetSecondaryFireDelay( void ) const
 {
-	return m_pWpnInfo->m_flSecondaryFireDelay;
+	return GetDoDData().m_flSecondaryFireDelay;
 }
 
 void CBaseDoDCombatWeapon::ApplyRecoil( CBasePlayer *pPlayer )
 {
 #ifndef CLIENT_DLL
-	float recoil_y = m_pWpnInfo->m_flRecoil;
+	float recoil_y = GetDoDData().m_flRecoil;
 	float recoil_x = recoil_y / 2.0f;
 
 	if ( pPlayer->m_Local.m_bDucked )
@@ -192,103 +165,18 @@ void CBaseDoDCombatWeapon::ApplyRecoil( CBasePlayer *pPlayer )
 
 void CBaseDoDCombatWeapon::ApplySpread( CBasePlayer *pPlayer, Vector *vecSpread )
 {
-	float spread = m_pWpnInfo->m_flSpread;
+	float spread = GetDoDData().m_flSpread;
 
-    if ( !(pPlayer->GetFlags() & FL_ONGROUND) )
-    {
-        switch ( m_iWeaponType )
-        {
-
-        // pistols
-        case WEAPON_LUGER:
-        case WEAPON_COLT:
-            break;
-        
-        // MGs
-        case WEAPON_THOMPSON:
-        case WEAPON_MP40:
-            spread *= 1 + 0.5f;
-            break;
-        
-        // Carbines
-        case WEAPON_M1CARBINE:
-        case WEAPON_K43:
-            spread *= 4.0f;
-            break;
-
-        //everything else
-        default:
-            spread *= 10.0f;
-            break;
-        }
-    }
-        
+	if ( !( pPlayer->GetFlags() & FL_ONGROUND ) )
+		spread *= GetAirSpreadScale();
 
 	if ( pPlayer->GetAbsVelocity().Length2D() > 175.0f )
-	{
-		switch ( m_iWeaponType )
-		{
-		case WEAPON_COLT:
-		case WEAPON_LUGER:
-         	spread *= 1 + 0.1f;
-			break;
-
-		case WEAPON_THOMPSON:
-		case WEAPON_MP40:
-			spread *= 1 + 0.1f;
-			break;
-
-        case WEAPON_M1CARBINE:
-        case WEAPON_K43:
-            spread *= 2.0f;
-            break;
-
-		case WEAPON_KAR98:
-		case WEAPON_M1RIFLE:
-		default:
-            spread *= 4.0f;
-            break;
-		}
-	}
+		spread *= GetMovingSpreadScale();
 
 	if ( pPlayer->m_Local.m_bDucked )
 		spread /= 2.0f;
 
 	vecSpread->x = vecSpread->y = vecSpread->z = spread;
-}
-
-void CBaseDoDCombatWeapon::FinishReload( void )
-{
-	if ( m_iWeaponType != WEAPON_KAR98 )
-	{
-		BaseClass::FinishReload();
-		return;
-	}
-		
-	CBasePlayer *pPlayer = ToBasePlayer( GetOwner() );
-	if ( !pPlayer )
-		return;
-
-	// If I use primary clips, reload primary
-	if ( UsesClipsForAmmo1() )
-	{
-		int primary = Min( GetMaxClip1(), pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) );
-		m_iClip1 = primary;
-		pPlayer->RemoveAmmo( primary, m_iPrimaryAmmoType );
-	}
-
-	// If I use secondary clips, reload secondary
-	if ( UsesClipsForAmmo2() )
-	{
-		int secondary = Min( GetMaxClip2(), pPlayer->GetAmmoCount( m_iSecondaryAmmoType ) );
-		m_iClip2 = secondary;
-		pPlayer->RemoveAmmo( secondary, m_iSecondaryAmmoType );
-	}
-
-	if ( m_bReloadsSingly )
-	{
-		m_bInReload = false;
-	}
 }
 
 #ifdef CLIENT_DLL
@@ -345,23 +233,13 @@ void CBaseDoDCombatWeapon::FireGun( bool automatic )
 	{
 		SendWeaponAnim( GetLastRoundActivity() );
 
-		if ( m_iWeaponType == WEAPON_M1RIFLE )
-			WeaponSound( SPECIAL1 );
+		OnClipEmptied();
 
         m_flNextEmptySoundTime = gpGlobals->curtime + 0.1f;
 	}
 	else
 		SendWeaponAnim( ACT_VM_PRIMARYATTACK );
 
-	/*if ( m_iClip1 == 0 && m_bHasLastRoundActivity )
-	{
-		SendWeaponAnim( GetLastRoundActivity() );
-
-		if ( m_iWeaponType == M1RIFLE )
-			WeaponSound( SPECIAL1 );
-	}
-	else
-		SendWeaponAnim( ACT_VM_PRIMARYATTACK );*/
 
 	pPlayer->SetAnimation( PLAYER_ATTACK1 );
 
@@ -391,5 +269,34 @@ void CBaseDoDCombatWeapon::WeaponIdle( void )
 	else
 		SendWeaponAnim( ACT_VM_IDLE );
 
-	m_flTimeWeaponIdle = gpGlobals->curtime + SequenceDuration();
+	m_flTimeWeaponIdle = gpGlobals->curtime + GetIdleDelay();
 }
+
+#ifndef CLIENT_DLL
+#define DOD_AMMO_MODEL "models/w_chainammo.mdl"
+
+void CDoDAmmoPickup::Spawn( void )
+{
+	Precache();
+	SetModel( DOD_AMMO_MODEL );
+	BaseClass::Spawn();
+}
+
+void CDoDAmmoPickup::Precache( void )
+{
+	PrecacheModel( DOD_AMMO_MODEL );
+}
+
+bool CDoDAmmoPickup::MyTouch( CBasePlayer *pPlayer )
+{
+	ConVarRef h( "sk_max_9mm_bullet" );
+
+	if ( !pPlayer->GiveAmmo( h.GetInt() > 0 ? h.GetInt() : 128, GetAmmoName() ) )
+		return false;
+
+	if ( g_pGameRules->ItemShouldRespawn( this ) == GR_ITEM_RESPAWN_NO )
+		UTIL_Remove( this );
+
+	return true;
+}
+#endif // !CLIENT_DLL

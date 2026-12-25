@@ -1,7 +1,4 @@
 #include "cbase.h"
-#ifdef GAME_DLL
-#include "hl1_items.h"
-#endif
 #include "CBaseDoDWeapon_shared.h"
 #include "in_buttons.h"
 
@@ -19,10 +16,12 @@ class CLuger : public CBaseDoDCombatWeapon
 public:
 	CLuger();
 
+	float GetAirSpreadScale( void ) const { return 1.0f; }
+	float GetMovingSpreadScale( void ) const { return 1.1f; }
+	float GetIdleDelay( void ) { return 600.0f; }
+
     Activity GetDrawActivity( void ) { return m_iClip1 <= 0 ? ACT_VM_DRAW_EMPTY : ACT_VM_DRAW; }
     Activity GetLastRoundActivity( void ) { return ACT_GLOCK_SHOOTEMPTY; }
-
-	void WeaponIdle( void );
 };
 
 IMPLEMENT_NETWORKCLASS_ALIASED( Luger, DT_Luger );
@@ -44,55 +43,8 @@ CLuger::CLuger()
 {
 	m_bFiresUnderwater = false;
 	m_bReloadsSingly = false;
-
-    m_iWeaponType = WEAPON_LUGER;
 }
 
-void CLuger::WeaponIdle(void)
-{
-	if (!HasWeaponIdleTimeElapsed())
-		return;
-
-	if (m_iClip1 <= 0)
-		SendWeaponAnim(ACT_VM_IDLE_EMPTY);
-	else
-		SendWeaponAnim(ACT_VM_IDLE);
-
-	m_flTimeWeaponIdle = gpGlobals->curtime + 60 * 10;
-}
-
-#ifdef GAME_DLL
-#define AMMO_MODEL "models/w_chainammo.mdl"
-class CMP40Mag : public CHL1Item
-{
-public:
-    DECLARE_CLASS( CMP40Mag, CHL1Item );
-
-    void Spawn( void )
-    {
-        Precache();
-        SetModel( AMMO_MODEL );
-        BaseClass::Spawn();
-    }
-    void Precache( void )
-    {
-        PrecacheModel( AMMO_MODEL );
-    }
-    bool MyTouch( CBasePlayer* pPlayer )
-    {
-        ConVarRef h( "sk_max_9mm_bullet" );
-
-        if ( pPlayer->GiveAmmo( h.GetInt() > 0 ? h.GetInt() : 128, "9mmRound" ) )
-        {
-            if ( g_pGameRules->ItemShouldRespawn( this ) == GR_ITEM_RESPAWN_NO )
-            {
-                UTIL_Remove( this );
-            }
-            return true;
-        }
-        return false;
-    }
-};
-LINK_ENTITY_TO_CLASS( ammo_mp40mag, CMP40Mag );
-PRECACHE_REGISTER( ammo_mp40mag );
+#ifndef CLIENT_DLL
+LINK_DOD_AMMO( ammo_mp40mag, CMP40Mag, "9mmRound" );
 #endif

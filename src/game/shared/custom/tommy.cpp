@@ -1,10 +1,6 @@
 #include "cbase.h"
 #include "CBaseDoDWeapon_shared.h"
 
-#ifndef CLIENT_DLL
-#include "hl1_items.h"
-#endif
-
 #ifdef CLIENT_DLL
 #define CTommy C_Tommy
 #endif
@@ -16,10 +12,11 @@ class CTommy : public CBaseDoDCombatWeapon
 	DECLARE_NETWORKCLASS();
 	DECLARE_PREDICTABLE();
 public:
-
 	CTommy();
 
-	void GetFire() { return FireAuto(); }
+	bool IsAutomatic( void ) const { return true; }
+	float GetAirSpreadScale( void ) const { return 1.5f; }
+	float GetMovingSpreadScale( void ) const { return 1.1f; }
 
     Activity GetLastRoundActivity( void ) { return ACT_GLOCK_SHOOTEMPTY; }
     Activity GetReloadActivity( void ) { return ACT_VM_RELOAD; }
@@ -41,42 +38,8 @@ CTommy::CTommy()
 {
 	m_bReloadsSingly = false;
 	m_bFiresUnderwater = false;
-
-	m_iWeaponType = WEAPON_THOMPSON;
 }
 
-#ifdef GAME_DLL
-#define AMMO_MODEL "models/w_chainammo.mdl"
-class CTommyMag : public CHL1Item
-{
-public:
-    DECLARE_CLASS( CTommyMag, CHL1Item );
-
-    void Spawn( void )
-    {
-        Precache();
-        SetModel( AMMO_MODEL );
-        BaseClass::Spawn();
-    }
-    void Precache( void )
-    {
-        PrecacheModel( AMMO_MODEL );
-    }
-    bool MyTouch( CBasePlayer* pPlayer )
-    {
-        ConVarRef h( "sk_max_9mm_bullet" );
-
-        if ( pPlayer->GiveAmmo( h.GetInt() > 0 ? h.GetInt() : 128, ".45ACP" ) )
-        {
-            if ( g_pGameRules->ItemShouldRespawn( this ) == GR_ITEM_RESPAWN_NO )
-            {
-                UTIL_Remove( this );
-            }
-            return true;
-        }
-        return false;
-    }
-};
-LINK_ENTITY_TO_CLASS( ammo_tommymag, CTommyMag );
-PRECACHE_REGISTER( ammo_tommymag );
+#ifndef CLIENT_DLL
+LINK_DOD_AMMO( ammo_tommymag, CTommyMag, ".45ACP" );
 #endif

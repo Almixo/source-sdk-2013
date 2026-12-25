@@ -13,26 +13,8 @@
 
 #ifndef CLIENT_DLL
 #include "soundent.h"
+#include "hl1_items.h"
 #endif
-
-#define DEFINE_WEAPON(Class, Inherit) DECLARE_CLASS(Class, Inherit) \
-DECLARE_NETWORKCLASS() \
-DECLARE_PREDICTABLE()
-
-#define LINK_WEAPON(hammername, Class) LINK_ENTITY_TO_CLASS(hammername, Class) PRECACHE_WEAPON_REGISTER( hammername );
-
-enum weapon_type
-{
-	WEAPON_COLT,
-	WEAPON_LUGER,
-	WEAPON_KAR98,
-	WEAPON_M1RIFLE,
-	WEAPON_M1CARBINE,
-	WEAPON_THOMPSON,
-    WEAPON_MP40,
-    WEAPON_K43,
-    WEAPON_M1A1BAZOOKA
-};
 
 #ifdef CLIENT_DLL
 #define CBaseDoDCombatWeapon C_BaseDoDCombatWeapon
@@ -45,21 +27,13 @@ class CBaseDoDCombatWeapon : public CBaseHL1MPCombatWeapon
 	DECLARE_NETWORKCLASS();
 	DECLARE_PREDICTABLE();
 public:
-	CBaseDoDCombatWeapon();
-
-	void Spawn( void );
-	void DoDSpawn( void );
-
     void ItemPostFrame( void );
 
-	void PrimaryAttack( void ) { return GetFire(); }
+	void PrimaryAttack( void ) { FireGun( IsAutomatic() ); }
 
 	virtual void WeaponIdle( void );
 
 	void FireGun( bool automatic = false );
-
-	void FireSingle( void ) { FireGun( false ); };
-	void FireAuto( void ) { FireGun( true ); }
 
 	float GetFireDelay( void ) const;
 	float GetSecondaryFireDelay( void ) const;
@@ -74,21 +48,44 @@ public:
 	virtual Activity GetLastRoundActivity( void ) { return ACT_VM_PRIMARYATTACK; }
 	virtual Activity GetIdleEmptyActivity( void ) { return ACT_VM_IDLE_EMPTY; }
 
-	virtual void GetFire( void ) { return FireSingle(); }
+	// per-weapon behaviour, override what differs
+	virtual bool IsAutomatic( void ) const { return false; }
+	virtual float GetAirSpreadScale( void ) const { return 10.0f; }		// spread multiplier off the ground
+	virtual float GetMovingSpreadScale( void ) const { return 4.0f; }	// spread multiplier when running
+	virtual float GetIdleDelay( void ) { return SequenceDuration(); }	// time until the next idle animation
+	virtual void OnClipEmptied( void ) {}								// the last round was just fired
 
-    void FinishReload( void );
+	// every weapon's info is created by CDoDWeaponParse
+	const CDoDWeaponParse &GetDoDData( void ) const { return static_cast<const CDoDWeaponParse &>( GetWpnData() ); }
+
 
 #ifdef CLIENT_DLL
     bool ShouldPredict( void );
 #endif
 
-public:
-	int m_iWeaponType;
-
-	/*bool m_bHasLastRoundActivity;
-	bool m_bHasEmptyActivity;*/
-
-	CDoDWeaponParse *m_pWpnInfo;
 };
+
+#ifndef CLIENT_DLL
+// an ammo pickup, declare one with LINK_DOD_AMMO
+class CDoDAmmoPickup : public CHL1Item
+{
+public:
+	DECLARE_CLASS( CDoDAmmoPickup, CHL1Item );
+
+	void Spawn( void );
+	void Precache( void );
+	bool MyTouch( CBasePlayer *pPlayer );
+
+	virtual const char *GetAmmoName( void ) const = 0;
+};
+
+#define LINK_DOD_AMMO( entityName, className, ammoName )				\
+	class className : public CDoDAmmoPickup								\
+	{																	\
+		const char *GetAmmoName( void ) const { return ammoName; }		\
+	};																	\
+	LINK_ENTITY_TO_CLASS( entityName, className );						\
+	PRECACHE_REGISTER( entityName )
+#endif // !CLIENT_DLL
 
 #endif // BASEDODCOMBATWEAPON_SHARED_H

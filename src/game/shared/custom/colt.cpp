@@ -1,7 +1,4 @@
 #include "cbase.h"
-#ifdef GAME_DLL
-#include "hl1_items.h"
-#endif // GAME_DLL
 #include "CBaseDoDWeapon_shared.h"
 #include "in_buttons.h"
 
@@ -19,10 +16,12 @@ class CColt : public CBaseDoDCombatWeapon
 public:
 	CColt();
 
+	float GetAirSpreadScale( void ) const { return 1.0f; }
+	float GetMovingSpreadScale( void ) const { return 1.1f; }
+	float GetIdleDelay( void ) { return 6.0f; }
+
 	Activity GetDrawActivity( void ) { return m_iClip1 <= 0 ? ACT_VM_DRAW_EMPTY : ACT_VM_DRAW; }
     Activity GetLastRoundActivity( void ) { return ACT_GLOCK_SHOOTEMPTY; }
-
-	void WeaponIdle(void);
 };
 
 IMPLEMENT_NETWORKCLASS_ALIASED( Colt, DT_Colt );
@@ -44,55 +43,8 @@ CColt::CColt()
 {
 	m_bFiresUnderwater = false;
 	m_bReloadsSingly = false;
-
-    m_iWeaponType = WEAPON_COLT;
 }
 
-void CColt::WeaponIdle(void)
-{
-	if (!HasWeaponIdleTimeElapsed())
-		return;
-
-	if (m_iClip1 <= 0)
-		SendWeaponAnim(ACT_VM_IDLE_EMPTY);
-	else
-		SendWeaponAnim(ACT_VM_IDLE);
-
-	m_flTimeWeaponIdle = gpGlobals->curtime + 6.0;
-}
-
-#ifdef GAME_DLL
-#define AMMO_MODEL "models/w_chainammo.mdl"
-class CColtMag : public CHL1Item
-{
-public:
-    DECLARE_CLASS( CColtMag, CHL1Item );
-
-    void Spawn( void )
-    {
-        Precache();
-        SetModel( AMMO_MODEL );
-        BaseClass::Spawn();
-    }
-    void Precache( void )
-    {
-        PrecacheModel( AMMO_MODEL );
-    }
-    bool MyTouch( CBasePlayer* pPlayer )
-    {
-        ConVarRef h( "sk_max_9mm_bullet" );
-
-        if ( pPlayer->GiveAmmo( h.GetInt() > 0 ? h.GetInt() : 128, ".45ACP" ) )
-        {
-            if ( g_pGameRules->ItemShouldRespawn( this ) == GR_ITEM_RESPAWN_NO )
-            {
-                UTIL_Remove( this );
-            }
-            return true;
-        }
-        return false;
-    }
-};
-LINK_ENTITY_TO_CLASS( ammo_coltmag, CColtMag );
-PRECACHE_REGISTER( ammo_coltmag );
+#ifndef CLIENT_DLL
+LINK_DOD_AMMO( ammo_coltmag, CColtMag, ".45ACP" );
 #endif
