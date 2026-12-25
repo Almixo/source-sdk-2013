@@ -16,7 +16,7 @@ void CDoDWeaponParse::Parse( KeyValues *pKeyValuesData, const char *szWeaponName
 	BaseClass::Parse( pKeyValuesData, szWeaponName );
 
 	m_flFireDelay = pKeyValuesData->GetFloat( "FireDelay", 0.15f );
-	m_flSecondaryFireDelay = pKeyValuesData->GetFloat( "SeconaryFireDelay", 0.15f );
+	m_flSecondaryFireDelay = pKeyValuesData->GetFloat( "SecondaryFireDelay", 0.15f );
 
 	m_flRecoil = pKeyValuesData->GetFloat( "Recoil", 1.0f );
 

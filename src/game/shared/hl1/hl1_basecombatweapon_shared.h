@@ -5,7 +5,6 @@
 //=============================================================================//
 
 #include "basecombatweapon_shared.h"
-//#include "hl1_weapon_parse.h"
 
 #ifndef BASEHLCOMBATWEAPON_SHARED_H
 #define BASEHLCOMBATWEAPON_SHARED_H
