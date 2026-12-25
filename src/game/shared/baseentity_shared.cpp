@@ -55,6 +55,10 @@ ConVar hl2_episodic( "hl2_episodic", "0", FCVAR_REPLICATED );
 
 #include "rumble_shared.h"
 
+#if defined( HL1_CLIENT_DLL )
+#include "hl1/hl1_helmet.h"
+#endif
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -2138,6 +2142,15 @@ void CBaseEntity::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir
 		}
 
 		int blood = BloodColor();
+
+#if defined( HL1_CLIENT_DLL )
+		// the helmet stops this one, so no blood (the server plays the ricochet)
+		if ( HL1_IsHelmetHit( this, ptr->hitgroup ) && info.GetDamage() <= HL1_HELMET_ABSORB &&
+			( info.GetDamageType() & ( DMG_BULLET | DMG_SLASH | DMG_CLUB ) ) )
+		{
+			blood = DONT_BLEED;
+		}
+#endif
 		
 		if ( blood != DONT_BLEED )
 		{

@@ -6,6 +6,7 @@
 #include "cbase.h"
 #include "fx_impact.h"
 #include "c_baseplayer.h"
+#include "hl1/hl1_helmet.h"
 
 
 //-----------------------------------------------------------------------------
@@ -21,6 +22,23 @@ void ImpactCallback( const CEffectData &data )
 
 	if ( !pEntity )
 		return;
+
+	// helmets don't take blood decals or flesh impact effects
+	C_BaseAnimating *pAnimating = pEntity->GetBaseAnimating();
+	if ( pAnimating && pEntity->IsNPC() )
+	{
+		CStudioHdr *pStudioHdr = pAnimating->GetModelPtr();
+		if ( pStudioHdr )
+		{
+			// iHitbox came over the network, so check it against the model
+			int nSet = pAnimating->GetHitboxSet();
+			if ( nSet >= 0 && nSet < pStudioHdr->numhitboxsets() && iHitbox >= 0 && iHitbox < pStudioHdr->iHitboxCount( nSet ) )
+			{
+				if ( HL1_IsHelmetHit( pEntity, pStudioHdr->pHitbox( iHitbox, nSet )->group ) )
+					return;
+			}
+		}
+	}
 
 	// If we hit, perform our custom effects and play the sound
 	if ( Impact( vecOrigin, vecStart, iMaterial, iDamageType, iHitbox, pEntity, tr ) )

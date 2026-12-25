@@ -116,6 +116,14 @@ void TE_BloodStream( IRecipientFilter& filter, float delay,
 	float		num;
 	float		speedCopy = amount;
 	
+#if defined( HL1_CLIENT_DLL )
+	// particle colors are 0-1, the effect's are 0-255
+	const float flRed = r / 255.0f;
+	const float flGreen = g / 255.0f;
+	const float flBlue = b / 255.0f;
+	const float flAlpha = a / 255.0f;
+#endif
+
 	Vector dir;
 	VectorCopy( *direction, dir );
 	VectorNormalize( dir );
@@ -125,8 +133,13 @@ void TE_BloodStream( IRecipientFilter& filter, float delay,
 		StandardParticle_t *p = pRen->AddParticle();
 		if(p)
 		{
+#if defined( HL1_CLIENT_DLL )
+			p->SetColor(flRed * random->RandomFloat(0.7, 1.0), flGreen, flBlue);
+			p->SetAlpha(flAlpha);
+#else
 			p->SetColor(r * random->RandomFloat(0.7, 1.0), g, b);
 			p->SetAlpha(a);
+#endif
 			p->m_Pos = *org;
 			pRen->SetParticleLifetime(p, 2);
 			pRen->SetParticleType(p, pt_vox_grav);
@@ -150,8 +163,13 @@ void TE_BloodStream( IRecipientFilter& filter, float delay,
 		if(p)
 		{
 			pRen->SetParticleLifetime(p, 3);
+#if defined( HL1_CLIENT_DLL )
+			p->SetColor(flRed * random->RandomFloat(0.7, 1.0), flGreen, flBlue);
+			p->SetAlpha(flAlpha);
+#else
 			p->SetColor(r * random->RandomFloat(0.7, 1.0), g, b);
 			p->SetAlpha(a);
+#endif
 			p->m_Pos = *org;
 			pRen->SetParticleType(p, pt_vox_slowgrav);
 			
@@ -177,8 +195,13 @@ void TE_BloodStream( IRecipientFilter& filter, float delay,
 				if( pChunky )
 				{
 					pRen->SetParticleLifetime( pChunky, 3);
+#if defined( HL1_CLIENT_DLL )
+					pChunky->SetColor(flRed * random->RandomFloat(0.7, 1.0), flGreen, flBlue);
+					pChunky->SetAlpha(flAlpha);
+#else
 					pChunky->SetColor(random->RandomFloat(0.7, 1.0), g, b);
 					pChunky->SetAlpha(a);
+#endif
 					pChunky->m_Pos.Init(
 						(*org)[0] + random->RandomFloat(-1,1),
 						(*org)[1] + random->RandomFloat(-1,1),

@@ -596,34 +596,9 @@ void CHL1NPCTalker::StopFollowing( void )
 
 void CHL1NPCTalker::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator )
 {
-	/*if ( info.GetDamage() >= 1.0 && !(info.GetDamageType() & DMG_SHOCK ) )
-	{
-		UTIL_BloodImpact( ptr->endpos, vecDir, BloodColor(), 4 );
-		UTIL_BloodStream( ptr->endpos, vecDir, BloodColor(), 4 );
-	}*/
-
-	//if (info.GetDamage() > 0)
-	//{
-	//	Vector vecOrigin = ptr->endpos - vecDir * 4;
-	//	Vector vecBloodOffset = vecDir * 8.0 + ptr->endpos;
-
-	//	if (GetHealth() <= info.GetDamage()) {
-	//		UTIL_BloodStream(vecBloodOffset, UTIL_RandomBloodVector(), BLOOD_COLOR_RED, RandomInt(80, 150));
-	//	}
-	//	else {
-	//		SpawnBlood(vecOrigin, vecDir, BloodColor(), info.GetDamage());// a little surface blood.
-	//		UTIL_BloodDrips(vecOrigin, Vector(0, 0, 1), BloodColor(), 2);
-	//	}
-	//}
-
-	if ( info.GetDamage() >= 1.0 && !(info.GetDamageType() & DMG_SHOCK ) )
-	{
-		Vector vecOrigin = ptr->endpos - vecDir * 4;
-		Vector vecBloodOffset = vecDir * 8.0 + ptr->endpos;
-		UTIL_BloodStream(ptr->endpos, UTIL_RandomBloodVector(), BloodColor(), info.GetDamage() + 2000);
-	}
-
-	BaseClass::TraceAttack( info, vecDir, ptr, pAccumulator );
+	// Skip the HL2 classes in between: CAI_BaseHumanoid makes a head hit from
+	// an unseen player lethal, which HL1 doesn't do (helmets count as head hits)
+	CAI_BaseNPC::TraceAttack( info, vecDir, ptr, pAccumulator );
 }
 
 void CHL1NPCTalker::FollowerUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )

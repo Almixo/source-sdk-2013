@@ -43,6 +43,10 @@
 //#include "Portal_PhysicsEnvironmentMgr.h"
 #endif
 
+#if defined( HL1_DLL )
+#include "effect_color_tables.h"
+#endif
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -1370,8 +1374,24 @@ void UTIL_BloodStream( const Vector &origin, const Vector &direction, int color,
 	if ( g_Language.GetInt() == LANGUAGE_GERMAN && color == BLOOD_COLOR_RED )
 		color = 0;
 
+#if defined( HL1_DLL )
+	// use the same colors as the other blood effects, red if the type is unknown
+	colorentry_t clr = bloodcolors[0];
+	for ( int i = 0; i < COLOR_TABLE_SIZE( bloodcolors ); i++ )
+	{
+		if ( bloodcolors[i].index == color )
+		{
+			clr = bloodcolors[i];
+			break;
+		}
+	}
+
+	CPVSFilter filter( origin );
+	te->BloodStream( filter, 0.0, &origin, &direction, clr.r, clr.g, clr.b, 255, MIN( amount, 255 ) );
+#else
 	CPVSFilter filter( origin );
 	te->BloodStream( filter, 0.0, &origin, &direction, 247, 63, 14, 255, MIN( amount, 255 ) );
+#endif
 }				
 
 
