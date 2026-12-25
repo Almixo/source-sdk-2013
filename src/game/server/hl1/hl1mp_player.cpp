@@ -220,15 +220,15 @@ void CHL1MP_Player::FireBullets( const FireBulletsInfo_t &info )
 
 void CHL1MP_Player::Spawn( void )
 {
+	// the base spawn picks an animation, so there has to be a model by then
+	if ( !GetModelPtr() )
+		SetModel( "models/player/mp/gordon/gordon.mdl" );
+
 	BaseClass::Spawn();
 
 	RemoveEffects( EF_NODRAW );
 	SetMoveType( MOVETYPE_WALK );
 	RemoveSolidFlags( FSOLID_NOT_SOLID );
-
-	// if no model, force one
-	if ( !GetModelPtr() )
-		SetModel( "models/player/mp/gordon/gordon.mdl" );
 
 	if ( !HL1MPRules()->IsTeamplay() )
 		SetPlayerModel();

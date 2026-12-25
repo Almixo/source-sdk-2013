@@ -45,6 +45,8 @@ public:
 
 	virtual float GetAmmoDamage( CBaseEntity *pAttacker, CBaseEntity *pVictim, int nAmmoType );
     virtual float GetDamageMultiplier( void );
+	// without this the base class asserts, as it only expects singleplayer to get here
+	virtual bool IsConnectedUserInfoChangeAllowed( CBasePlayer *pPlayer ) { return true; }
 #ifdef CLIENT_DLL
 #else
 	virtual void Think ( void );
