@@ -378,9 +378,26 @@ void C_ClientRagdoll::OnRestore( void )
 	RagdollMoved();
 }
 
+#ifdef HL1_CLIENT_DLL
+bool HL1_GibRagdoll( C_BaseAnimating *pRagdoll, trace_t *pTrace, int iDamageType );
+#endif
+
 void C_ClientRagdoll::ImpactTrace( trace_t *pTrace, int iDamageType, const char *pCustomImpactName )
 {
 	VPROF( "C_ClientRagdoll::ImpactTrace" );
+
+#ifdef HL1_CLIENT_DLL
+	// already gibbed, waiting to be removed
+	if ( m_bReleaseRagdoll )
+		return;
+
+	if ( HL1_GibRagdoll( this, pTrace, iDamageType ) )
+	{
+		AddEffects( EF_NODRAW );
+		ReleaseRagdoll();
+		return;
+	}
+#endif
 
 	IPhysicsObject *pPhysicsObject = VPhysicsGetObject();
 

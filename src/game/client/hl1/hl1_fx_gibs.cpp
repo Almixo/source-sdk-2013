@@ -302,3 +302,32 @@ void HL1GibCallback( const CEffectData &data )
 }
 
 DECLARE_CLIENT_EFFECT( "HL1Gib", HL1GibCallback );
+
+//-----------------------------------------------------------------------------
+// Ragdolls only exist on the client, so gibbing them is done here.
+// Returns true if this hit gibbed the ragdoll
+//-----------------------------------------------------------------------------
+bool HL1_GibRagdoll( C_BaseAnimating *pRagdoll, trace_t *pTrace, int iDamageType )
+{
+	// as in Half-Life, one blast or club hit does it, and bullets don't
+	if ( !( iDamageType & ( DMG_BLAST | DMG_CLUB ) ) )
+		return false;
+
+	static const char *s_pszHumans[] = { "scientist", "barney", "hgrunt", "hassassin", "gman", "player" };
+
+	const char *pszModel = modelinfo->GetModelName( pRagdoll->GetModel() );
+	bool bHuman = false;
+	for ( int i = 0; i < ARRAYSIZE( s_pszHumans ); i++ )
+	{
+		if ( V_stristr( pszModel, s_pszHumans[i] ) )
+			bHuman = true;
+	}
+
+	Vector vecDir = pTrace->endpos - pTrace->startpos;
+	VectorNormalize( vecDir );
+
+	FX_HL1Gib( pRagdoll->WorldSpaceCenter(), vecDir, 1.0f, bHuman ? HUMAN_GIBS : ALIEN_GIBS,
+		-60, bHuman ? BLOOD_COLOR_RED : BLOOD_COLOR_YELLOW );
+
+	return true;
+}

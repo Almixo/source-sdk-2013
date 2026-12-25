@@ -2562,9 +2562,9 @@ AI_END_CUSTOM_NPC()
 //=========================================================
 // DEAD HGRUNT PROP
 //=========================================================
-class CNPC_DeadHGrunt : public CAI_BaseNPC
+class CNPC_DeadHGrunt : public CHL1DeadNPC
 {
-	DECLARE_CLASS( CNPC_DeadHGrunt, CAI_BaseNPC );
+	DECLARE_CLASS( CNPC_DeadHGrunt, CHL1DeadNPC );
 public:
 	void Spawn( void );
 	Class_T	Classify ( void ) { return	CLASS_HUMAN_MILITARY; }
@@ -2641,5 +2641,5 @@ void CNPC_DeadHGrunt::Spawn( void )
 		break;
 	}
 
-	NPCInitDead();
+	InitCorpse();
 }

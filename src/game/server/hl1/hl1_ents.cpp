@@ -5,6 +5,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#include "hl1_ai_basenpc.h"
 #include "ai_basenpc.h"
 #include "trains.h"
 #include "ndebugoverlay.h"
@@ -830,9 +831,9 @@ void CMortar::MortarExplode( void )
 //=========================================================
 // Dead HEV suit prop
 //=========================================================
-class CNPC_DeadHEV : public CAI_BaseNPC
+class CNPC_DeadHEV : public CHL1DeadNPC
 {
-	DECLARE_CLASS( CNPC_DeadHEV, CAI_BaseNPC );
+	DECLARE_CLASS( CNPC_DeadHEV, CHL1DeadNPC );
 public:
 	void Spawn( void );
 	Class_T	Classify ( void ) { return	CLASS_NONE; }
@@ -884,7 +885,7 @@ void CNPC_DeadHEV::Spawn( void )
 	// Corpses have less health
 	m_iHealth			= 8;
 
-	NPCInitDead();
+	InitCorpse();
 }
 
 

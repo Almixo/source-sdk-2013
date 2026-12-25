@@ -13,6 +13,7 @@
 //=============================================================================//
 
 #include	"cbase.h"
+#include	"hl1_ai_basenpc.h"
 #include	"ai_default.h"
 #include	"ai_task.h"
 #include	"ai_schedule.h"
@@ -804,9 +805,9 @@ bool CNPC_Scientist::IsValidEnemy( CBaseEntity *pEnemy )
 //=========================================================
 // Dead Scientist PROP
 //=========================================================
-class CNPC_DeadScientist : public CAI_BaseNPC
+class CNPC_DeadScientist : public CHL1DeadNPC
 {
-	DECLARE_CLASS( CNPC_DeadScientist, CAI_BaseNPC );
+	DECLARE_CLASS( CNPC_DeadScientist, CHL1DeadNPC );
 public:
 
 	void Spawn( void );
@@ -868,7 +869,7 @@ void CNPC_DeadScientist::Spawn( void )
 
 	m_iHealth			= 8;
 
-	NPCInitDead();
+	InitCorpse();
 
 }
 

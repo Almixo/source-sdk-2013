@@ -13,6 +13,7 @@
 //=============================================================================//
 
 #include	"cbase.h"
+#include	"hl1_ai_basenpc.h"
 #include	"hl1_npc_barney.h"
 
 #define BA_ATTACK	"BA_ATTACK"
@@ -791,9 +792,9 @@ AI_END_CUSTOM_NPC()
 // the m_iFirstPose properly!
 //
 //=========================================================
-class CNPC_DeadBarney : public CAI_BaseNPC
+class CNPC_DeadBarney : public CHL1DeadNPC
 {
-	DECLARE_CLASS( CNPC_DeadBarney, CAI_BaseNPC );
+	DECLARE_CLASS( CNPC_DeadBarney, CHL1DeadNPC );
 public:
 
 	void Spawn( void );
@@ -848,5 +849,5 @@ void CNPC_DeadBarney::Spawn( void )
 	// Corpses have less health
 	m_iHealth			= 8;
 
-	NPCInitDead();
+	InitCorpse();
 }

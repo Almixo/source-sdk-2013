@@ -215,3 +215,30 @@ int CHL1BaseNPC::SelectDeadSchedule()
 	CleanupOnDeath();
 	return SCHED_DIE;
 }
+
+// as in Half-Life, a hit that does at least as much damage as the corpse
+// has health gibs it straight away
+int CHL1DeadNPC::OnTakeDamage_Dead( const CTakeDamageInfo &info )
+{
+	if ( g_pGameRules->Damage_ShouldGibCorpse( info.GetDamageType() ) && info.GetDamage() >= m_iHealth )
+	{
+		m_iHealth = -50;
+		return 1;
+	}
+
+	return BaseClass::OnTakeDamage_Dead( info );
+}
+
+void CHL1DeadNPC::InitCorpse( void )
+{
+	PrecacheModel( "models/gibs/hgibs.mdl" );
+
+	NPCInitDead();
+
+	// NPCInitDead leaves the corpse with no size and unable to be damaged.
+	// Debris can still be shot, but doesn't get in the player's way
+	SetSolid( SOLID_BBOX );
+	UTIL_SetSize( this, Vector( -16, -16, 0 ), Vector( 16, 16, 16 ) );
+	SetCollisionGroup( COLLISION_GROUP_DEBRIS );
+	m_takedamage = DAMAGE_YES;
+}

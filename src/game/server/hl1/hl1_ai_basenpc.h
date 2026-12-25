@@ -53,4 +53,17 @@ public:
 	virtual int		SelectDeadSchedule();
 };
 
+// base for the placed monster_*_dead corpses, so they can be gibbed
+class CHL1DeadNPC : public CHL1BaseNPC
+{
+	DECLARE_CLASS( CHL1DeadNPC, CHL1BaseNPC );
+public:
+
+	bool	HasHumanGibs( void ) { return true; }
+	bool	HasAlienGibs( void ) { return false; }
+
+	void	InitCorpse( void );
+	int	OnTakeDamage_Dead( const CTakeDamageInfo &info );
+};
+
 #endif //HL1_AI_BASENPC_H
