@@ -463,6 +463,8 @@ void CWeaponCrossbow::FireBolt( void )
     {
         Vector vecEnd = vecSrc + ( vecAiming * MAX_TRACE_LENGTH );
         
+        CHL1LagCompensation lagComp( pOwner );
+
         trace_t trace;
         UTIL_TraceLine( vecSrc, vecEnd, MASK_SHOT, GetOwner(), COLLISION_GROUP_NONE, &trace );
         pBolt->SetAbsOrigin( trace.endpos );

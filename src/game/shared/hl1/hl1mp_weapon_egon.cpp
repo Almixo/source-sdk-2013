@@ -298,6 +298,8 @@ void CWeaponEgon::Fire( const Vector &vecOrigSrc, const Vector &vecDir )
 		return;
 	}
 
+	CHL1LagCompensation lagComp( pPlayer );
+
 	//CSoundEnt::InsertSound( SOUND_COMBAT, GetAbsOrigin(), 450, 0.1 );
     WeaponSound( SINGLE );
 

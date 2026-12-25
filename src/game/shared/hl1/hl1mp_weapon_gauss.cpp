@@ -423,6 +423,8 @@ void CWeaponGauss::Fire( Vector vecOrigSrc, Vector vecDir, float flDamage )
 		return;
 	}
 
+	CHL1LagCompensation lagComp( pPlayer );
+
 //FIXME	pPlayer->m_iWeaponVolume = GAUSS_PRIMARY_FIRE_VOLUME;
 
 	StopSpinSound();

@@ -426,6 +426,8 @@ void CWeaponCrowbar::Swing(void)
 	if (!pOwner)
 		return;
 
+	CHL1LagCompensation lagComp( pOwner );
+
 	Vector swingStart = pOwner->Weapon_ShootPosition();
 	Vector forward;
 

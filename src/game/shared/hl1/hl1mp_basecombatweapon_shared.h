@@ -1,4 +1,8 @@
 #include "hl1_basecombatweapon_shared.h"
+#ifndef CLIENT_DLL
+#include "player.h"
+#include "ilagcompensationmanager.h"
+#endif
 
 #ifndef BASEHL1MPCOMBATWEAPON_SHARED_H
 #define BASEHL1MPCOMBATWEAPON_SHARED_H
@@ -11,6 +15,27 @@
 #define CBaseHL1MPCombatWeapon C_BaseHL1MPCombatWeapon
 #endif
 
+
+// moves the other players back to where the shooter saw them, for as long as this is in scope
+class CHL1LagCompensation
+{
+public:
+#ifdef CLIENT_DLL
+	CHL1LagCompensation( CBasePlayer *pPlayer ) {}
+#else
+	CHL1LagCompensation( CBasePlayer *pPlayer ) : m_pPlayer( pPlayer )
+	{
+		lagcompensation->StartLagCompensation( m_pPlayer, m_pPlayer->GetCurrentCommand() );
+	}
+	~CHL1LagCompensation()
+	{
+		lagcompensation->FinishLagCompensation( m_pPlayer );
+	}
+
+private:
+	CBasePlayer *m_pPlayer;
+#endif
+};
 
 class CBaseHL1MPCombatWeapon : public CBaseHL1CombatWeapon
 {
