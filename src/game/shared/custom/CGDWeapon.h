@@ -41,7 +41,9 @@ public:
 	DECLARE_PREDICTABLE();
 
 	CGDWeapon(void);
-	~CGDWeapon(void);
+
+	void UpdateOnRemove(void);
+	void Detach(void);
 
 	CNetworkVar(bool, bDot);
 	CNetworkVar(bool, bWasOn);

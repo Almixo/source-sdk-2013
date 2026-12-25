@@ -21,18 +21,28 @@ CGuidedWeapon::CGuidedWeapon()
 	bWasOn				= false;
 	bInReload			= false;
 }
-CGuidedWeapon::~CGuidedWeapon()
+// the dot is the server's to remove
+void CGuidedWeapon::UpdateOnRemove(void)
 {
-	if (pSprite != NULL)
-	{
-		pSprite->TurnOff();
-		pSprite->Remove();
-		pSprite = NULL;
-	}
+	RemoveDot();
+
+	BaseClass::UpdateOnRemove();
+}
+// dropped, or packed on death: neither goes through Holster
+void CGuidedWeapon::Detach(void)
+{
+	bDot		= false;
+	bWasOn		= false;
+	bInReload	= false;
+	RemoveDot();
+
+	BaseClass::Detach();
 }
 void CGuidedWeapon::Precache(void)
 {
 	BaseClass::Precache();
+
+	PrecacheMaterial(SPRITE_MATERIAL);
 }
 bool CGuidedWeapon::Deploy(void)
 {
@@ -70,8 +80,8 @@ void CGuidedWeapon::PrimaryAttack(void)
 		else
 		{
 			WeaponSound(EMPTY);
-			m_flNextEmptySoundTime = 1.0f;
-			m_flNextPrimaryAttack = 0.15f;
+			m_flNextEmptySoundTime = gpGlobals->curtime + 1.0f;
+			m_flNextPrimaryAttack = gpGlobals->curtime + 0.15f;
 		}
 
 		return;
@@ -129,10 +139,8 @@ bool CGuidedWeapon::Reload(void)
 {
 	bool fRet;
 
-	if (m_iClip1 == 0)
-		fRet = DefaultReload(GetMaxClip1(), GetMaxClip2(), ACT_VM_RELOAD_EMPTY);
-	else
-		fRet = DefaultReload(GetMaxClip1(), GetMaxClip2(), ACT_VM_RELOAD);
+	// the view model has no separate empty reload, and asking for one skips the animation
+	fRet = DefaultReload(GetMaxClip1(), GetMaxClip2(), ACT_VM_RELOAD);
 
 	if (fRet)
 	{
@@ -208,6 +216,10 @@ void CGuidedWeapon::SpawnDot(void)
 	{
 		pSprite = CGuidedDot::Create(GetAbsOrigin(), GetOwner());
 
+		// a new dot starts switched on
+		if (pSprite && !bDot)
+			pSprite->TurnOff();
+
 		if (bDot && bWasOn)
 			WeaponSound(SPECIAL1);
 	}
@@ -263,10 +275,12 @@ inline bool CGDWeapon::CheckForErrors(void)
 }
 inline void CGDWeapon::RemoveDot(void)
 {
+#ifndef CLIENT_DLL
 	if (pSprite != NULL)
 	{
 		pSprite->Remove();
 	}
+#endif
 }
 inline bool CGDWeapon::CanHolster(void)
 {

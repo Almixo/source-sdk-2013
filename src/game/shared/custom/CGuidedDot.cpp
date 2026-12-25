@@ -170,7 +170,7 @@ int CGuidedDot::DrawModel(int flags)
 
 			flsize = fLen + RandomFloat(-.5f, .5f) * fLen;
 
-			flsize < 0.1f ? 0.1f : flsize; //0.1 at minimum
+			flsize = Max(flsize, 0.1f); //0.1 at minimum
 		}
 		else
 			flsize = 8.0f + RandomFloat(-2.0f, 2.0f);
