@@ -26,10 +26,6 @@
 #include "hl1mp_weapon_satchel.h"
 #include "voice_gamemgr.h"
 
-#ifdef DEBUG	
-#include "hl1mp_bot_temp.h"
-#endif
-
 ConVar sv_hl1mp_weapon_respawn_time( "sv_hl1mp_weapon_respawn_time", "20", FCVAR_GAMEDLL | FCVAR_NOTIFY );
 ConVar sv_hl1mp_item_respawn_time( "sv_hl1mp_item_respawn_time", "30", FCVAR_GAMEDLL | FCVAR_NOTIFY );
 ConVar sv_hl1mp_ammo_respawn_time( "sv_hl1mp_ammo_respawn_time", "20", FCVAR_GAMEDLL | FCVAR_NOTIFY );
@@ -93,32 +89,6 @@ public:
 };
 CVoiceGameMgrHelper g_VoiceGameMgrHelper;
 IVoiceGameMgrHelper *g_pVoiceGameMgrHelper = &g_VoiceGameMgrHelper;
-#endif
-
-#ifdef DEBUG
-
-	// Handler for the "bot" command.
-void Bot_f()
-{
-	// Look at -count.
-	int count = 1;
-	count = clamp( count, 1, 16 );
-
-	int iTeam = 0;
-
-	// Look at -frozen.
-	bool bFrozen = false;
-
-	// Ok, spawn all the bots.
-	while ( --count >= 0 )
-	{
-		BotPutInServer( bFrozen, iTeam );
-	}
-}
-
-
-ConCommand cc_Bot( "bot", Bot_f, "Add a bot.", FCVAR_CHEAT );
-
 #endif
 
 #endif

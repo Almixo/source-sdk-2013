@@ -151,11 +151,6 @@ void CBaseDoDCombatWeapon::ApplyRecoil( CBasePlayer *pPlayer )
 	// once only, not on every replay
 	if ( !prediction->IsFirstTimePredicted() )
 		return;
-#else
-	// bots have no client to do this for them
-	if ( !( pPlayer->GetFlags() & FL_FAKECLIENT ) )
-		return;
-#endif
 
 	float recoil_y = GetDoDData().m_flRecoil;
 	float recoil_x = recoil_y / 2.0f;
@@ -170,19 +165,12 @@ void CBaseDoDCombatWeapon::ApplyRecoil( CBasePlayer *pPlayer )
 	recoil_x *= RandomFloat( -0.8f, 0.8f );
 
 	QAngle ang;
-#ifdef CLIENT_DLL
 	engine->GetViewAngles( ang );
-#else
-	ang = pPlayer->EyeAngles();
-#endif
 
 	ang[PITCH] -= recoil_y;
 	ang[YAW] += recoil_x;
 
-#ifdef CLIENT_DLL
 	engine->SetViewAngles( ang );
-#else
-	pPlayer->SnapEyeAngles( ang );
 #endif
 }
 

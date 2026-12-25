@@ -147,7 +147,6 @@ $Project "Server (CUSTOM)"
 			$File	"hl1\hl1_player.cpp"
 			$File	"hl1\hl1_player.h"
 			$File	"hl1\hl1_playermove.cpp"
-			$File	"hl1\hl1mp_bot_temp.cpp"
 			$File	"hl1\hl1mp_player.cpp"
 			//SHARED BELOW!
 			$File	"..\shared\hl1\hl1mp_basecombatweapon_shared.cpp"
