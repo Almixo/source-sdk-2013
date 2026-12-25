@@ -28,6 +28,25 @@ EXPOSE_SINGLE_INTERFACE_GLOBALVAR( CGameMovement, IGameMovement, INTERFACENAME_G
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+// Half-Life's punch takes effect at once and falls off steadily, with no spring
+void CHL1GameMovement::DecayPunchAngle( void )
+{
+	QAngle angPunch = player->m_Local.m_vecPunchAngle;
+
+	// ViewPunch() leaves its angle as a velocity twenty times the size
+	const QAngle angPending = player->m_Local.m_vecPunchAngleVel;
+	angPunch += angPending * ( 1.0f / 20.0f );
+	player->m_Local.m_vecPunchAngleVel.Init();
+
+	Vector vecPunch( angPunch.x, angPunch.y, angPunch.z );
+	float flLength = VectorNormalize( vecPunch );
+	flLength = Max( flLength - ( 10.0f + flLength * 0.5f ) * gpGlobals->frametime, 0.0f );
+	vecPunch *= flLength;
+
+	player->m_Local.m_vecPunchAngle.Init( vecPunch.x, vecPunch.y, vecPunch.z );
+}
+
+
 bool CHL1GameMovement::CheckJumpButton( void )
 {
 	m_pHL1Player = ToHL1Player( player );

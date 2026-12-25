@@ -121,7 +121,7 @@ void CWeaponMP5::PrimaryAttack( void )
 
 	EjectShell( pPlayer, 0 );
 
-	pPlayer->ViewPunch( QAngle( SharedRandomFloat( "mp5punch", -2, 2 ), 0, 0 ) );
+	HL1PunchPitch( pPlayer, SharedRandomFloat( "mp5punch", -2, 2 ) );
 #ifdef CLIENT_DLL
 	pPlayer->DoMuzzleFlash();
 #else
@@ -187,7 +187,7 @@ void CWeaponMP5::SecondaryAttack( void )
 	SendWeaponAnim( ACT_VM_SECONDARYATTACK );
 	pPlayer->SetAnimation( PLAYER_ATTACK1 );
 
-	pPlayer->ViewPunch( QAngle( -10, 0, 0 ) );
+	HL1PunchPitch( pPlayer, -10 );
 
 	// Register a muzzleflash for the AI.
 #if !defined(CLIENT_DLL)

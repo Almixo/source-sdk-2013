@@ -177,7 +177,7 @@ void CWeapon357::PrimaryAttack( void )
 	pPlayer->SetMuzzleFlashTime( gpGlobals->curtime + 0.5 );
 #endif
 
-	pPlayer->ViewPunch( QAngle( -10, 0, 0 ) );
+	HL1PunchPitch( pPlayer, -10 );
 
 #ifndef CLIENT_DLL
 	CSoundEnt::InsertSound( SOUND_COMBAT, GetAbsOrigin(), 600, 0.2 );

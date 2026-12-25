@@ -120,7 +120,7 @@ void CGuidedWeapon::PrimaryAttack(void)
 	pPlayer->SetMuzzleFlashTime(gpGlobals->curtime + 0.5f);
 #endif
 
-	pPlayer->ViewPunch(QAngle(-1.5, 0, 0));
+	HL1PunchPitch( pPlayer, -1.5 );
 
 	if (!m_iClip1 && pPlayer->GetAmmoCount(m_iPrimaryAmmoType) <= 0)
 	{

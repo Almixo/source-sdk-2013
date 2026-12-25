@@ -171,7 +171,7 @@ void CWeaponShotgun::PrimaryAttack( void )
 	pPlayer->SetMuzzleFlashTime( gpGlobals->curtime + 1.0 );
 #endif
 
-	pPlayer->ViewPunch( QAngle( -5, 0, 0 ) );
+	HL1PunchPitch( pPlayer, -5 );
 
 //	CSoundEnt::InsertSound( SOUND_COMBAT, GetAbsOrigin(), 600, 0.2 );
 
@@ -256,7 +256,7 @@ void CWeaponShotgun::SecondaryAttack( void )
 	EjectShell( pPlayer, 1 );
 	EjectShell( pPlayer, 1 );
 
-	pPlayer->ViewPunch( QAngle( -10, 0, 0 ) );
+	HL1PunchPitch( pPlayer, -10 );
 #if !defined(CLIENT_DLL)
 	pPlayer->SetMuzzleFlashTime( gpGlobals->curtime + 1.0 );
 #endif

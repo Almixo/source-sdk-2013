@@ -39,6 +39,9 @@ public:
 	virtual void CheckParameters( void );
 	virtual float ClimbSpeed( void ) const;
 
+	// view punch, as Half-Life does it
+	virtual void DecayPunchAngle( void );
+
 protected:
 	CHL1_Player *m_pHL1Player;
 };

@@ -37,6 +37,13 @@ private:
 #endif
 };
 
+// Half-Life's weapons set the pitch outright, so automatic fire doesn't pile it up
+inline void HL1PunchPitch( CBasePlayer *pPlayer, float flPitch )
+{
+	pPlayer->m_Local.m_vecPunchAngle.Set( PITCH, flPitch );
+}
+
+
 class CBaseHL1MPCombatWeapon : public CBaseHL1CombatWeapon
 {
 	DECLARE_CLASS( CBaseHL1MPCombatWeapon, CBaseHL1CombatWeapon );

@@ -168,7 +168,7 @@ void CWeaponHgun::PrimaryAttack( void )
 	
 	pPlayer->RemoveAmmo( 1, m_iPrimaryAmmoType );
 
-	pPlayer->ViewPunch( QAngle( SharedRandomInt( "hornetpunch", 0, 2 ), 0, 0 ) );
+	HL1PunchPitch( pPlayer, SharedRandomInt( "hornetpunch", 0, 2 ) );
 
 	m_flNextPrimaryAttack = m_flNextPrimaryAttack + 0.25;
 
@@ -264,7 +264,7 @@ void CWeaponHgun::SecondaryAttack( void )
 
 	m_flRechargeTime = gpGlobals->curtime + GetRechargeTime();
 
-	pPlayer->ViewPunch( QAngle( SharedRandomInt( "hornetpunch", 0, 2 ), 0, 0 ) );
+	HL1PunchPitch( pPlayer, SharedRandomInt( "hornetpunch", 0, 2 ) );
 	pPlayer->RemoveAmmo( 1, m_iPrimaryAmmoType );
 
 	m_flNextPrimaryAttack = m_flNextSecondaryAttack = gpGlobals->curtime + 0.1;

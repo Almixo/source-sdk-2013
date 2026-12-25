@@ -504,7 +504,7 @@ void CWeaponCrossbow::FireBolt( void )
 
 	m_iClip1--;
 
-	pOwner->ViewPunch( QAngle( -2, 0, 0 ) );
+	HL1PunchPitch( pOwner, -2 );
 
 	WeaponSound( SINGLE );
 	WeaponSound( RELOAD );

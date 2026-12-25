@@ -160,7 +160,7 @@ void CWeaponGlock::GlockFire( float flSpread , float flCycleTime, bool fUseAutoA
 
 	EjectShell( pPlayer, 0 );
 
-	pPlayer->ViewPunch( QAngle( -2, 0, 0 ) );
+	HL1PunchPitch( pPlayer, -2 );
 #if !defined(CLIENT_DLL)
 	pPlayer->SetMuzzleFlashTime( gpGlobals->curtime + 0.5 );
 

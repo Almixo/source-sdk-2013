@@ -875,7 +875,7 @@ void CWeaponRPG::PrimaryAttack( void )
 	m_hMissile = pMissile;
 #endif
 
-	pOwner->ViewPunch( QAngle( -5, 0, 0 ) );
+	HL1PunchPitch( pOwner, -5 );
 
 	m_iClip1--; 
 				
