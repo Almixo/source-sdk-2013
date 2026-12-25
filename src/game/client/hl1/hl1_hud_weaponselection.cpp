@@ -4,8 +4,8 @@
 //
 //=============================================================================//
 
-#include "in_buttons.h"
 #include "cbase.h"
+#include "in_buttons.h"
 #include "weapon_selection.h"
 #include "iclientmode.h"
 #include "ammodef.h"
