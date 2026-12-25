@@ -408,8 +408,7 @@ void CNPC_Vortigaunt::HandleAnimEvent( animevent_t *pEvent )
 			ZapBeam( -1 );
 			ZapBeam( 1 );
 
-			CPASAttenuationFilter filter4( this );
-			EmitSound( filter4, entindex(), "Vortigaunt.ZapShoot" );
+			EmitSound( "Vortigaunt.ZapShoot" );
 			ApplyMultiDamage();
 
 			m_flNextAttack = gpGlobals->curtime + random->RandomFloat( 0.5, 4.0 );

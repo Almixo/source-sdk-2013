@@ -387,20 +387,17 @@ void CNPC_Nihilanth::PainSound( const CTakeDamageInfo &info )
 
 	if ( m_iHealth > sk_nihilanth_health.GetFloat() / 2 )
 	{
-		CPASAttenuationFilter filter( this );
-		EmitSound( filter, entindex(), "Nihilanth.PainLaugh" ); 
+		EmitSound( "Nihilanth.PainLaugh" ); 
 	}
 	else if (m_irritation >= 2)
 	{
-		CPASAttenuationFilter filter( this );
-		EmitSound( filter, entindex(), "Nihilanth.Pain" ); 
+		EmitSound( "Nihilanth.Pain" ); 
 	}
 }	
 
 void CNPC_Nihilanth::DeathSound( const CTakeDamageInfo &info )
 {
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "Nihilanth.Die" ); 
+	EmitSound( "Nihilanth.Die" ); 
 }
 
 int	CNPC_Nihilanth::OnTakeDamage_Alive( const CTakeDamageInfo &info )
@@ -1204,8 +1201,7 @@ void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent )
 
 			if (pTrigger != NULL || pTouch != NULL)
 			{
-				CPASAttenuationFilter filter( this );
-				EmitSound( filter, entindex(), "Nihilanth.Attack" ); 
+				EmitSound( "Nihilanth.Attack" ); 
 
 				Vector vecSrc;
 				QAngle vecAngles;
@@ -1232,8 +1228,7 @@ void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent )
 
 				m_iTeleport++; // unexpected failure
 
-				CPASAttenuationFilter filter( this );
-				EmitSound( filter, entindex(), "Nihilanth.BallAttack" ); 
+				EmitSound( "Nihilanth.BallAttack" ); 
 
 				Msg( "nihilanth can't target %s\n", szText );
 
@@ -1264,8 +1259,7 @@ void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent )
 		break;
 	case 5:	// start up sphere machine
 		{
-			CPASAttenuationFilter filter( this );
-			EmitSound( filter, entindex(), "Nihilanth.Recharge" ); 
+			EmitSound( "Nihilanth.Recharge" ); 
 		}
 		break;
 	case 6:
@@ -1492,8 +1486,7 @@ void CNihilanthHVR::ZapInit( CBaseEntity *pEnemy )
 	SetTouch( &CNihilanthHVR::ZapTouch );
 	SetNextThink( gpGlobals->curtime + 0.1 );
 
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "NihilanthHVR.Zap" );
+	EmitSound( "NihilanthHVR.Zap" );
 }
 
 void CNihilanthHVR::ZapThink( void  )
@@ -1667,8 +1660,7 @@ void CNihilanthHVR::TeleportInit( CNPC_Nihilanth *pOwner, CBaseEntity *pEnemy, C
 	SetTouch( &CNihilanthHVR::TeleportTouch );
 	SetNextThink( gpGlobals->curtime + 0.1 );
 
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "NihilanthHVR.TeleAttack" ); 
+	EmitSound( "NihilanthHVR.TeleAttack" ); 
 }
 
 void CNihilanthHVR::MovetoTarget( Vector vecTarget )

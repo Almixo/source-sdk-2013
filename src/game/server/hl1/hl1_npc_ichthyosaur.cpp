@@ -981,38 +981,32 @@ bool CNPC_Ichthyosaur::FVisible( CBaseEntity *pEntity, int traceMask, CBaseEntit
 
 void CNPC_Ichthyosaur::IdleSound( void )	
 { 
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "Ichthyosaur.Idle" );
+	EmitSound( "Ichthyosaur.Idle" );
 }
 
 void CNPC_Ichthyosaur::AlertSound( void ) 
 { 
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "Ichthyosaur.Alert" );
+	EmitSound( "Ichthyosaur.Alert" );
 }
 
 void CNPC_Ichthyosaur::AttackSound( void ) 
 { 
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "Ichthyosaur.Attack" );
+	EmitSound( "Ichthyosaur.Attack" );
 }
 
 void CNPC_Ichthyosaur::BiteSound( void ) 
 { 
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "Ichthyosaur.Bite" );
+	EmitSound( "Ichthyosaur.Bite" );
 }
 
 void CNPC_Ichthyosaur::DeathSound( const CTakeDamageInfo &info ) 
 { 
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "Ichthyosaur.Die" );
+	EmitSound( "Ichthyosaur.Die" );
 }
 
 void CNPC_Ichthyosaur::PainSound( const CTakeDamageInfo &info )	
 { 
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "Ichthyosaur.Pain" );
+	EmitSound( "Ichthyosaur.Pain" );
 }
 
 //-----------------------------------------------------------------------------

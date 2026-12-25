@@ -720,9 +720,7 @@ void CNPC_FlockingFlyer::MakeSound( void )
 	}
 
 	// make normal sound
-	CPASAttenuationFilter filter2( this );
-
-	EmitSound( filter2, entindex(), "FlockingFlyer.Idle" );
+	EmitSound( "FlockingFlyer.Idle" );
 }
 
 //=========================================================

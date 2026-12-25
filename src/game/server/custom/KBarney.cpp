@@ -228,8 +228,7 @@ void CNPC_Krystal::PainSound(const CTakeDamageInfo &info)
 
 	m_flPainTime = gpGlobals->curtime + RandomFloat(0.5, 0.75);
 
-	CPASAttenuationFilter filter(this);
-	EmitSound(filter, entindex(), "Barney.Pain");
+	EmitSound( "Barney.Pain" );
 }
 //=========================================================
 // DeathSound 
@@ -237,8 +236,7 @@ void CNPC_Krystal::PainSound(const CTakeDamageInfo &info)
 void CNPC_Krystal::DeathSound(const CTakeDamageInfo &info)
 {
 	SentenceStop();
-	CPASAttenuationFilter filter(this);
-	EmitSound(filter, entindex(), "Barney.Die");
+	EmitSound( "Barney.Die" );
 }
 
 void CNPC_Krystal::TraceAttack(const CTakeDamageInfo &inputInfo, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator)

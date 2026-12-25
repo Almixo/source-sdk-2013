@@ -187,8 +187,7 @@ void CChumToad::Event_Killed( const CTakeDamageInfo &inputInfo )
 
 bool CChumToad::Event_Gibbed( const CTakeDamageInfo &info )
 {
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "Chumtoad.Gibbed" );
+	EmitSound( "Chumtoad.Gibbed" );
 
 	return BaseClass::Event_Gibbed( info );
 }
@@ -261,8 +260,7 @@ void CChumToad::HuntThink( void )
 	// squeek if it's about time blow up
 	if ( ( m_flDie - gpGlobals->curtime <= 0.5 ) && ( m_flDie - gpGlobals->curtime >= 0.3 ) )
 	{
-		CPASAttenuationFilter filter( this );
-		EmitSound( filter, entindex(), "Chumtoad.Squeak" );
+		EmitSound( "Chumtoad.Squeak" );
 		CSoundEnt::InsertSound( SOUND_COMBAT, GetAbsOrigin(), 256, 0.25 );
 	}
 

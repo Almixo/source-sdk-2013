@@ -321,9 +321,7 @@ void CNPC_Leech::AttackSound( void )
 {
 	if ( gpGlobals->curtime > m_attackSoundTime )
 	{
-		CPASAttenuationFilter filter( this );
-
-		EmitSound(filter, entindex(), "Leech.Attack" );
+		EmitSound( "Leech.Attack" );
 		m_attackSoundTime = gpGlobals->curtime + 0.5;
 	}
 }
@@ -331,8 +329,7 @@ void CNPC_Leech::AttackSound( void )
 
 void CNPC_Leech::AlertSound( void )
 {
-	CPASAttenuationFilter filter( this );
-	EmitSound(filter, entindex(), "Leech.Alert" );
+	EmitSound( "Leech.Alert" );
 }
 
 void CNPC_Leech::SwitchLeechState( void )

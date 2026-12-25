@@ -599,8 +599,7 @@ void CNPC_HAssassin::Shoot ( void )
 
 	//NDebugOverlay::Line( vecShootOrigin, vecShootOrigin + vecShootDir * 2048, 255, 0, 0, true, 2.0 );
 
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "HAssassin.Shot" );
+	EmitSound( "HAssassin.Shot" );
 
 	DoMuzzleFlash();
 

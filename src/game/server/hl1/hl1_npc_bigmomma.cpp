@@ -744,8 +744,7 @@ void CNPC_BigMomma::StartTask( const Task_t *pTask )
 
 		// Play an attack sound here
 
-			CPASAttenuationFilter filter( this );
-			EmitSound( filter, entindex(), "BigMomma.Attack" );
+			EmitSound( "BigMomma.Attack" );
 
 			BaseClass::StartTask( pTask );
 		}
@@ -993,8 +992,7 @@ void CNPC_BigMomma::LayHeadcrab( void )
 	UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() - Vector(0,0,100), MASK_SOLID, this, COLLISION_GROUP_NONE, &tr );
 	UTIL_DecalTrace( &tr, "Splash" );
 
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "BigMomma.LayHeadcrab" );
+	EmitSound( "BigMomma.LayHeadcrab" );
 
 	m_crabCount++;
 }
@@ -1008,8 +1006,7 @@ void CNPC_BigMomma::DeathNotice( CBaseEntity *pevChild )
 	if ( IsAlive() )
 	{
 		// Make the "my baby's dead" noise!
-		CPASAttenuationFilter filter( this );
-		EmitSound( filter, entindex(), "BigMomma.ChildDie" );
+		EmitSound( "BigMomma.ChildDie" );
 	}
 }
 
@@ -1021,8 +1018,7 @@ void CNPC_BigMomma::LaunchMortar( void )
 	Vector startPos = GetAbsOrigin();
 	startPos.z += 180;
 
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "BigMomma.LaunchMortar" );
+	EmitSound( "BigMomma.LaunchMortar" );
 
 	CBMortar *pBomb = CBMortar::Shoot( this, startPos, m_vTossDir );
 	pBomb->SetGravity( 1.0 );

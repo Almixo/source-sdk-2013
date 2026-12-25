@@ -759,8 +759,7 @@ void CNPC_BaseTurret::AutoSearchThink(void)
 	if (pEnemy != NULL)
 	{
 		SetThink(&CNPC_BaseTurret::Deploy);
-		CPASAttenuationFilter filter( this );
-		EmitSound( filter, entindex(), "Turret.Alert" );
+		EmitSound( "Turret.Alert" );
 	}
 
 	SetEnemy( pEnemy );
@@ -780,8 +779,7 @@ void CNPC_BaseTurret::TurretDeath(void)
 	{
 		m_lifeState = LIFE_DEAD;
 
-		CPASAttenuationFilter filter( this );
-		EmitSound( filter, entindex(), "Turret.Die" );
+		EmitSound( "Turret.Die" );
 	
 		StopSound( entindex(), "Turret.Spinup" );
 
@@ -837,8 +835,7 @@ void CNPC_BaseTurret::Deploy(void)
 	{
 		m_iOn = 1;
 		SetTurretAnim(TURRET_ANIM_DEPLOY);
-		CPASAttenuationFilter filter( this );
-		EmitSound( filter, entindex(), "Turret.Deploy" );
+		EmitSound( "Turret.Deploy" );
 		m_OnActivate.FireOutput(this, this);
 	}
 
@@ -898,8 +895,7 @@ void CNPC_BaseTurret::Retire(void)
 		else if (GetSequence() != TURRET_ANIM_RETIRE)
 		{
 			SetTurretAnim(TURRET_ANIM_RETIRE);
-			CPASAttenuationFilter filter( this );
-			EmitSound( filter, entindex(), "Turret.Undeploy" );
+			EmitSound( "Turret.Undeploy" );
 			m_OnDeactivate.FireOutput(this, this);
 		}
 		//else if (IsSequenceFinished()) 
@@ -944,8 +940,7 @@ void CNPC_BaseTurret::Ping(void)
 	else if (m_flPingTime <= gpGlobals->curtime)
 	{
 		m_flPingTime = gpGlobals->curtime + 1;
-		CPASAttenuationFilter filter( this );
-		EmitSound( filter, entindex(), "Turret.Ping" );
+		EmitSound( "Turret.Ping" );
 
 		EyeOn( );
 	}
@@ -1245,8 +1240,7 @@ void CNPC_Turret::SpinUpCall(void)
 		if (!m_iStartSpin)
 		{
 			SetNextThink( gpGlobals->curtime + 1.0 );	//spinup delay
-			CPASAttenuationFilter filter( this );
-			EmitSound( filter, entindex(), "Turret.SpinUpCall" );
+			EmitSound( "Turret.SpinUpCall" );
 			m_iStartSpin = 1;
 			m_flPlaybackRate = 0.1;
 		}
@@ -1254,8 +1248,7 @@ void CNPC_Turret::SpinUpCall(void)
 		else if (m_flPlaybackRate >= 1.0)
 		{
 			SetNextThink( gpGlobals->curtime + 0.1 );// retarget delay
-			CPASAttenuationFilter filter( this );
-			EmitSound( filter, entindex(), "Turret.Spinup" );
+			EmitSound( "Turret.Spinup" );
 			SetThink(&CNPC_BaseTurret::ActiveThink);
 			m_iStartSpin = 0;
 			m_iSpin = 1;
@@ -1424,8 +1417,7 @@ void CNPC_Sentry::Shoot(Vector &vecSrc, Vector &vecDirToEnemy)
 {
 	FireBullets( 1, vecSrc, vecDirToEnemy, TURRET_SPREAD, TURRET_RANGE, m_iAmmoType, 1 );
 
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "Sentry.Shoot" );
+	EmitSound( "Sentry.Shoot" );
 	
 	DoMuzzleFlash();
 }

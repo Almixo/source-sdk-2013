@@ -163,8 +163,7 @@ void CWarpBall::RunSprites(void)
 
 void CWarpBall::RunSound(void)
 {
-	CPASAttenuationFilter filter(this);
-	EmitSound(filter, entindex(), "Debris.AlienTeleport");
+	EmitSound( "Debris.AlienTeleport" );
 }
 
 void CWarpBall::Think(void)

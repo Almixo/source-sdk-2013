@@ -174,8 +174,7 @@ void CNPC_Hornet::DieTouch ( CBaseEntity *pOther )
 	// only make noise if we actually plug something
 	if ( pOther->m_takedamage != DAMAGE_NO )
 	{
-		CPASAttenuationFilter filter( this );
-		EmitSound( filter, entindex(), "Hornet.Die" );
+		EmitSound( "Hornet.Die" );
 
 		CBaseEntity *pAttacker = GetOwnerEntity() ? GetOwnerEntity() : this;
 		CTakeDamageInfo info( this, pAttacker, m_flDamage, DMG_BULLET );
@@ -339,8 +338,7 @@ void CNPC_Hornet::TrackTarget ( void )
 	
 	if ( flDelta < 0.5 )
 	{// hafta turn wide again. play sound
-		CPASAttenuationFilter filter( this );
-		EmitSound( filter, entindex(), "Hornet.Buzz" );
+		EmitSound( "Hornet.Buzz" );
 	}
 
 	if ( flDelta <= 0 && m_iHornetType == HORNET_TYPE_RED )
@@ -394,8 +392,7 @@ void CNPC_Hornet::TrackTarget ( void )
 				128				// brightness
 			);
 
-			CPASAttenuationFilter filter2( this );
-			EmitSound( filter2, entindex(), "Hornet.Buzz" );
+			EmitSound( "Hornet.Buzz" );
 			SetAbsVelocity( GetAbsVelocity() * 2 );
 			SetNextThink( gpGlobals->curtime + 1.0f );
 			// don't attack again

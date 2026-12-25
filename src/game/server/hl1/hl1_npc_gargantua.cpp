@@ -190,8 +190,7 @@ void CStomp::Spawn( void )
 	m_uiFramerate = 30;
 //	pev->rendermode = kRenderTransTexture;
 //	SetBrightness( 0 );
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "Garg.Stomp" );
+	EmitSound( "Garg.Stomp" );
 
 }
 
@@ -584,8 +583,7 @@ void CNPC_Gargantua::StartTask( const Task_t *pTask )
 
 		if ( random->RandomInt(0,100) < 30 )
 		{
-			CPASAttenuationFilter filter( this );
-			EmitSound( filter, entindex(), "Garg.Attack" );
+			EmitSound( "Garg.Attack" );
 		}
 			
 		TaskComplete();
@@ -982,8 +980,7 @@ void CNPC_Gargantua::StompAttack( void )
 
 	CStomp::StompCreate( vecStart, trace.endpos, 0, this );
 	UTIL_ScreenShake( GetAbsOrigin(), 12.0, 100.0, 2.0, 1000, SHAKE_START );
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "Garg.StompSound" );
+	EmitSound( "Garg.StompSound" );
 
 	UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() - Vector(0,0,20), MASK_SOLID, this, COLLISION_GROUP_NONE, &trace );
 	if ( trace.fraction < 1.0 )
@@ -1065,8 +1062,7 @@ void CNPC_Gargantua::TraceAttack( const CTakeDamageInfo &info, const Vector &vec
 	{
 		if ( m_painSoundTime < gpGlobals->curtime )
 		{
-			CPASAttenuationFilter filter( this );
-			EmitSound( filter, entindex(), "Garg.Pain" );
+			EmitSound( "Garg.Pain" );
 
 			m_painSoundTime = gpGlobals->curtime + random->RandomFloat( 2.5, 4 );
 		}

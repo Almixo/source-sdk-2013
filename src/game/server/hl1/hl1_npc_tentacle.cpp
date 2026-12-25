@@ -710,8 +710,7 @@ void CNPC_Tentacle::Cycle( void )
 				if (m_flNextSong < gpGlobals->curtime)
 				{
 					// play "I hear new something" sound
-					CPASAttenuationFilter filter( this );
-					EmitSound( filter, entindex(), "Tentacle.Sing" );
+					EmitSound( "Tentacle.Sing" );
 
 					m_flNextSong = gpGlobals->curtime + random->RandomFloat( 10, 20 );
 				}

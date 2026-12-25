@@ -252,8 +252,7 @@ int CNPC_Houndeye::RangeAttack1Conditions ( float flDot, float flDist )
 //=========================================================
 void CNPC_Houndeye::IdleSound ( void )
 {
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "HoundEye.Idle" );	
+	EmitSound( "HoundEye.Idle" );	
 }
 
 //=========================================================
@@ -261,8 +260,7 @@ void CNPC_Houndeye::IdleSound ( void )
 //=========================================================
 void CNPC_Houndeye::WarmUpSound ( void )
 {
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(),"HoundEye.Warn" );	
+	EmitSound( "HoundEye.Warn" );	
 }
 
 //=========================================================
@@ -270,8 +268,7 @@ void CNPC_Houndeye::WarmUpSound ( void )
 //=========================================================
 void CNPC_Houndeye::WarnSound ( void )
 {
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "HoundEye.Hunt" );	
+	EmitSound( "HoundEye.Hunt" );	
 }
 
 //=========================================================
@@ -283,8 +280,7 @@ void CNPC_Houndeye::AlertSound ( void )
 	if ( m_pSquad && !m_pSquad->IsLeader( this ) )
 		 return; // only leader makes ALERT sound.
 
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "HoundEye.Alert" );
+	EmitSound( "HoundEye.Alert" );
 }
 
 //=========================================================
@@ -292,8 +288,7 @@ void CNPC_Houndeye::AlertSound ( void )
 //=========================================================
 void CNPC_Houndeye::DeathSound( const CTakeDamageInfo &info )
 {
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "HoundEye.Die" );	
+	EmitSound( "HoundEye.Die" );	
 }
 
 //=========================================================
@@ -301,8 +296,7 @@ void CNPC_Houndeye::DeathSound( const CTakeDamageInfo &info )
 //=========================================================
 void CNPC_Houndeye::PainSound ( const CTakeDamageInfo &info )
 {
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "HoundEye.Pain" );	
+	EmitSound( "HoundEye.Pain" );	
 }
 
 //=========================================================
@@ -386,15 +380,13 @@ void CNPC_Houndeye::HandleAnimEvent( animevent_t *pEvent )
 
 		case HOUND_AE_ANGERSOUND1:
 			{
-				CPASAttenuationFilter filter( this );
-				EmitSound( filter, entindex(), "HoundEye.Anger1" );	
+				EmitSound( "HoundEye.Anger1" );	
 			}
 			break;
 
 		case HOUND_AE_ANGERSOUND2:
 			{
-				CPASAttenuationFilter filter2( this );
-				EmitSound( filter2, entindex(), "HoundEye.Anger2" );	
+				EmitSound( "HoundEye.Anger2" );	
 			}
 			break;
 
@@ -419,8 +411,7 @@ void CNPC_Houndeye::SonicAttack ( void )
 	float		flAdjustedDamage;
 	float		flDist;
 
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "HoundEye.Sonic");
+	EmitSound( "HoundEye.Sonic" );
 
 	CBroadcastRecipientFilter filter2;
 	te->BeamRingPoint( filter2, 0.0, 

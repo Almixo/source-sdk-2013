@@ -356,33 +356,28 @@ void CNPC_Controller::PainSound( const CTakeDamageInfo &info )
 {
 	if (random->RandomInt(0,5) < 2)
 	{
-		CPASAttenuationFilter filter( this );
-		EmitSound( filter, entindex(), "Controller.Pain" );
+		EmitSound( "Controller.Pain" );
 	}
 }
 
 void CNPC_Controller::AlertSound( void )
 {
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "Controller.Alert" ); 
+	EmitSound( "Controller.Alert" ); 
 }
 
 void CNPC_Controller::IdleSound( void )
 {
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "Controller.Idle" );
+	EmitSound( "Controller.Idle" );
 }
 
 void CNPC_Controller::AttackSound( void )
 {
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "Controller.Attack" );
+	EmitSound( "Controller.Attack" );
 }
 
 void CNPC_Controller::DeathSound( const CTakeDamageInfo &info )
 {
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "Controller.Die" );
+	EmitSound( "Controller.Die" );
 }
 
 //=========================================================

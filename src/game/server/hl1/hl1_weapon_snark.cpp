@@ -122,8 +122,7 @@ void CWeaponSnark::PrimaryAttack( void )
 	}
 
 	// play hunt sound
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "WpnSnark.PrimaryAttack" );
+	EmitSound( "WpnSnark.PrimaryAttack" );
 
 	CSoundEnt::InsertSound( SOUND_DANGER, GetAbsOrigin(), 200, 0.2 );
 
@@ -177,8 +176,7 @@ void CWeaponSnark::WeaponIdle( void )
 
 bool CWeaponSnark::Deploy( void )
 {
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "WpnSnark.Deploy" );
+	EmitSound( "WpnSnark.Deploy" );
 
 	return BaseClass::Deploy();
 }

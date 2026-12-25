@@ -352,15 +352,13 @@ void CNPC_AlienGrunt::HandleAnimEvent( animevent_t *pEvent )
 	case AGRUNT_AE_LEFT_FOOT:
 		// left foot
 		{
-			CPASAttenuationFilter filter2( this );
-			EmitSound( filter2, entindex(), "AlienGrunt.LeftFoot" );
+			EmitSound( "AlienGrunt.LeftFoot" );
 		}
 		break;
 	case AGRUNT_AE_RIGHT_FOOT:
 		// right foot
 		{
-			CPASAttenuationFilter filter3( this );
-			EmitSound( filter3, entindex(), "AlienGrunt.RightFoot" );
+			EmitSound( "AlienGrunt.RightFoot" );
 		}
 		break;
 
@@ -457,8 +455,7 @@ void CNPC_AlienGrunt::DeathSound( const CTakeDamageInfo &info )
 {
 	StopTalking();
 
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "AlienGrunt.Die" );
+	EmitSound( "AlienGrunt.Die" );
 }
 
 //=========================================================
@@ -468,8 +465,7 @@ void CNPC_AlienGrunt::AlertSound( void )
 {
 	StopTalking();
 
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "AlienGrunt.Alert" );
+	EmitSound( "AlienGrunt.Alert" );
 }
 
 //=========================================================
@@ -479,8 +475,7 @@ void CNPC_AlienGrunt::AttackSound( void )
 {
 	StopTalking();
 
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "AlienGrunt.Attack" );
+	EmitSound( "AlienGrunt.Attack" );
 }
 
 //=========================================================
@@ -497,8 +492,7 @@ void CNPC_AlienGrunt::PainSound( const CTakeDamageInfo &info )
 
 	StopTalking();
 
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(),"AlienGrunt.Pain" );
+	EmitSound( "AlienGrunt.Pain" );
 }
 
 //=========================================================
@@ -540,8 +534,7 @@ void CNPC_AlienGrunt::PrescheduleThink ( void )
 		if ( m_flNextWordTime < gpGlobals->curtime )
 		{
 			// play a new sound
-			CPASAttenuationFilter filter( this );
-			EmitSound( filter, entindex(), "AlienGrunt.Idle" );
+			EmitSound( "AlienGrunt.Idle" );
 
 			// is this word our last?
 			if ( random->RandomInt( 1, 10 ) <= 1 )

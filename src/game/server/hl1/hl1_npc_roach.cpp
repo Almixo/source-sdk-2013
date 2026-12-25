@@ -319,8 +319,7 @@ void CNPC_Roach::PickNewDest ( int iCondition )
 	if ( random->RandomInt( 0, 9 ) == 1 )
 	{
 		// every once in a while, a roach will play a skitter sound when they decide to run
-		CPASAttenuationFilter filter( this );
-		EmitSound( filter, entindex(), "Roach.Walk" );
+		EmitSound( "Roach.Walk" );
 	}
 }
 

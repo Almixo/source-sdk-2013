@@ -247,29 +247,25 @@ void CNPC_Zombie::PainSound( const CTakeDamageInfo &info )
 {
 	if ( random->RandomInt(0,5) < 2)
 	{
-		CPASAttenuationFilter filter( this );
-		EmitSound( filter, entindex(), "Zombie.Pain" );
+		EmitSound( "Zombie.Pain" );
 	}
 }
 
 void CNPC_Zombie::AlertSound( void )
 {
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "Zombie.Alert" );
+	EmitSound( "Zombie.Alert" );
 }
 
 void CNPC_Zombie::IdleSound( void )
 {
 	// Play a random idle sound
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "Zombie.Idle" );
+	EmitSound( "Zombie.Idle" );
 }
 
 void CNPC_Zombie::AttackSound( void )
 {
 	// Play a random attack sound
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "Zombie.Attack" );
+	EmitSound( "Zombie.Attack" );
 }
 
 int CNPC_Zombie::MeleeAttack1Conditions ( float flDot, float flDist )

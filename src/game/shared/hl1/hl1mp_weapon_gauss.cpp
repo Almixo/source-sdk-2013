@@ -633,7 +633,7 @@ void CWeaponGauss::Fire( Vector vecOrigSrc, Vector vecDir, float flDamage )
 
 	SendWeaponAnim( m_bPrimaryFire ? ACT_VM_PRIMARYATTACK : ACT_VM_SECONDARYATTACK );
 
-	CPASAttenuationFilter filter( this );
+	CPASAttenuationFilter filter( this, "Weapon_Gauss.Fire" );
 
 	CSoundParameters params;
 	if ( GetParametersForSound( "Weapon_Gauss.Fire", params, NULL ) )

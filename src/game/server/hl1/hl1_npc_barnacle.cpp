@@ -234,8 +234,7 @@ void CNPC_Barnacle::BarnacleThink ( void )
 		// prey has just been lifted into position ( if the victim origin + eye height + 8 is higher than the bottom of the barnacle, it is assumed that the head is within barnacle's body )
 				m_fLiftingPrey = FALSE;
 
-				CPASAttenuationFilter filter( this );
-				EmitSound( filter, entindex(), "Barnacle.Bite");
+				EmitSound( "Barnacle.Bite" );
 
 				// Take a while to kill the player
 				m_flKillVictimTime = gpGlobals->curtime + 10;
@@ -293,8 +292,7 @@ void CNPC_Barnacle::BarnacleThink ( void )
 			// bite prey every once in a while
 			if ( pVictim && ( random->RandomInt( 0, 49 ) == 0 ) )
 			{
-				CPASAttenuationFilter filter( this );
-				EmitSound( filter, entindex(), "Barnacle.Chew" );
+				EmitSound( "Barnacle.Chew" );
 
 				if ( pVictim )
 				{
@@ -334,8 +332,7 @@ void CNPC_Barnacle::BarnacleThink ( void )
 			CGib::SpawnRandomGibs( this, 1, GIB_HUMAN );
 			m_cGibs--;
 
-			CPASAttenuationFilter filter( this );
-			EmitSound( filter, entindex(), "Barnacle.Chew" );
+			EmitSound( "Barnacle.Chew" );
 		}
 
 		pTouchEnt = TongueTouchEnt( &flLength );
@@ -352,8 +349,7 @@ void CNPC_Barnacle::BarnacleThink ( void )
 
 			if ( pBCC && pBCC->DispatchInteraction( g_interactionBarnacleVictimGrab, &vecGrabPos, this ) )
 			{
-				CPASAttenuationFilter filter( this );
-				EmitSound( filter, entindex(), "Barnacle.Alert" );
+				EmitSound( "Barnacle.Alert" );
 
 				SetSequenceByName ( "attack1" );
 
@@ -431,8 +427,7 @@ void CNPC_Barnacle::Event_Killed( const CTakeDamageInfo &info )
 
 	CGib::SpawnRandomGibs( this, 4, GIB_HUMAN );
 
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "Barnacle.Die" );
+	EmitSound( "Barnacle.Die" );
 
 	SetActivity ( ACT_DIESIMPLE );
 	SetBoneController( 0, 0 );

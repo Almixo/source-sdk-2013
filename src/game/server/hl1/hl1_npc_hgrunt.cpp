@@ -1069,8 +1069,7 @@ void CNPC_HGrunt::HandleAnimEvent( animevent_t *pEvent )
 	{
 		case HGRUNT_AE_RELOAD:
 		{
-			CPASAttenuationFilter filter( this );
-			EmitSound( filter, entindex(), "HGrunt.Reload" );
+			EmitSound( "HGrunt.Reload" );
 
 			m_cAmmoLoaded = m_iClipSize;
 			ClearCondition( COND_NO_PRIMARY_AMMO);
@@ -1094,8 +1093,7 @@ void CNPC_HGrunt::HandleAnimEvent( animevent_t *pEvent )
 
 		case HGRUNT_AE_GREN_LAUNCH:
 		{
-			CPASAttenuationFilter filter2( this );
-			EmitSound( filter2, entindex(), "HGrunt.GrenadeLaunch" );
+			EmitSound( "HGrunt.GrenadeLaunch" );
 			
 			Vector vecSrc;
 			QAngle angAngles;
@@ -1151,8 +1149,7 @@ void CNPC_HGrunt::HandleAnimEvent( animevent_t *pEvent )
 			{
 				Shotgun( );
 
-				CPASAttenuationFilter filter4( this );
-				EmitSound( filter4, entindex(), "HGrunt.Shotgun" );
+				EmitSound( "HGrunt.Shotgun" );
 			}
 		
 			CSoundEnt::InsertSound ( SOUND_COMBAT, GetAbsOrigin(), 384, 0.3 );
@@ -1360,8 +1357,7 @@ void CNPC_HGrunt::PainSound( const CTakeDamageInfo &info )
 	if ( gpGlobals->curtime < m_flNextPainTime )
 		return;
 
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "HGrunt.Pain" );
+	EmitSound( "HGrunt.Pain" );
 
 	m_flNextPainTime = gpGlobals->curtime + 1;
 }

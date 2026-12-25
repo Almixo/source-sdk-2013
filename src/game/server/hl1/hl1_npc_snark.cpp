@@ -193,8 +193,7 @@ void CSnark::Event_Killed( const CTakeDamageInfo &inputInfo )
 
 bool CSnark::Event_Gibbed( const CTakeDamageInfo &info )
 {
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "Snark.Gibbed" );
+	EmitSound( "Snark.Gibbed" );
 
 	return BaseClass::Event_Gibbed( info );
 }
@@ -267,8 +266,7 @@ void CSnark::HuntThink( void )
 	// squeek if it's about time blow up
 	if ( (m_flDie - gpGlobals->curtime <= 0.5) && (m_flDie - gpGlobals->curtime >= 0.3) )
 	{
-		CPASAttenuationFilter filter( this );
-		EmitSound( filter, entindex(), "Snark.Squeak" );
+		EmitSound( "Snark.Squeak" );
 		CSoundEnt::InsertSound( SOUND_COMBAT, GetAbsOrigin(), 256, 0.25 );
 	}
 

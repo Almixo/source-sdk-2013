@@ -335,8 +335,7 @@ void CNPC_Bullsquid::IdleSound( void )
 //=========================================================
 void CNPC_Bullsquid::PainSound( const CTakeDamageInfo &info )
 {
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "Bullsquid.Pain" );	
+	EmitSound( "Bullsquid.Pain" );	
 }
 
 //=========================================================
@@ -344,8 +343,7 @@ void CNPC_Bullsquid::PainSound( const CTakeDamageInfo &info )
 //=========================================================
 void CNPC_Bullsquid::AlertSound( void )
 {
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "Bullsquid.Alert" );	
+	EmitSound( "Bullsquid.Alert" );	
 }
 
 //=========================================================
@@ -353,8 +351,7 @@ void CNPC_Bullsquid::AlertSound( void )
 //=========================================================
 void CNPC_Bullsquid::DeathSound( const CTakeDamageInfo &info )
 {
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "Bullsquid.Die" );	
+	EmitSound( "Bullsquid.Die" );	
 }
 
 //=========================================================
@@ -362,8 +359,7 @@ void CNPC_Bullsquid::DeathSound( const CTakeDamageInfo &info )
 //=========================================================
 void CNPC_Bullsquid::AttackSound( void )
 {
-	CPASAttenuationFilter filter( this );
-	EmitSound( filter, entindex(), "Bullsquid.Attack" );	
+	EmitSound( "Bullsquid.Attack" );	
 }
 
 //=========================================================
@@ -490,8 +486,7 @@ void CNPC_Bullsquid::HandleAnimEvent( animevent_t *pEvent )
 				if ( pHurt )
 				{
 					// croonchy bite sound
-					CPASAttenuationFilter filter( this );
-					EmitSound( filter, entindex(), "Bullsquid.Bite" );	
+					EmitSound( "Bullsquid.Bite" );	
 
 					// screeshake transforms the viewmodel as well as the viewangle. No problems with seeing the ends of the viewmodels.
 					UTIL_ScreenShake( pHurt->GetAbsOrigin(), 25.0, 1.5, 0.7, 2, SHAKE_START );
@@ -915,8 +910,7 @@ void CNPC_Bullsquid::StartTask ( const Task_t *pTask )
 	{
 	case TASK_MELEE_ATTACK2:
 		{
-			CPASAttenuationFilter filter( this );
-			EmitSound( filter, entindex(), "Bullsquid.Growl" );		
+			EmitSound( "Bullsquid.Growl" );		
 			BaseClass::StartTask ( pTask );
 			break;
 		}

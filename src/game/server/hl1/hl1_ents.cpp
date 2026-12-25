@@ -1249,8 +1249,7 @@ void CXenTree::Attack( void )
 		SetActivity( ACT_MELEE_ATTACK1 );
 		m_flPlaybackRate = random->RandomFloat( 1.0, 1.4 );
 
-		CPASAttenuationFilter filter( this );
-		EmitSound( filter, entindex(), "XenTree.AttackMiss" );
+		EmitSound( "XenTree.AttackMiss" );
 	}
 }
 
@@ -1285,8 +1284,7 @@ void CXenTree::HandleAnimEvent( animevent_t *pEvent )
 					
 			if ( sound )
 			{
-				CPASAttenuationFilter filter( this );
-				EmitSound( filter, entindex(), "XenTree.AttackHit" );
+				EmitSound( "XenTree.AttackHit" );
 			}
 		}
 		return;
