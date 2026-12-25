@@ -106,6 +106,16 @@ static const Vector g_bludgeonMins(-BLUDGEON_HULL_DIM, -BLUDGEON_HULL_DIM, -BLUD
 static const Vector g_bludgeonMaxs(BLUDGEON_HULL_DIM, BLUDGEON_HULL_DIM, BLUDGEON_HULL_DIM);
 
 #ifndef CLIENT_DLL
+// UTIL_EmitAmbientSound wants a wave, so look the script up first
+static void EmitCrowbarSound( const Vector &vecOrigin, const char *pszScriptName, float flVolume, int iPitch )
+{
+	CSoundParameters params;
+	if ( flVolume > 0.0f && CBaseEntity::GetParametersForSound( pszScriptName, params, nullptr ) )
+	{
+		UTIL_EmitAmbientSound( 0, vecOrigin, params.soundname, flVolume, params.soundlevel, 0, iPitch );
+	}
+}
+
 void HandleSound( trace_t *ptr )
 {
 	// hit the world, try to play sound based on texture material type
@@ -114,22 +124,6 @@ void HandleSound( trace_t *ptr )
 	char *strTextureSound = "";
 	float fvol;
 	float fvolbar;
-
-	if ( !g_pGameRules->PlayTextureSounds() )
-	{
-		fvolbar = 0.6;
-
-		CSoundParameters params;
-		if ( CBaseEntity::GetParametersForSound( "Weapon_Crowbar.Melee_HitWorld", params, nullptr ) )
-		{
-			params.volume = fvolbar;
-
-			// play the crowbar sound
-			UTIL_EmitAmbientSound( 0, ptr->endpos, params.soundname, fvolbar, params.soundlevel, 0, params.pitch );
-		}
-
-		return;
-	}
 
 	CBaseEntity *pEntity = ptr->m_pEnt;
 
@@ -197,6 +191,14 @@ void HandleSound( trace_t *ptr )
 		break;
 	}
 
+	// deathmatch has no surface sounds: bodies still thwack, anything else
+	// only gets the crowbar, at full volume
+	if ( !g_pGameRules->PlayTextureSounds() && chTextureType != CHAR_TEX_FLESH )
+	{
+		EmitCrowbarSound( ptr->endpos, "Weapon_Crowbar.Melee_HitWorld", 1.0f, 98 + RandomInt( 0, 3 ) );
+		return;
+	}
+
 	// did we hit a breakable?
 
 	if ( pEntity && FClassnameIs( pEntity, "func_breakable" ) )
@@ -212,20 +214,15 @@ void HandleSound( trace_t *ptr )
 		if ( ptr->fraction != 1.0 && RandomInt( 0, 1 ) )
 		{
 			g_pEffects->Sparks( ptr->endpos );
+			EmitCrowbarSound( ptr->endpos, "HL1.Spark", random->RandomFloat( 0.7f, 1.0f ), PITCH_NORM );
 		}
 	}
 
 	// play the surface sound
-	UTIL_EmitAmbientSound( 0, ptr->endpos, strTextureSound, fvol, SNDLVL_80dB, 0, 96 + RandomInt( 0, 15 ) );
+	EmitCrowbarSound( ptr->endpos, strTextureSound, fvol, 96 + RandomInt( 0, 15 ) );
 
-	CSoundParameters params;
-	if ( CBaseEntity::GetParametersForSound( "Weapon_Crowbar.Melee_HitWorld", params, nullptr ) )
-	{
-		params.volume = fvolbar;
-
-		// play the crowbar sound
-		UTIL_EmitAmbientSound( 0, ptr->endpos, params.soundname, fvolbar, params.soundlevel, 0, params.pitch );
-	}
+	// play the crowbar sound
+	EmitCrowbarSound( ptr->endpos, "Weapon_Crowbar.Melee_HitWorld", fvolbar, 98 + RandomInt( 0, 3 ) );
 }
 #endif
 
@@ -256,6 +253,7 @@ void CWeaponCrowbar::Precache(void)
 	CBaseEntity::PrecacheScriptSound( "HL1.Slosh" );
 	CBaseEntity::PrecacheScriptSound( "HL1.Wood" );
 	CBaseEntity::PrecacheScriptSound( "HL1.Glass_Computer" );
+	CBaseEntity::CBaseEntity::PrecacheScriptSound( "HL1.Spark" );
 }
 
 //------------------------------------------------------------------------------
