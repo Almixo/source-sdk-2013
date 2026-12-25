@@ -389,6 +389,10 @@ void CHL1MP_Player::PackDeadPlayerItems( void )
 
 	pBox->SetAbsAngles( qAng );
 
+	// as in Half-Life, a dropped box goes away after two minutes
+	pBox->SetThink( &CBaseEntity::SUB_Remove );
+	pBox->SetNextThink( gpGlobals->curtime + 120.0f );
+
 	/*if ( iAmmoRules == GR_PLR_DROP_AMMO_ALL )
 	{
 		for ( int i = 0; i < ARRAYSIZE( iAmmoIndex ); i++ )
@@ -419,8 +423,8 @@ void CHL1MP_Player::PackDeadPlayerItems( void )
 
 	for ( int i = 0; i < ARRAYSIZE( pWeapon ) && pWeapon[i] != nullptr; i++ )
 	{
-		pBox->AddWeapon( pWeapon[i] );
 		Weapon_Detach( pWeapon[i] );
+		pBox->AddWeapon( pWeapon[i] );
 	}
 
 	DevMsg( "Packed guns: %s.\n", iWeaponRules > 7 ? "active" : "all" );
