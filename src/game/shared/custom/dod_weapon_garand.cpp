@@ -11,6 +11,7 @@ class CM1Rifle : public CBaseDoDCombatWeapon
 
 	DECLARE_NETWORKCLASS();
 	DECLARE_PREDICTABLE();
+	virtual int GetShellType() const { return 4; }
 public:
 	CM1Rifle();
 

@@ -44,6 +44,7 @@ public:
 	virtual int CalcAimLayerSequence( float *flCycle, float *flAimSequenceWeight, bool bForceIdle );
 	virtual float SetOuterBodyYaw( float flValue );
 	virtual Activity CalcMainActivity();
+	virtual void Update( float eyeYaw, float eyePitch );
 	virtual float GetCurrentMaxGroundSpeed();
 	virtual void ClearAnimationState();
 	virtual bool ShouldUpdateAnimState();
@@ -58,6 +59,7 @@ private:
 	
 	const char* GetWeaponSuffix();
 	int LookupReloadSequence( const char *pPrefix, const char *pWeaponSuffix );
+	virtual void ComputeSequences( CStudioHdr *pStudioHdr );
 	bool HandleJumping();
 	bool HandleDeath( Activity *deathActivity );
 
@@ -67,6 +69,7 @@ private:
 	CHL1_Player *m_pOuter;
 	
 	bool m_bJumping;
+	bool m_bLongJump;
 	bool m_bFirstJumpFrame;
 	float m_flJumpStartTime;
 
@@ -75,11 +78,29 @@ private:
 
 	bool m_bReloading;
 	float m_flReloadStartTime;
-	CHandle<CBaseCombatWeapon> m_hReloadWeapon;
+	CHandle<CBaseCombatWeapon> m_hActionWeapon;	// what is being fired or reloaded
+	float m_flLastActionTime;	// when we were last firing or reloading
 
 	bool m_bDying;
 	Activity m_DeathActivity;
 };
+
+
+// Half-Life's speeds: below the first there are no footsteps, so Shift-walking is
+// silent, and from the second they are running ones
+void CHL1_Player::GetStepSoundVelocities( float *velwalk, float *velrun )
+{
+	if ( ( GetFlags() & FL_DUCKING ) || GetMoveType() == MOVETYPE_LADDER )
+	{
+		*velwalk = 60;
+		*velrun = 80;
+	}
+	else
+	{
+		*velwalk = 120;
+		*velrun = 210;
+	}
+}
 
 
 IHL1MPPlayerAnimState* CreatePlayerAnimState( CHL1_Player *pPlayer )
@@ -98,9 +119,11 @@ CPlayerAnimState::CPlayerAnimState()
 {
 	m_pOuter = NULL;
 	m_bJumping = false;
+	m_bLongJump = false;
 	m_bFirstJumpFrame = false;
 	m_bFiring = false;
 	m_bReloading = false;
+	m_flLastActionTime = 0.0f;
 }
 
 
@@ -127,6 +150,37 @@ const char* CPlayerAnimState::GetWeaponSuffix()
 }
 
 
+// The base class cross-fades between upper body sequences, and gives the one
+// fading out the new one's cycle, which replays the end of a shot. Cut straight
+// to and from firing and reloading instead.
+void CPlayerAnimState::ComputeSequences( CStudioHdr *pStudioHdr )
+{
+	if ( m_bFiring || m_bReloading )
+		m_flLastActionTime = gpGlobals->curtime;
+
+	BaseClass::ComputeSequences( pStudioHdr );
+
+#ifdef CLIENT_DLL
+	// long enough for the base class's cross-fade to be over
+	if ( gpGlobals->curtime - m_flLastActionTime > 0.3f )
+		return;
+
+	float flCycle = m_pOuter->GetCycle();
+	float flWeight = 1.0f;
+	const int iSequence = CalcAimLayerSequence( &flCycle, &flWeight, true );
+
+	for ( int i = 0; i < NUM_AIMSEQUENCE_LAYERS; i++ )
+		m_pOuter->GetAnimOverlay( AIMSEQUENCE_LAYER + i )->m_flWeight = 0.0f;
+
+	CAnimationLayer *pLayer = m_pOuter->GetAnimOverlay( AIMSEQUENCE_LAYER );
+	pLayer->m_nSequence = iSequence;
+	pLayer->m_flCycle = flCycle;
+	pLayer->m_flWeight = flWeight;
+	pLayer->m_nOrder = AIMSEQUENCE_LAYER;
+#endif
+}
+
+
 // not every model has every reload, or names them the same way; -1 if it has none
 int CPlayerAnimState::LookupReloadSequence( const char *pPrefix, const char *pWeaponSuffix )
 {
@@ -149,11 +203,22 @@ int CPlayerAnimState::LookupReloadSequence( const char *pPrefix, const char *pWe
 
 int CPlayerAnimState::CalcAimLayerSequence( float *flCycle, float *flAimSequenceWeight, bool bForceIdle )
 {
+	// a long jump takes over the upper body until landing, shooting or not
+	if ( m_bJumping && m_bLongJump && !m_bDying )
+	{
+		const int iLeap = m_pOuter->LookupSequence( "long_jump" );
+		if ( iLeap != -1 )
+		{
+			*flCycle = Min( ( gpGlobals->curtime - m_flJumpStartTime ) / m_pOuter->SequenceDuration( iLeap ), 1.0f );
+			return iLeap;
+		}
+	}
+
 	const char *pWeaponSuffix = GetWeaponSuffix();
 	if ( !pWeaponSuffix )
 		return 0;
 
-	if ( strcmp( pWeaponSuffix, "glock" ) == 0 )
+	if ( FStrEq( pWeaponSuffix, "glock" ) )
 		pWeaponSuffix = "onehanded";
 
 	// Are we standing or crouching?
@@ -174,9 +239,9 @@ int CPlayerAnimState::CalcAimLayerSequence( float *flCycle, float *flAimSequence
 		}
 	}
 
-	// switching weapons abandons the reload
-	if ( m_bReloading && m_hReloadWeapon.Get() != m_pOuter->GetActiveWeapon() )
-		m_bReloading = false;
+	// switching weapons abandons the shot or the reload
+	if ( m_hActionWeapon.Get() != m_pOuter->GetActiveWeapon() )
+		m_bFiring = m_bReloading = false;
 
 	int iSequence = -1;
 	float flStartTime = m_flFireStartTime;
@@ -235,6 +300,7 @@ void CPlayerAnimState::DoAnimationEvent( PlayerAnimEvent_t event, int nData )
 	{
 		// Main animation goes to ACT_HOP.
 		m_bJumping = true;
+		m_bLongJump = nData != 0;
 		m_bFirstJumpFrame = true;
 		m_flJumpStartTime = gpGlobals->curtime;
 	}
@@ -243,13 +309,14 @@ void CPlayerAnimState::DoAnimationEvent( PlayerAnimEvent_t event, int nData )
 		// The middle part of the aim layer sequence becomes "shoot" until that animation is complete.
 		m_bFiring = true;
 		m_flFireStartTime = gpGlobals->curtime;
+		m_hActionWeapon = m_pOuter->GetActiveWeapon();
 		m_bReloading = false;	// e.g. a shotgun interrupted mid-reload
 	}
 	else if ( event == PLAYERANIMEVENT_RELOAD )
 	{
 		m_bReloading = true;
 		m_flReloadStartTime = gpGlobals->curtime;
-		m_hReloadWeapon = m_pOuter->GetActiveWeapon();
+		m_hActionWeapon = m_pOuter->GetActiveWeapon();
 	}
 }
 
@@ -297,16 +364,11 @@ bool CPlayerAnimState::HandleJumping()
 
 int CPlayerAnimState::SelectWeightedSequence( Activity activity ) 
 {
-	// in multiplayer the server picks the sequence
-	if ( g_pGameRules->IsMultiplayer() )
-		return static_cast<CHL1MP_Player *>( m_pOuter )->m_iRealSequence;
-
-	if ( m_pOuter->GetWaterLevel() > 1 )
+	// swimming once the waist is under; other players' water level isn't sent to us
+	if ( UTIL_PointContents( m_pOuter->WorldSpaceCenter() ) & MASK_WATER )
 		activity = GetOuterXYSpeed() > 0.1f ? ACT_SWIM : ACT_HOVER;
 	else if ( activity == ACT_RUN_CROUCH )
 		activity = ACT_CROUCH;
-	else if ( activity == ACT_HOP && GetOuterXYSpeed() > 400.0f )
-		activity = ACT_LEAP;	// only the long jump is this fast
 
 	// there are several idles, and choosing at random would change every frame
 	int iSequence = ( activity == ACT_IDLE ) ? m_pOuter->LookupSequence( "look_idle" ) : m_pOuter->SelectWeightedSequence( activity );
@@ -338,7 +400,9 @@ Activity CPlayerAnimState::CalcMainActivity()
 	{
 		return deathActivity;
 	}
-	else if ( HandleJumping() )
+	// As in Half-Life, the legs follow the speed through ducked jumps and long jumps;
+	// the long jump's own animation is played by the upper body alone
+	else if ( HandleJumping() && !m_bLongJump && !( m_pOuter->GetFlags() & FL_DUCKING ) )
 	{
 		return ACT_HOP;
 	}
@@ -374,8 +438,25 @@ Activity CPlayerAnimState::CalcMainActivity()
 }
 
 
+// the speed the legs are moving at when played at normal rate; the playback rate
+// is scaled by how this compares with how fast the player is really going
+void CPlayerAnimState::Update( float eyeYaw, float eyePitch )
+{
+	BaseClass::Update( eyeYaw, eyePitch );
+
+	// The base class plays the main sequence to match the ground speed, which the
+	// jump animation has nothing to do with
+	if ( m_bJumping && !m_bLongJump && !( m_pOuter->GetFlags() & FL_DUCKING ) )
+		m_pOuter->SetPlaybackRate( 1.0f );
+}
+
 float CPlayerAnimState::GetCurrentMaxGroundSpeed()
 {
+	const float flSequenceSpeed = m_pOuter->GetSequenceGroundSpeed( m_pOuter->GetSequence() );
+	if ( flSequenceSpeed > 0.0f )
+		return flSequenceSpeed;
+
+	// for animations that don't travel, such as swimming
 	Activity act = GetCurrentMainSequenceActivity();
 	if ( act == ACT_CROUCHIDLE || act == ACT_RUN_CROUCH )
 		return MAX_CROUCHED_RUN_SPEED;
@@ -412,10 +493,12 @@ float CPlayerAnimState::CalcMovementPlaybackRate( bool *bIsMoving )
 
 	if ( eActivity == ACT_RUN || eActivity == ACT_WALK || eActivity == ACT_CROUCH )
 	{
+		// backwards is a matter of heading alone, not of falling or looking up or down
+		vel.z = 0.0f;
 		VectorNormalize( vel );
 
 		Vector vForward;
-		AngleVectors( GetOuter()->EyeAngles(), &vForward );
+		AngleVectors( QAngle( 0.0f, GetOuter()->EyeAngles()[YAW], 0.0f ), &vForward );
 
 		float flDot = DotProduct( vel, vForward );
 

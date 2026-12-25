@@ -122,9 +122,7 @@ void CWeaponMP5::PrimaryAttack( void )
 	EjectShell( pPlayer, 0 );
 
 	HL1PunchPitch( pPlayer, SharedRandomFloat( "mp5punch", -2, 2 ) );
-#ifdef CLIENT_DLL
-	pPlayer->DoMuzzleFlash();
-#else
+#ifndef CLIENT_DLL
 	pPlayer->SetMuzzleFlashTime( gpGlobals->curtime + 0.5 );
 #endif
 

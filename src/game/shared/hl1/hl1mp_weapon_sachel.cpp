@@ -272,15 +272,15 @@ void CWeaponSatchel::Throw( void )
 
 			SendWeaponAnim( ACT_VM_DRAW );
 
-			// player "shoot" animation
-			pPlayer->SetAnimation( PLAYER_ATTACK1 );
-
 			m_iChargeReady = 1;
 			
 			pPlayer->RemoveAmmo( 1, m_iPrimaryAmmoType );
 
 		}
 #endif
+
+		// player "shoot" animation, which the client predicts
+		pPlayer->SetAnimation( PLAYER_ATTACK1 );
 
 		m_flNextPrimaryAttack = gpGlobals->curtime + 1.0;
 		m_flNextSecondaryAttack = gpGlobals->curtime + 0.5;

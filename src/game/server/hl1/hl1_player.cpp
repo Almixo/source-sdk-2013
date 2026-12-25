@@ -96,7 +96,36 @@ BEGIN_DATADESC( CHL1_Player )
 END_DATADESC()
 
 
+extern void TE_PlayerAnimEvent( CBasePlayer *pPlayer, PlayerAnimEvent_t event, int nData );
+
+// singleplayer: multiplayer overrides both of these
+void CHL1_Player::SetAnimation( PLAYER_ANIM playerAnim )
+{
+	if ( playerAnim == PLAYER_ATTACK1 )
+		DoAnimationEvent( PLAYERANIMEVENT_FIRE_GUN );
+	else if ( playerAnim == PLAYER_RELOAD )
+		DoAnimationEvent( PLAYERANIMEVENT_RELOAD );
+
+	BaseClass::SetAnimation( playerAnim );
+}
+
+void CHL1_Player::DoAnimationEvent( PlayerAnimEvent_t event, int nData )
+{
+	TE_PlayerAnimEvent( this, event, nData );
+}
+
 IMPLEMENT_SERVERCLASS_ST( CHL1_Player, DT_HL1Player )
+	// the client animates players itself, so ours mustn't overwrite what it works out
+	SendPropExclude( "DT_BaseAnimating", "m_flPoseParameter" ),
+	SendPropExclude( "DT_BaseAnimating", "m_flPlaybackRate" ),
+	SendPropExclude( "DT_BaseAnimating", "m_nSequence" ),
+	SendPropExclude( "DT_BaseAnimating", "m_nNewSequenceParity" ),
+	SendPropExclude( "DT_BaseAnimating", "m_nResetEventsParity" ),
+	SendPropExclude( "DT_BaseEntity", "m_angRotation" ),
+	SendPropExclude( "DT_BaseAnimatingOverlay", "overlay_vars" ),
+	SendPropExclude( "DT_ServerAnimationData", "m_flCycle" ),
+	SendPropExclude( "DT_AnimTimeMustBeFirst", "m_flAnimTime" ),
+
 	SendPropInt( SENDINFO( m_bHasLongJump ), 1, SPROP_UNSIGNED ),
 	SendPropInt( SENDINFO( m_nFlashBattery ), 8, SPROP_UNSIGNED ),
 	SendPropBool( SENDINFO( m_bIsPullingObject ) ),
@@ -633,7 +662,7 @@ void CHL1_Player::CheckTimeBasedDamage( void )
 				// after the player has been drowning and finally takes a breath
 				if (m_idrowndmg > m_idrownrestored)
 				{
-					int idif = min(m_idrowndmg - m_idrownrestored, 10);
+					int idif = Min(m_idrowndmg - m_idrownrestored, 10);
 
 					TakeHealth(idif, DMG_GENERIC);
 					m_idrownrestored += idif;

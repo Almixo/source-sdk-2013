@@ -40,6 +40,10 @@ public:
 	DECLARE_NETWORKCLASS();
 	DECLARE_PREDICTABLE();
 
+public:
+	virtual int GetShellType() const { return 0; }
+
+
 	CGDWeapon(void);
 
 	void UpdateOnRemove(void);

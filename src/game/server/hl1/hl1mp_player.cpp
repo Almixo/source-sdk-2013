@@ -41,8 +41,9 @@ void TE_PlayerAnimEvent( CBasePlayer *pPlayer, PlayerAnimEvent_t event, int nDat
 {
 	CPVSFilter filter( (const Vector&)pPlayer->EyePosition() );
 
-	//Tony; pull the player who is doing it out of the recipientlist, this is predicted!!
-	/*filter.RemoveRecipient( pPlayer );*/
+	// their own client has already played it, except in singleplayer, which doesn't predict
+	if ( gpGlobals->maxClients > 1 && pPlayer->IsPredictingWeapons() )
+		filter.RemoveRecipient( pPlayer );
 
 	g_TEPlayerAnimEvent.m_hPlayer = pPlayer;
 	g_TEPlayerAnimEvent.m_iEvent = event;
@@ -89,18 +90,8 @@ BEGIN_SEND_TABLE_NOBASE( CHL1MP_Player, DT_HL1MP_PLAYER_NONEXCLUSIVE )
 END_SEND_TABLE()
 
 IMPLEMENT_SERVERCLASS_ST( CHL1MP_Player, DT_HL1MP_PLAYER )
-	SendPropExclude( "DT_BaseAnimating", "m_flPoseParameter" ),
-	SendPropExclude( "DT_BaseAnimating", "m_flPlaybackRate" ),	
-	SendPropExclude( "DT_BaseAnimating", "m_nSequence" ),
-	SendPropExclude( "DT_BaseAnimating", "m_nNewSequenceParity" ),
-	SendPropExclude( "DT_BaseAnimating", "m_nResetEventsParity" ),
-	SendPropExclude( "DT_BaseEntity", "m_angRotation" ),
-	SendPropExclude( "DT_BaseAnimatingOverlay", "overlay_vars" ),
 	SendPropExclude( "DT_BaseEntity", "m_vecOrigin" ),
 	
-	// playeranimstate and clientside animation takes care of these on the client
-	SendPropExclude( "DT_ServerAnimationData", "m_flCycle" ),	
-	SendPropExclude( "DT_AnimTimeMustBeFirst", "m_flAnimTime" ),
 
 	// Data that only gets sent to the local player.
 	SendPropDataTable( "hl1mp_pLocal", 0, &REFERENCE_SEND_TABLE( DT_HL1MP_PLAYER_EXCLUSIVE ), SendProxy_SendLocalDataTable ),
@@ -109,7 +100,6 @@ IMPLEMENT_SERVERCLASS_ST( CHL1MP_Player, DT_HL1MP_PLAYER )
 
 	SendPropEHandle( SENDINFO( m_hRagdoll ) ),
 	SendPropInt( SENDINFO( m_iSpawnInterpCounter ), 4 ),
-	SendPropInt( SENDINFO( m_iRealSequence ), 9 ),
 END_SEND_TABLE()
 
 // -------------------------------------------------------------------------------- //
@@ -144,7 +134,6 @@ void cc_GetTeams_f()
 ConCommand cc_GetTeams( "get_teams", cc_GetTeams_f, "Get global teams" );
 
 extern int gEvilImpulse101;
-static const char *s_szModelPath = "models/player/mp/";
 
 //void CHL1MP_Player::SetupVisibility( CBaseEntity *pViewEntity, unsigned char *pvs, int pvssize )
 //{
@@ -221,8 +210,7 @@ void CHL1MP_Player::FireBullets( const FireBulletsInfo_t &info )
 void CHL1MP_Player::Spawn( void )
 {
 	// the base spawn picks an animation, so there has to be a model by then
-	if ( !GetModelPtr() )
-		SetModel( "models/player/mp/gordon/gordon.mdl" );
+	SetPlayerModel();
 
 	BaseClass::Spawn();
 
@@ -230,15 +218,10 @@ void CHL1MP_Player::Spawn( void )
 	SetMoveType( MOVETYPE_WALK );
 	RemoveSolidFlags( FSOLID_NOT_SOLID );
 
-	if ( !HL1MPRules()->IsTeamplay() )
-		SetPlayerModel();
-
 	GiveDefaultItems();
 
 	SetMoveType( MOVETYPE_WALK );
 
-	m_flNextModelChangeTime = 0.0f;
-	m_flNextTeamChangeTime = 0.0f;
 	m_bHasLongJump = false;
 	m_hRagdoll = NULL;
 	m_iSpawnInterpCounter = (m_iSpawnInterpCounter + 1) % 8;
@@ -318,303 +301,64 @@ void CHL1MP_Player::Event_Killed( const CTakeDamageInfo &info )
 
 void CHL1MP_Player::PackDeadPlayerItems( void )
 {
-	int iAmmoRules = HL1MPRules()->DeadPlayerAmmo( this );
-	int iWeaponRules = HL1MPRules()->DeadPlayerWeapons( this );
+	const int iWeaponRules = HL1MPRules()->DeadPlayerWeapons( this );
+	const int iAmmoRules = HL1MPRules()->DeadPlayerAmmo( this );
 
+	// nothing to leave behind, so don't make a box
 	if ( iWeaponRules == GR_PLR_DROP_GUN_NO && iAmmoRules == GR_PLR_DROP_AMMO_NO )
 	{
-		// nothing to pack. Remove the weapons and return. Don't call create on the box!
 		RemoveAllItems( true );
 		return;
 	}
 
-	CBaseCombatWeapon *pWeapon[MAX_WEAPONS];
-	Q_memset( pWeapon, 0, sizeof pWeapon );
+	const QAngle angBox( 0, GetAbsAngles()[YAW], 0 );
+	CWeaponBox *pBox = static_cast<CWeaponBox *>( Create( "weaponbox", WorldSpaceCenter(), angBox, this ) );
 
-	int iAmmoIndex[MAX_AMMO_TYPES];
-	Q_memset( iAmmoIndex, -1, sizeof iAmmoIndex );
-
-	switch ( iWeaponRules )
-	{
-		case GR_PLR_DROP_GUN_ACTIVE:
-			if ( GetActiveWeapon() != NULL )
-				pWeapon[0] = GetActiveWeapon();
-			break;
-
-		case GR_PLR_DROP_GUN_ALL:
-			for ( int i = 0; i < MAX_WEAPONS; i++ )
-			{
-				if ( !GetWeapon( i ) )
-					continue;
-
-				pWeapon[i] = GetWeapon( i );
-			}
-		break;
-	}
-	
-	switch ( iAmmoRules )
-	{
-		case GR_PLR_DROP_AMMO_ALL:
-			for ( int i = 0; i < MAX_AMMO_TYPES; i++ )
-			{
-				Ammo_t *pAmmo = GetAmmoDef()->GetAmmoOfIndex( i );
-				if ( !pAmmo )
-					continue;
-
-				iAmmoIndex[i] = GetAmmoDef()->Index( pAmmo->pName );
-			}
-		break;
-
-		case GR_PLR_DROP_AMMO_ACTIVE:
-		{
-			if ( GetActiveWeapon() != NULL )
-			{
-				int index1 = GetActiveWeapon()->GetPrimaryAmmoType();
-				int index2 = GetActiveWeapon()->GetSecondaryAmmoType();
-
-				if ( index1 >= 0 )
-					iAmmoIndex[0] = index1;
-				if ( index2 >= 0 )
-					iAmmoIndex[1] = index2;
-			}
-		}
-		break;
-	}
-
-	CWpnBox *pBox = (CWpnBox *)Create( "w_weaponbox", GetAbsOrigin(), vec3_angle, this );
-	
-	QAngle qAng = GetAbsAngles();
-	qAng.x = 0;
-	qAng.y = 0;
-
-	pBox->SetAbsAngles( qAng );
-
-	// as in Half-Life, a dropped box goes away after two minutes
+	// as in Half-Life, it carries on the way we were going and lasts two minutes
+	pBox->SetAbsVelocity( GetAbsVelocity() * 1.2f );
 	pBox->SetThink( &CBaseEntity::SUB_Remove );
 	pBox->SetNextThink( gpGlobals->curtime + 120.0f );
 
-	/*if ( iAmmoRules == GR_PLR_DROP_AMMO_ALL )
-	{
-		for ( int i = 0; i < ARRAYSIZE( iAmmoIndex ); i++ )
-		{
-			if ( iAmmoIndex[i] == -1 )
-				continue;
+	CBaseCombatWeapon *pActive = GetActiveWeapon();
 
-			pBox->AddAmmo( base_t( GetAmmoDef()->GetAmmoOfIndex( iAmmoIndex[i] )->pName, GetAmmoCount( iAmmoIndex[i] ) ) );
+	// ammo first, while we still know what the active weapon uses. Type 0 is "no ammo".
+	for ( int iType = 1; iType < MAX_AMMO_TYPES; iType++ )
+	{
+		const bool bActive = pActive &&
+			( iType == pActive->GetPrimaryAmmoType() || iType == pActive->GetSecondaryAmmoType() );
+
+		if ( iAmmoRules != GR_PLR_DROP_AMMO_ALL && !( iAmmoRules == GR_PLR_DROP_AMMO_ACTIVE && bActive ) )
+			continue;
+
+		const Ammo_t *pAmmo = GetAmmoDef()->GetAmmoOfIndex( iType );
+		if ( pAmmo && GetAmmoCount( iType ) > 0 )
+			pBox->PackAmmo( pAmmo->pName, GetAmmoCount( iType ) );
+	}
+
+	for ( int i = 0; i < MAX_WEAPONS; i++ )
+	{
+		CBaseCombatWeapon *pWeapon = GetWeapon( i );
+		if ( !pWeapon )
+			continue;
+
+		if ( iWeaponRules == GR_PLR_DROP_GUN_ALL || ( iWeaponRules == GR_PLR_DROP_GUN_ACTIVE && pWeapon == pActive ) )
+		{
+			Weapon_Detach( pWeapon );
+			pBox->PackWeapon( pWeapon );
 		}
 	}
-	else
-	{
-		if ( iAmmoIndex[0] >= 0 )
-		{
-			pBox->AddAmmo( base_t( GetAmmoDef()->GetAmmoOfIndex( iAmmoIndex[0] )->pName, GetAmmoCount( iAmmoIndex[0] ) ) );
-		
-			if ( iAmmoIndex[1] >= 0 )
-				pBox->AddAmmo( base_t( GetAmmoDef()->GetAmmoOfIndex( iAmmoIndex[1] )->pName, GetAmmoCount( iAmmoIndex[2] ) ) );
-	}*/
 
-	for ( int i = 0; i < ARRAYSIZE( iAmmoIndex ) && iAmmoIndex[i] >= 0; i++ )
-	{
-		int index = iAmmoIndex[i];
-		const char *name = GetAmmoDef()->GetAmmoOfIndex( iAmmoIndex[i] )->pName;
-		int count = GetAmmoCount( iAmmoIndex[i] );
-		pBox->AddAmmo( index, name, count );
-	}
-
-	for ( int i = 0; i < ARRAYSIZE( pWeapon ) && pWeapon[i] != nullptr; i++ )
-	{
-		Weapon_Detach( pWeapon[i] );
-		pBox->AddWeapon( pWeapon[i] );
-	}
-
-	DevMsg( "Packed guns: %s.\n", iWeaponRules > 7 ? "active" : "all" );
-	DevMsg( "Packed ammo: %s.\n", iAmmoRules > 10 ? "active" : "all" );
-	
 	RemoveAllItems( true );
 }
 
+// The anim state chooses the body's animation from how the player is moving, so
+// all it needs telling is when they shoot or reload. Jumps come from the movement code.
 void CHL1MP_Player::SetAnimation( PLAYER_ANIM playerAnim )
 {
 	if ( playerAnim == PLAYER_ATTACK1 )
-	{
 		DoAnimationEvent( PLAYERANIMEVENT_FIRE_GUN );
-	}
-	if ( playerAnim == PLAYER_RELOAD )
-	{
+	else if ( playerAnim == PLAYER_RELOAD )
 		DoAnimationEvent( PLAYERANIMEVENT_RELOAD );
-	}
-
-	int animDesired = 0;
-	char szAnim[64];
-
-	float speed = GetAbsVelocity().Length2D();
-
-	if ( GetFlags() & (FL_FROZEN | FL_ATCONTROLS) )
-	{
-		speed = 0;
-		playerAnim = PLAYER_IDLE;
-	}
-
-	// firing and reloading are layered on top by the anim state, so the body carries on as before
-	if ( playerAnim == PLAYER_ATTACK1 || playerAnim == PLAYER_RELOAD )
-	{
-		if ( speed > 0 )
-		{
-			playerAnim = PLAYER_WALK;
-		}
-		else
-		{
-			playerAnim = PLAYER_IDLE;
-		}
-	}
-
-	Activity idealActivity = ACT_WALK;// TEMP!!!!!
-
-	// This could stand to be redone. Why is playerAnim abstracted from activity? (sjb)
-	if ( playerAnim == PLAYER_JUMP )
-	{
-		idealActivity = ACT_HOP;
-	}
-	else if ( playerAnim == PLAYER_SUPERJUMP )
-	{
-		idealActivity = ACT_LEAP;
-	}
-	else if ( playerAnim == PLAYER_DIE )
-	{
-		if ( m_lifeState == LIFE_ALIVE )
-		{
-			idealActivity = ACT_DIERAGDOLL;
-		}
-	}
-	else if ( playerAnim == PLAYER_ATTACK1 )
-	{
-		if ( GetActivity() == ACT_HOVER ||
-			GetActivity() == ACT_SWIM ||
-			GetActivity() == ACT_HOP ||
-			GetActivity() == ACT_LEAP ||
-			GetActivity() == ACT_DIESIMPLE )
-		{
-			idealActivity = GetActivity();
-		}
-		else
-		{
-			idealActivity = ACT_RANGE_ATTACK1;
-		}
-	}
-	else if ( playerAnim == PLAYER_IDLE || playerAnim == PLAYER_WALK )
-	{
-		if ( !(GetFlags() & FL_ONGROUND) && (GetActivity() == ACT_HOP || GetActivity() == ACT_LEAP) )	// Still jumping
-		{
-			idealActivity = GetActivity();
-		}
-		else if ( GetWaterLevel() > 1 )
-		{
-			if ( speed == 0 )
-				idealActivity = ACT_HOVER;
-			else
-				idealActivity = ACT_SWIM;
-		}
-		else if ( speed > 0 )
-		{
-			idealActivity = ACT_WALK;
-		}
-		else
-		{
-			idealActivity = ACT_IDLE;
-		}
-	}
-
-	if ( idealActivity == ACT_RANGE_ATTACK1 )
-	{
-		if ( GetFlags() & FL_DUCKING )	// crouching
-		{
-			Q_strncpy( szAnim, "crouch_shoot_", sizeof( szAnim ) );
-		}
-		else
-		{
-			Q_strncpy( szAnim, "ref_shoot_", sizeof( szAnim ) );
-		}
-		Q_strncat( szAnim, m_szAnimExtension, sizeof( szAnim ), COPY_ALL_CHARACTERS );
-		animDesired = LookupSequence( szAnim );
-		if ( animDesired == -1 )
-			animDesired = 0;
-
-		if ( GetSequence() != animDesired || !SequenceLoops() )
-		{
-			SetCycle( 0 );
-		}
-
-		// Tracker 24588:  In single player when firing own weapon this causes eye and punchangle to jitter
-		/*if ( !SequenceLoops() )
-		{
-			IncrementInterpolationFrame();
-		}*/
-
-		SetActivity( idealActivity );
-		ResetSequence( animDesired );
-	}
-	else if ( idealActivity == ACT_IDLE )
-	{
-		if ( GetFlags() & FL_DUCKING )
-		{
-			animDesired = LookupSequence( "crouch_idle" );
-		}
-		else
-		{
-			animDesired = LookupSequence( "look_idle" );
-		}
-		if ( animDesired == -1 )
-			animDesired = 0;
-
-		SetActivity( ACT_IDLE );
-	}
-	else if ( idealActivity == ACT_WALK )
-	{
-		if ( GetFlags() & FL_DUCKING )
-		{
-			animDesired = SelectWeightedSequence( ACT_CROUCH );
-			SetActivity( ACT_CROUCH );
-		}
-		else
-		{
-			// Half-Life walks up to this speed
-			const Activity moveActivity = speed > 220.0f ? ACT_RUN : ACT_WALK;
-			animDesired = SelectWeightedSequence( moveActivity );
-			SetActivity( moveActivity );
-		}
-
-	}
-	else
-	{
-		if ( GetActivity() == idealActivity )
-			return;
-
-		SetActivity( idealActivity );
-
-		animDesired = SelectWeightedSequence( GetActivity() );
-
-		// Already using the desired animation?
-		if ( GetSequence() == animDesired )
-			return;
-
-		m_iRealSequence = animDesired;
-		ResetSequence( animDesired );
-		SetCycle( 0 );
-		return;
-	}
-
-	// Already using the desired animation?
-	if ( GetSequence() == animDesired )
-		return;
-
-	m_iRealSequence = animDesired;
-
-	//Msg( "Set animation to %d\n", animDesired );
-	// Reset to first frame of desired animation
-	ResetSequence( animDesired );
-	SetCycle( 0 );
-
-	DevMsg("Playing sequence %s\n", GetSequenceName(animDesired));
 }
 
 static ConVar sv_debugweaponpickup( "sv_debugweaponpickup", "0", FCVAR_CHEAT, "Prints descriptive reasons as to why pickup did not work." );
@@ -697,45 +441,127 @@ bool CHL1MP_Player::BumpWeapon( CBaseCombatWeapon *pWeapon )
 	return true;
 }
 
-void CHL1MP_Player::SetPlayerModel( void )
+// Player models work by folder name, as in Half-Life: cl_playermodel "gman"
+// means models/player/mp/gman/gman.mdl. In team play the model is the team.
+static const char *s_pszPlayerModels[] =
 {
-	char szBaseName[ 16 ];
-	V_snprintf( szBaseName, 16, "%s", engine->GetClientConVarValue( entindex(), "cl_playermodel" ) );
+	"barney", "gina", "gman", "gordon", "helmet",
+	"hgrunt", "rfink", "robo", "scientist", "zombie",
+};
 
-	// Don't let it be 'none'; default to --Barney-- Gordon
-	if ( V_stricmp( "none", szBaseName ) == 0 || V_stricmp( "models", szBaseName ) == 0 ) //temporary fix... gets set to models for some reason!
+#define DEFAULT_PLAYER_MODEL "gordon"
+#define MODEL_CHANGE_INTERVAL 5.0f
+
+// the listed name matching this one, which may also be a whole path; or nullptr
+static const char *FindPlayerModel( const char *pszName )
+{
+	char szBase[32];
+	V_FileBase( pszName, szBase, sizeof( szBase ) );
+
+	for ( int i = 0; i < ARRAYSIZE( s_pszPlayerModels ); i++ )
 	{
-		V_strcpy( szBaseName, "gordon" );
+		// not FStrEq: its pointer check makes GCC warn that szBase could be returned
+		if ( !V_stricmp( szBase, s_pszPlayerModels[i] ) )
+			return s_pszPlayerModels[i];
 	}
 
-	char szModelName[ 64 ];
-	V_snprintf( szModelName, 64, "%s%s/%s.mdl", s_szModelPath, szBaseName, szBaseName );
-
-	// Check to see if the model was properly precached, do not error out if not.
-	int i = modelinfo->GetModelIndex( szModelName );
-	if ( i == -1 )
-	{
-		i = PrecacheModel(szModelName, true);
-
-		if (i == -1)
-		{
-			SetModel("models/player/mp/gordon/gordon.mdl");
-			engine->ClientCommand(edict(), "cl_playermodel gordon\n");
-			return;
-		}
-	}
-
-	SetModel( szModelName );
-
-	m_flNextModelChangeTime = gpGlobals->curtime + 5;
+	return nullptr;
 }
 
-void CHL1MP_Player::SetPlayerTeamModel( const char *szTeamName )
+static const char *PlayerModelPath( const char *pszName )
 {
-	char szModelName[64];
-	V_snprintf(szModelName, sizeof szModelName, "%s%s/%s.mdl", s_szModelPath, szTeamName, szTeamName);
+	return UTIL_VarArgs( "models/player/mp/%s/%s.mdl", pszName, pszName );
+}
 
-	SetModel(szModelName);
+void PrecacheHL1PlayerModels()
+{
+	for ( int i = 0; i < ARRAYSIZE( s_pszPlayerModels ); i++ )
+		CBaseEntity::PrecacheModel( PlayerModelPath( s_pszPlayerModels[i] ) );
+}
+
+// sets the player's cvar to match what they are really using
+void CHL1MP_Player::SetModelCvar( const char *pszName )
+{
+	if ( !FStrEq( engine->GetClientConVarValue( entindex(), "cl_playermodel" ), pszName ) )
+		engine->ClientCommand( edict(), "cl_playermodel %s\n", pszName );
+}
+
+// puts on the team's model, or otherwise the one the player has asked for
+void CHL1MP_Player::SetPlayerModel( void )
+{
+	const bool bTeamModel = HL1MPRules()->IsTeamplay() && GetTeamNumber() > TEAM_SPECTATOR;
+
+	const char *pszName = FindPlayerModel( bTeamModel ? TeamID() : engine->GetClientConVarValue( entindex(), "cl_playermodel" ) );
+
+	// keep what they had if that isn't a model we have
+	if ( !pszName && GetModelPtr() )
+		pszName = FindPlayerModel( STRING( GetModelName() ) );
+
+	if ( !pszName )
+		pszName = DEFAULT_PLAYER_MODEL;
+
+	SetModel( PlayerModelPath( pszName ) );
+	SetModelCvar( pszName );
+}
+
+// called when any of the player's settings change, not only the model
+void CHL1MP_Player::ModelSettingChanged( void )
+{
+	if ( !GetModelPtr() )
+		return;
+
+	char szRequest[32], szCurrent[32];
+	V_FileBase( engine->GetClientConVarValue( entindex(), "cl_playermodel" ), szRequest, sizeof( szRequest ) );
+	V_FileBase( STRING( GetModelName() ), szCurrent, sizeof( szCurrent ) );
+
+	if ( FStrEq( szRequest, szCurrent ) )
+		return;
+
+	if ( HL1MPRules()->IsTeamplay() )
+	{
+		RequestTeam( szRequest, szCurrent );
+		return;
+	}
+
+	const char *pszName = FindPlayerModel( szRequest );
+	if ( !pszName )
+	{
+		ClientPrint( this, HUD_PRINTTALK, UTIL_VarArgs( "* There is no player model \"%s\"\n", szRequest ) );
+		SetModelCvar( szCurrent );
+		return;
+	}
+
+	if ( m_flNextModelChangeTime > gpGlobals->curtime )
+	{
+		ClientPrint( this, HUD_PRINTTALK, UTIL_VarArgs( "* Please wait %d more seconds before changing model\n",
+			Ceil2Int( m_flNextModelChangeTime - gpGlobals->curtime ) ) );
+		SetModelCvar( szCurrent );
+		return;
+	}
+
+	m_flNextModelChangeTime = gpGlobals->curtime + MODEL_CHANGE_INTERVAL;
+	SetPlayerModel();
+}
+
+// choosing another team's model is how a player changes team, as in Half-Life
+void CHL1MP_Player::RequestTeam( const char *pszTeam, const char *pszCurrentModel )
+{
+	const int iTeam = HL1MPRules()->GetTeamIndex( pszTeam );
+
+	if ( iTeam <= TEAM_SPECTATOR || m_flNextTeamChangeTime > gpGlobals->curtime )
+	{
+		ClientPrint( this, HUD_PRINTTALK, UTIL_VarArgs( "* Can't change team to \"%s\"\n", pszTeam ) );
+		SetModelCvar( pszCurrentModel );
+		return;
+	}
+
+	if ( iTeam != GetTeamNumber() )
+	{
+		m_flNextTeamChangeTime = gpGlobals->curtime + MODEL_CHANGE_INTERVAL;
+		HL1MPRules()->ChangeToTeam( this, iTeam );
+	}
+
+	SetPlayerModel();
 }
 
 // -------------------------------------------------------------------------------- //

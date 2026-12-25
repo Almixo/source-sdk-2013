@@ -120,6 +120,7 @@ bool CHL1GameMovement::CheckJumpButton( void )
 	
 	MoveHelper()->PlayerSetAnimation( PLAYER_JUMP );
 
+	bool bLongJump = false;
 	float flGroundFactor = 1.0f;
 	if ( player->GetSurfaceData() )
 	{
@@ -151,6 +152,7 @@ bool CHL1GameMovement::CheckJumpButton( void )
 			mv->m_vecVelocity.z = sqrt(2 * 800 * 56.0);
 
 			MoveHelper()->PlayerSetAnimation( PLAYER_SUPERJUMP );
+			bLongJump = true;
 		}
 		else
 		{
@@ -169,12 +171,9 @@ bool CHL1GameMovement::CheckJumpButton( void )
 #ifdef CLIENT_DLL
 	// virtual, so this reaches whichever player class it is; once only, not on every replay
 	if ( prediction->IsFirstTimePredicted() )
-		m_pHL1Player->DoAnimationEvent( PLAYERANIMEVENT_JUMP );
+		m_pHL1Player->DoAnimationEvent( PLAYERANIMEVENT_JUMP, bLongJump );
 #else
-	// the player is only a multiplayer one under multiplayer rules, regardless of maxClients
-	CHL1MP_Player *pMPPlayer = dynamic_cast<CHL1MP_Player*>(m_pHL1Player);
-	if ( pMPPlayer )
-		pMPPlayer->DoAnimationEvent( PLAYERANIMEVENT_JUMP );
+	m_pHL1Player->DoAnimationEvent( PLAYERANIMEVENT_JUMP, bLongJump );
 #endif
 
 	// Flag that we jumped.
@@ -360,7 +359,7 @@ void CHL1GameMovement::Duck( void )
 			// The player is in duck transition and not duck-jumping.
 			if ( player->m_Local.m_bDucking )
 			{
-				float flDuckMilliseconds = max( 0.0f, GAMEMOVEMENT_DUCK_TIME - ( float )player->m_Local.m_flDucktime );
+				float flDuckMilliseconds = Max( 0.0f, GAMEMOVEMENT_DUCK_TIME - ( float )player->m_Local.m_flDucktime );
 				float flDuckSeconds = flDuckMilliseconds / GAMEMOVEMENT_DUCK_TIME;
 				
 				// Finish in duck transition when transition time is over, in "duck", in air.

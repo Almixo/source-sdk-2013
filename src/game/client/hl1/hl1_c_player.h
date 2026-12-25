@@ -19,17 +19,23 @@
 class C_HL1_Player : public C_BasePlayer
 {
 public:
+	virtual void	GetStepSoundVelocities( float *velwalk, float *velrun );
 	DECLARE_CLASS( C_HL1_Player, C_BasePlayer );
 	DECLARE_CLIENTCLASS();
+	DECLARE_PREDICTABLE();
 
 	C_HL1_Player();
 	~C_HL1_Player();
 
 	// singleplayer animation; C_HL1MP_Player overrides these with its own
 	virtual const QAngle&	GetRenderAngles();
+	virtual void			PostDataUpdate( DataUpdateType_t updateType );
 	virtual void			UpdateClientSideAnimation();
+	virtual void			StandardBlendingRules( CStudioHdr *hdr, Vector pos[], Quaternion q[], float currentTime, int boneMask );
 	virtual void			SetAnimation( PLAYER_ANIM playerAnim );
 	virtual void			DoAnimationEvent( PlayerAnimEvent_t event, int nData = 0 );
+	void					EjectWorldCasing( void );
+	virtual void			FireEvent( const Vector& origin, const QAngle& angles, int event, const char *options );
 
 	bool IsPullingObject() { return m_bIsPullingObject; }
 

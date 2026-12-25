@@ -11,6 +11,7 @@ class CMP40 : public CBaseDoDCombatWeapon
 
     DECLARE_NETWORKCLASS();
     DECLARE_PREDICTABLE();
+    virtual int GetShellType() const { return 2; }
 public:
 	CMP40();
 

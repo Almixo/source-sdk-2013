@@ -300,40 +300,7 @@ void CHL1MPRules::ClientSettingsChanged( CBasePlayer *pPlayer )
 	if ( !pHL1Player )
 		return;
 
-	char szCurrMDL[32];
-	V_FileBase( STRING( pHL1Player->GetModelName() ), szCurrMDL, 12 );
-
-	char szAccMDL[32];
-	V_FileBase( engine->GetClientConVarValue( pHL1Player->entindex(), "cl_playermodel" ), szAccMDL, 12 );
-
-	if ( IsTeamplay() )
-	{
-		if ( !FStrEq( szCurrMDL, pHL1Player->TeamID() ) )
-		{
-			/*char szSetMDL[64];
-			V_snprintf( szSetMDL, sizeof szSetMDL, "models/player/mp/%s/%s.mdl", pHL1Player->TeamID(), pHL1Player->TeamID() );*/
-
-			pHL1Player->SetPlayerTeamModel(pHL1Player->TeamID());
-		}
-	}
-	else
-	{
-		if ( !FStrEq( szCurrMDL, szAccMDL ) )
-		{
-			if ( pHL1Player->GetNextModelChangeTime() >= gpGlobals->curtime )
-			{
-				int iTimeLeft = pHL1Player->GetNextModelChangeTime() - gpGlobals->curtime;
-				char szPrint[64];
-				V_snprintf( szPrint, 64, "Please wait %d more seconds before trying to switch.\n", iTimeLeft );
-			}
-			else
-			{
-				pHL1Player->SetPlayerModel();
-			}
-		}
-	}
-
-
+	pHL1Player->ModelSettingChanged();
 
 	BaseClass::ClientSettingsChanged( pHL1Player );
 }
@@ -348,11 +315,28 @@ void CHL1MPRules::SetPlayerTeam( CBasePlayer *pPlayer )
 	{
 		const char *szTeamName = TeamWithFewestPlayers();
 		pPlayer->ChangeTeam( GetTeamIndex( szTeamName ) );
+		static_cast<CHL1MP_Player *>( pPlayer )->SetPlayerModel();
 
 		char szPrintOut[32];
 		Q_snprintf( szPrintOut, sizeof szPrintOut, "* You are on team %s.", szTeamName );
 		ClientPrint( pPlayer, HUD_PRINTTALK, szPrintOut );
 	}
+}
+
+// switching team kills the player, without counting against them
+void CHL1MPRules::ChangeToTeam( CBasePlayer *pPlayer, int iTeam )
+{
+	if ( pPlayer->IsAlive() )
+	{
+		pPlayer->CommitSuicide( false, true );
+
+		// give back what the suicide took
+		pPlayer->IncrementFragCount( 1 );
+		pPlayer->IncrementDeathCount( -1 );
+	}
+
+	pPlayer->ChangeTeam( iTeam );
+	ClientPrint( pPlayer, HUD_PRINTTALK, UTIL_VarArgs( "* You are on team %s\n", g_Teams[iTeam]->GetName() ) );
 }
 
 const char* CHL1MPRules::TeamWithFewestPlayers()

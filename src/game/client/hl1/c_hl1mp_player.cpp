@@ -30,7 +30,7 @@ public:
 	virtual void PostDataUpdate( DataUpdateType_t updateType )
 	{
 		// Create the effect.
-		C_HL1MP_Player* pPlayer = dynamic_cast<C_HL1MP_Player*>( m_hPlayer.Get() );
+		C_HL1_Player* pPlayer = dynamic_cast<C_HL1_Player*>( m_hPlayer.Get() );
 		if ( pPlayer && !pPlayer->IsDormant() )
 			pPlayer->DoAnimationEvent( (PlayerAnimEvent_t)m_iEvent.Get(), m_nData );
 	}
@@ -78,7 +78,6 @@ END_RECV_TABLE()
 
 IMPLEMENT_CLIENTCLASS_DT( C_HL1MP_Player, DT_HL1MP_Player, CHL1MP_Player )
 	RecvPropEHandle( RECVINFO( m_hRagdoll ) ),
-	RecvPropInt( RECVINFO( m_iRealSequence ) ),
 	RecvPropInt( RECVINFO( m_iSpawnInterpCounter ) ),
 	RecvPropDataTable( "hl1mp_pLocal", 0, 0, &REFERENCE_RECV_TABLE(DT_HL1MP_PLAYER_EXCLUSIVE) ),
 	RecvPropDataTable( "hl1mp_pNonLocal", 0, 0, &REFERENCE_RECV_TABLE(DT_HL1MP_PLAYER_NONEXCLUSIVE) ),
@@ -91,7 +90,7 @@ END_PREDICTION_DATA()
 
 /////////////////////////////////////////////////////////////////////
 
-static ConVar cl_playermodel( "cl_playermodel", "none", FCVAR_USERINFO | FCVAR_ARCHIVE | FCVAR_SERVER_CAN_EXECUTE, "Default Player Model");
+static ConVar cl_playermodel( "cl_playermodel", "gordon", FCVAR_USERINFO | FCVAR_ARCHIVE | FCVAR_SERVER_CAN_EXECUTE, "Default Player Model");
 
 void SpawnBlood( Vector vecSpot, const Vector &vecDir, int bloodColor, float flDamage );
     
@@ -137,6 +136,9 @@ void C_HL1MP_Player::DoAnimationEvent( PlayerAnimEvent_t event, int nData )
 {
 	MDLCACHE_CRITICAL_SECTION();
 	m_PlayerAnimState->DoAnimationEvent( event, nData );
+
+	if ( event == PLAYERANIMEVENT_FIRE_GUN || event == PLAYERANIMEVENT_SECOND_CASING )
+		EjectWorldCasing();
 }
 
 void C_HL1MP_Player::ProcessMuzzleFlashEvent()

@@ -62,10 +62,15 @@ public :
 #ifdef CLIENT_DLL
 	void OnDataChanged( DataUpdateType_t type );
 	bool ShouldPredict();
+	virtual bool OnFireEvent( C_BaseViewModel *pViewModel, const Vector& origin, const QAngle& angles, int event, const char *options );
 
 	void ApplyBoneMatrixTransform( matrix3x4_t& transform );
 #endif
 	bool IsPredicted() const;
+
+	// the casing each shot throws out, numbered as in the viewmodels' 6001 events;
+	// -1 for none
+	virtual int GetShellType() const { return -1; }
 
 };
 

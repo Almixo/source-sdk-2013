@@ -37,6 +37,7 @@ public:
 
 	DECLARE_NETWORKCLASS(); 
 	DECLARE_PREDICTABLE();
+	virtual int GetShellType() const { return 0; }
 
 	CWeaponMP5();
 

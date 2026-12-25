@@ -35,6 +35,7 @@ class CWeaponGlock : public CBaseHL1MPCombatWeapon
 
 	DECLARE_NETWORKCLASS(); 
 	DECLARE_PREDICTABLE();
+	virtual int GetShellType() const { return 0; }
 
 public:
 	float GetReloadTime( void ) const override { return 1.5f; }

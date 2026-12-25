@@ -12,6 +12,7 @@ class CKar98 : public CBaseDoDCombatWeapon
 
 	DECLARE_NETWORKCLASS();
 	DECLARE_PREDICTABLE();
+	virtual int GetShellType() const { return 4; }
 public:
 	CKar98();
 

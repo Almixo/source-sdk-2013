@@ -123,6 +123,8 @@ CBaseEntity* FindEntity( edict_t *pEdict, char *classname)
 	return NULL;
 }
 
+void PrecacheHL1PlayerModels();
+
 //-----------------------------------------------------------------------------
 // Purpose: Precache game-specific models & sounds
 //-----------------------------------------------------------------------------
@@ -131,15 +133,7 @@ void ClientGamePrecache( void )
 	// Multiplayer uses different models, and more of them.
 	if ( g_pGameRules->IsMultiplayer() )
 	{
-		CBaseEntity::PrecacheModel("models/player/mp/barney/barney.mdl");
-		CBaseEntity::PrecacheModel("models/player/mp/gina/gina.mdl");
-		CBaseEntity::PrecacheModel("models/player/mp/gman/gman.mdl");
-		CBaseEntity::PrecacheModel("models/player/mp/gordon/gordon.mdl");
-		CBaseEntity::PrecacheModel("models/player/mp/helmet/helmet.mdl");
-		CBaseEntity::PrecacheModel("models/player/mp/hgrunt/hgrunt.mdl");
-		CBaseEntity::PrecacheModel("models/player/mp/robo/robo.mdl");
-		CBaseEntity::PrecacheModel("models/player/mp/scientist/scientist.mdl");
-		CBaseEntity::PrecacheModel("models/player/mp/zombie/zombie.mdl");
+		PrecacheHL1PlayerModels();
 		CBaseEntity::PrecacheModel("models/player.mdl" ); // why is this here?
 	}
 	else

@@ -13,6 +13,7 @@ class CColt : public CBaseDoDCombatWeapon
 
 	DECLARE_NETWORKCLASS();
 	DECLARE_PREDICTABLE();
+	virtual int GetShellType() const { return 2; }
 public:
 	CColt();
 

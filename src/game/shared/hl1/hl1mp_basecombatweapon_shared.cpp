@@ -41,6 +41,16 @@ void CBaseHL1MPCombatWeapon::EjectShell( CBaseEntity *pPlayer, int iType )
 	if ( !cl_enable_hl1_bullet_eject.GetBool() )
 		return;
 
+	// in multiplayer this is only for our own first person view; everyone else's
+	// casings come from the player's firing animation event
+#ifdef CLIENT_DLL
+	if ( C_BasePlayer::ShouldDrawLocalPlayer() )
+		return;
+#else
+	if ( g_pGameRules->IsMultiplayer() )
+		return;
+#endif
+
 	QAngle angShellAngles = pPlayer->GetAbsAngles();
 
 	Vector vecForward, vecRight, vecUp;
@@ -111,6 +121,20 @@ void CBaseHL1MPCombatWeapon::ApplyBoneMatrixTransform( matrix3x4_t& transform )
 	}
 }
 
+#endif
+
+
+#ifdef CLIENT_DLL
+// in third person the viewmodel is hidden but still animating, so keep its flashes
+// and casings to first person
+bool CBaseHL1MPCombatWeapon::OnFireEvent( C_BaseViewModel *pViewModel, const Vector& origin, const QAngle& angles, int event, const char *options )
+{
+	// 6001 ejects a casing
+	if ( ( IsMuzzleFlashAnimEvent( event ) || event == 6001 ) && C_BasePlayer::ShouldDrawLocalPlayer() )
+		return true;
+
+	return BaseClass::OnFireEvent( pViewModel, origin, angles, event, options );
+}
 #endif
 
 

@@ -66,6 +66,7 @@ public:
 	virtual int GetTeamIndex( const char *pName );
 
 	virtual void SetPlayerTeam( CBasePlayer *pPlayer );
+	void ChangeToTeam( CBasePlayer *pPlayer, int iTeam );
 	virtual const char* TeamWithFewestPlayers( void );
 #endif
 

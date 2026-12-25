@@ -33,6 +33,7 @@ enum PlayerAnimEvent_t
 	PLAYERANIMEVENT_RELOAD,
 	PLAYERANIMEVENT_DIE,
 	
+	PLAYERANIMEVENT_SECOND_CASING,	// the other barrel of a double shot
 	PLAYERANIMEVENT_COUNT
 };
 
@@ -43,6 +44,13 @@ public:
 	// players firing, jumping, throwing grenades, etc.
 	virtual void DoAnimationEvent( PlayerAnimEvent_t event, int nData ) = 0;
 };
+
+// the obsolete model events 5001, 5011 ... 5033, which spawn a muzzle flash sprite
+inline bool IsMuzzleFlashAnimEvent( int event )
+{
+	return event >= 5001 && event <= 5033 && ( event % 10 == 1 || event % 10 == 3 );
+}
+
 
 // used by singleplayer's client as well as by both multiplayer sides
 #ifdef CLIENT_DLL

@@ -11,6 +11,7 @@
 
 
 #include "player.h"
+#include "hl1/hl1_player_shared.h"
 
 extern int TrainSpeed(int iSpeed, int iMax);
 extern void CopyToBodyQue( CBaseAnimating *pCorpse );
@@ -48,6 +49,7 @@ class CHL1_Player : public CBasePlayer
 	DECLARE_CLASS( CHL1_Player, CBasePlayer );
 	DECLARE_SERVERCLASS();
 public:
+	virtual void	GetStepSoundVelocities( float *velwalk, float *velrun );
 
 	DECLARE_DATADESC();
 
@@ -109,6 +111,10 @@ public:
 
 protected:
 	void		PreThink( void );
+public:
+	virtual void	SetAnimation( PLAYER_ANIM playerAnim );
+	virtual void	DoAnimationEvent( PlayerAnimEvent_t event, int nData = 0 );
+protected:
 	bool		HandleInteraction(int interactionType, void *data, CBaseCombatCharacter* sourceEnt);
 
 private:

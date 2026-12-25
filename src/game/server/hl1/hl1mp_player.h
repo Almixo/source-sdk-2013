@@ -15,7 +15,7 @@
 #include "hl1_player.h"
 #include "takedamageinfo.h"
 #include "ilagcompensationmanager.h"
-#include "custom/CWeaponBox.h"
+#include "hl1/hl1mp_weaponbox.h"
 
 //=============================================================================
 // >> HL1MP_Player
@@ -46,16 +46,13 @@ public:
 	void SetAnimation( PLAYER_ANIM playerAnim );
 	void DoAnimationEvent( PlayerAnimEvent_t event, int nData = 0 );
 
-	void SetPlayerModel( );
-	void SetPlayerTeamModel( const char *szTeamName );
-	float GetNextModelChangeTime( void ) { return m_flNextModelChangeTime; }
-	float GetNextTeamChangeTime( void ) { return m_flNextTeamChangeTime; }
+	void SetPlayerModel( void );
+	void ModelSettingChanged( void );
 
 	bool BumpWeapon( CBaseCombatWeapon *pWeapon );
 
 	bool StartObserverMode( int mode ) { return false; }
 
-	CNetworkVar( int, m_iRealSequence );
 private:
 	CNetworkHandle( CBaseEntity, m_hRagdoll );
 	CNetworkVar( int, m_iSpawnInterpCounter );
@@ -64,6 +61,9 @@ private:
 	IHL1MPPlayerAnimState*		m_PlayerAnimState;
 	float						m_flNextModelChangeTime;
 	float						m_flNextTeamChangeTime;
+
+	void SetModelCvar( const char *pszName );
+	void RequestTeam( const char *pszTeam, const char *pszCurrentModel );
 };
 
 inline CHL1MP_Player *ToHL1MPPlayer( CBaseEntity *pEntity )

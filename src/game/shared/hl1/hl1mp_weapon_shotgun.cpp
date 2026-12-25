@@ -14,8 +14,11 @@
 //#include "ai_basenpc.h"
 #ifdef CLIENT_DLL
 #include "c_baseplayer.h"
+#include "hl1/c_hl1mp_player.h"
+#include "prediction.h"
 #else
 #include "player.h"
+#include "hl1mp_player.h"
 #endif
 #include "gamerules.h"		// For g_pGameRules
 #include "in_buttons.h"
@@ -38,6 +41,11 @@ class CWeaponShotgun : public CBaseHL1MPCombatWeapon
 
 	DECLARE_NETWORKCLASS(); 
 	DECLARE_PREDICTABLE();
+
+public:
+	virtual int GetShellType() const { return 1; }
+
+private:
 
 private:
 //	float	m_flPumpTime;
@@ -225,6 +233,16 @@ void CWeaponShotgun::SecondaryAttack( void )
 
 	SendWeaponAnim( ACT_VM_SECONDARYATTACK );
 	pPlayer->SetAnimation( PLAYER_ATTACK1 );
+
+	// two barrels, so two casings for anyone watching
+#ifdef CLIENT_DLL
+	if ( prediction->IsFirstTimePredicted() )
+#endif
+	{
+		// singleplayer's player isn't a multiplayer one
+		if ( g_pGameRules->IsMultiplayer() )
+			ToHL1MPPlayer( pPlayer )->DoAnimationEvent( PLAYERANIMEVENT_SECOND_CASING );
+	}
 
 	// Don't fire again until fire animation has completed
 	m_flNextPrimaryAttack	= gpGlobals->curtime + 1.5;
