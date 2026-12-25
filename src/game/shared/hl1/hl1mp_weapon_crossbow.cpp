@@ -298,6 +298,7 @@ class CWeaponCrossbow : public CBaseHL1MPCombatWeapon
 {
 	DECLARE_CLASS( CWeaponCrossbow, CBaseHL1MPCombatWeapon );
 public:
+	float GetReloadTime( void ) const override { return 4.5f; }
 
 	DECLARE_NETWORKCLASS(); 
 	DECLARE_PREDICTABLE();

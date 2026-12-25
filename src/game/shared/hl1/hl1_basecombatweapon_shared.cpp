@@ -112,6 +112,32 @@ bool CBaseHL1CombatWeapon::DefaultDeploy( char *szViewModel, char *szWeaponModel
 	return true;
 }
 
+// hides the base version, which isn't virtual
+bool CBaseHL1CombatWeapon::DefaultReload( int iClipSize1, int iClipSize2, int iActivity )
+{
+	if ( !BaseClass::DefaultReload( iClipSize1, iClipSize2, iActivity ) )
+		return false;
+
+	if ( GetReloadTime() > 0.0f )
+	{
+		const float flReady = gpGlobals->curtime + GetReloadTime();
+
+		CBaseCombatCharacter *pOwner = GetOwner();
+		if ( pOwner )
+			pOwner->SetNextAttack( flReady );
+
+		m_flNextPrimaryAttack = flReady;
+		m_flNextSecondaryAttack = flReady;
+	}
+
+	return true;
+}
+
+bool CBaseHL1CombatWeapon::Reload( void )
+{
+	return DefaultReload( GetMaxClip1(), GetMaxClip2(), ACT_VM_RELOAD );
+}
+
 const char *CBaseHL1CombatWeapon::GetPModel(void) const
 {
 	// weapons without a p_ model are carried as their w_ model

@@ -82,6 +82,7 @@ class CWeaponRPG : public CBaseHL1MPCombatWeapon
 {
 	DECLARE_CLASS( CWeaponRPG, CBaseHL1MPCombatWeapon );
 public:
+	float GetReloadTime( void ) const override { return 2.0f; }
 
 	CWeaponRPG( void );
 	~CWeaponRPG();

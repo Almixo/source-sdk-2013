@@ -37,6 +37,7 @@ class CWeaponGlock : public CBaseHL1MPCombatWeapon
 	DECLARE_PREDICTABLE();
 
 public:
+	float GetReloadTime( void ) const override { return 1.5f; }
 
 	CWeaponGlock(void);
 

@@ -29,6 +29,11 @@ public:
 	// draw animation is still playing
 	virtual float GetDeployTime( void ) const { return 0.5f; }
 	bool DefaultDeploy( char *szViewModel, char *szWeaponModel, int iActivity, char *szAnimExt ) override;
+
+	// HL1 reloads also take a fixed time, 0 waits for the reload animation
+	virtual float GetReloadTime( void ) const { return 0.0f; }
+	bool DefaultReload( int iClipSize1, int iClipSize2, int iActivity );
+	bool Reload( void ) override;
 	const char *GetPModel( void ) const;
 
     void OnPickedUp( CBaseCombatCharacter *pNewOwner );
