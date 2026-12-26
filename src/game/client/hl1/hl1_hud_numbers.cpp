@@ -5,12 +5,34 @@
 //=============================================================================//
 
 #include "cbase.h"
-#include "hud.h"
-#include "hudelement.h"
-#include "hud_macros.h"
 #include "iclientmode.h"
 #include "hl1_hud_numbers.h"
 
+
+static ConVar hud_scale( "hud_scale", "0", FCVAR_ARCHIVE, "Size of the HUD sprites, 0 picks by resolution", true, 0, true, 4 );
+
+//-----------------------------------------------------------------------------
+// Purpose: The same steps as the anniversary's sprite sets
+//-----------------------------------------------------------------------------
+int HL1HudScale( void )
+{
+	if ( hud_scale.GetInt() > 0 )
+		return hud_scale.GetInt();
+
+	if ( ScreenWidth() > 2560 && ScreenHeight() > 1600 )
+		return 3;
+
+	if ( ScreenWidth() >= 1280 && ScreenHeight() > 720 )
+		return 2;
+
+	return 1;
+}
+
+void HL1DrawHudIcon( const CHudTexture *pIcon, int x, int y, const Color &clr )
+{
+	const int iScale = HL1HudScale();
+	pIcon->DrawSelf( x, y, pIcon->Width() * iScale, pIcon->Height() * iScale, clr );
+}
 
 // This is a bad way to implement HL1 style sprite fonts, but it will work for now
 
@@ -44,55 +66,15 @@ void CHL1HudNumbers::VidInit( void )
 
 int CHL1HudNumbers::GetNumberFontHeight( bool bAmmo )
 {
-	if ( bAmmo )
-	{
-		if ( icon_ammo_digits[ 0 ] )
-		{
-			return icon_ammo_digits[ 0 ]->Height();
-		}
-		else
-		{
-			return 0;
-		}
-	}
-	else
-	{
-		if ( icon_digits[ 0 ] )
-		{
-			return icon_digits[ 0 ]->Height();
-		}
-		else
-		{
-			return 0;
-		}
-	}
+	CHudTexture *pDigit = bAmmo ? icon_ammo_digits[ 0 ] : icon_digits[ 0 ];
+	return pDigit ? pDigit->Height() * HL1HudScale() : 0;
 }
 
 
 int CHL1HudNumbers::GetNumberFontWidth( bool bAmmo )
 {
-	if ( bAmmo )
-	{
-		if ( icon_ammo_digits[ 0 ] )
-		{
-			return icon_ammo_digits[ 0 ]->Width();
-		}
-		else
-		{
-			return 0;
-		}
-	}
-	else
-	{
-		if ( icon_digits[ 0 ] )
-		{
-			return icon_digits[ 0 ]->Width();
-		}
-		else
-		{
-			return 0;
-		}
-	}
+	CHudTexture *pDigit = bAmmo ? icon_ammo_digits[ 0 ] : icon_digits[ 0 ];
+	return pDigit ? pDigit->Width() * HL1HudScale() : 0;
 }
 
 
@@ -100,6 +82,7 @@ int CHL1HudNumbers::DrawHudNumber( int x, int y, int iNumber, Color &clrDraw, bo
 {
 	//int iWidth = bAmmo ? GetNumberFontWidth( true ) : GetNumberFontWidth();
 	int iWidth = bAmmo ? GetNumberFontWidth( true ) : GetNumberFontWidth();
+	const int iTall = GetNumberFontHeight( bAmmo );
 	int k;
 
 	CHudTexture *digit[ 10 ];
@@ -107,7 +90,7 @@ int CHL1HudNumbers::DrawHudNumber( int x, int y, int iNumber, Color &clrDraw, bo
 	memcpy( digit, bAmmo ? icon_ammo_digits : icon_digits, sizeof digit );
 
 	// only three digits are drawn
-	iNumber = min( iNumber, 999 );
+	iNumber = Min( iNumber, 999 );
 
 	if ( iNumber > 0 )
 	{
@@ -115,12 +98,12 @@ int CHL1HudNumbers::DrawHudNumber( int x, int y, int iNumber, Color &clrDraw, bo
 		if ( iNumber >= 100 )
 		{
 			k = iNumber / 100;
-			digit[ k ]->DrawSelf( x, y, clrDraw );
+			digit[ k ]->DrawSelf( x, y, iWidth, iTall, clrDraw );
 			x += iWidth;
 		}
 		else
 		{
-			digit[ 0 ]->DrawSelf( x, y, clrDraw );
+			digit[ 0 ]->DrawSelf( x, y, iWidth, iTall, clrDraw );
 			x += iWidth;
 		}
 
@@ -128,18 +111,18 @@ int CHL1HudNumbers::DrawHudNumber( int x, int y, int iNumber, Color &clrDraw, bo
 		if ( iNumber >= 10 )
 		{
 			k = ( iNumber % 100 ) / 10;
-			digit[ k ]->DrawSelf( x, y, clrDraw );
+			digit[ k ]->DrawSelf( x, y, iWidth, iTall, clrDraw );
 			x += iWidth;
 		}
 		else
 		{
-			digit[ 0 ]->DrawSelf( x, y, clrDraw );
+			digit[ 0 ]->DrawSelf( x, y, iWidth, iTall, clrDraw );
 			x += iWidth;
 		}
 
 		// SPR_Draw ones
 		k = iNumber % 10;
-		digit[ k ]->DrawSelf( x, y, clrDraw );
+		digit[ k ]->DrawSelf( x, y, iWidth, iTall, clrDraw );
 		x += iWidth;
 	}
 	else
@@ -156,13 +139,13 @@ int CHL1HudNumbers::DrawHudNumber( int x, int y, int iNumber, Color &clrDraw, bo
 		// Draw zeroes
 		k = 0;
 
-		digit[ k ]->DrawSelf( x, y, clrDraw );
+		digit[ k ]->DrawSelf( x, y, iWidth, iTall, clrDraw );
 		x += iWidth;
 
-		digit[ k ]->DrawSelf( x, y, clrDraw );
+		digit[ k ]->DrawSelf( x, y, iWidth, iTall, clrDraw );
 		x += iWidth;
 
-		digit[ k ]->DrawSelf( x, y, clrDraw );
+		digit[ k ]->DrawSelf( x, y, iWidth, iTall, clrDraw );
 		x += iWidth;
 	}
 

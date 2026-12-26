@@ -5,17 +5,16 @@
 //=============================================================================//
 
 #include "cbase.h"
-#include "hud.h"
 #include "hud_macros.h"
 #include "iclientmode.h"
 #include "view.h"
-#include <vgui/ISurface.h>
 #include <vgui_controls/Panel.h>
 #include "hudelement.h"
 
 using namespace vgui;
 
 // memdbgon must be the last include file in a .cpp file!!!
+#include "hl1_hud_numbers.h"
 #include "tier0/memdbgon.h"
 
 //-----------------------------------------------------------------------------
@@ -66,7 +65,7 @@ DECLARE_HUD_MESSAGE( CHudDamageIndicator, Damage );
 //-----------------------------------------------------------------------------
 // Purpose: Constructor
 //-----------------------------------------------------------------------------
-CHudDamageIndicator::CHudDamageIndicator( const char *pElementName ) : CHudElement( pElementName ), BaseClass(NULL, "HudDamageIndicator")
+CHudDamageIndicator::CHudDamageIndicator( const char *pElementName ) : CHudElement( pElementName ), BaseClass(nullptr, "HudDamageIndicator")
 {
 	vgui::Panel *pParent = g_pClientMode->GetViewport();
 	SetParent( pParent );
@@ -121,12 +120,12 @@ void CHudDamageIndicator::DrawDamageIndicatorFront( float flFade )
 			return;
 		}
 
-		int	x = ( ScreenWidth() / 2 ) - icon_up->Width() / 2;
-		int	y = ( ScreenHeight() / 2 ) - icon_up->Height() * 3;
-		m_clrIndicator[3] = 255 * min( max( m_flAttackFront, 0.5f ), 1.0f );
-		icon_up->DrawSelf( x, y, m_clrIndicator );
+		int	x = ( ScreenWidth() / 2 ) - ( icon_up->Width() * HL1HudScale() ) / 2;
+		int	y = ( ScreenHeight() / 2 ) - ( icon_up->Height() * HL1HudScale() ) * 3;
+		m_clrIndicator[3] = 255 * Min( Max( m_flAttackFront, 0.5f ), 1.0f );
+		HL1DrawHudIcon( icon_up, x, y, m_clrIndicator );
 
-		m_flAttackFront = max( 0.0f, m_flAttackFront - flFade );
+		m_flAttackFront = Max( 0.0f, m_flAttackFront - flFade );
 	}
 	else
 	{
@@ -148,12 +147,12 @@ void CHudDamageIndicator::DrawDamageIndicatorRear( float flFade )
 			return;
 		}
 
-		int	x = ( ScreenWidth() / 2 ) - icon_down->Width() / 2;
-		int	y = ( ScreenHeight() / 2 ) + icon_down->Height() * 2;
-		m_clrIndicator[3] = 255 * min( max( m_flAttackRear, 0.5f ), 1.0f );
-		icon_down->DrawSelf( x, y, m_clrIndicator );
+		int	x = ( ScreenWidth() / 2 ) - ( icon_down->Width() * HL1HudScale() ) / 2;
+		int	y = ( ScreenHeight() / 2 ) + ( icon_down->Height() * HL1HudScale() ) * 2;
+		m_clrIndicator[3] = 255 * Min( Max( m_flAttackRear, 0.5f ), 1.0f );
+		HL1DrawHudIcon( icon_down, x, y, m_clrIndicator );
 
-		m_flAttackRear = max( 0.0f, m_flAttackRear - flFade );
+		m_flAttackRear = Max( 0.0f, m_flAttackRear - flFade );
 	}
 	else
 	{
@@ -176,12 +175,12 @@ void CHudDamageIndicator::DrawDamageIndicatorLeft( float flFade )
 			return;
 		}
 
-		int	x = ( ScreenWidth() / 2 ) - icon_left->Width() * 3;
-		int	y = ( ScreenHeight() / 2 ) - icon_left->Height() / 2;
-		m_clrIndicator[3] = 255 * min( max( m_flAttackLeft, 0.5f ), 1.0f );
-		icon_left->DrawSelf( x, y, m_clrIndicator );
+		int	x = ( ScreenWidth() / 2 ) - ( icon_left->Width() * HL1HudScale() ) * 3;
+		int	y = ( ScreenHeight() / 2 ) - ( icon_left->Height() * HL1HudScale() ) / 2;
+		m_clrIndicator[3] = 255 * Min( Max( m_flAttackLeft, 0.5f ), 1.0f );
+		HL1DrawHudIcon( icon_left, x, y, m_clrIndicator );
 
-		m_flAttackLeft = max( 0.0f, m_flAttackLeft - flFade );
+		m_flAttackLeft = Max( 0.0f, m_flAttackLeft - flFade );
 	}
 	else
 	{
@@ -204,12 +203,12 @@ void CHudDamageIndicator::DrawDamageIndicatorRight( float flFade )
 			return;
 		}
 
-		int	x = ( ScreenWidth() / 2 ) + icon_right->Width() * 2;
-		int	y = ( ScreenHeight() / 2 ) - icon_right->Height() / 2;
-		m_clrIndicator[3] = 255 * min( max( m_flAttackRight, 0.5f ), 1.0f );
-		icon_right->DrawSelf( x, y, m_clrIndicator );
+		int	x = ( ScreenWidth() / 2 ) + ( icon_right->Width() * HL1HudScale() ) * 2;
+		int	y = ( ScreenHeight() / 2 ) - ( icon_right->Height() * HL1HudScale() ) / 2;
+		m_clrIndicator[3] = 255 * Min( Max( m_flAttackRight, 0.5f ), 1.0f );
+		HL1DrawHudIcon( icon_right, x, y, m_clrIndicator );
 
-		m_flAttackRight = max( 0.0f, m_flAttackRight - flFade );
+		m_flAttackRight = Max( 0.0f, m_flAttackRight - flFade );
 	}
 	else
 	{
@@ -298,7 +297,7 @@ void CHudDamageIndicator::CalcDamageDirection( const Vector &vecFrom )
 
 	Vector forward;
 	Vector right;
-	AngleVectors( MainViewAngles(), &forward, &right, NULL );
+	AngleVectors( MainViewAngles(), &forward, &right, nullptr );
 
 	float flFront	= DotProduct( vecDelta, forward );
 	float flSide	= DotProduct( vecDelta, right );
@@ -306,25 +305,25 @@ void CHudDamageIndicator::CalcDamageDirection( const Vector &vecFrom )
 	if ( flFront > 0 )
 	{
 		if ( flFront > 0.3 )
-			m_flAttackFront = max( m_flAttackFront, flFront );
+			m_flAttackFront = Max( m_flAttackFront, flFront );
 	}
 	else
 	{
 		float f = fabs( flFront );
 		if ( f > 0.3 )
-			m_flAttackRear = max( m_flAttackRear, f );
+			m_flAttackRear = Max( m_flAttackRear, f );
 	}
 
 	if ( flSide > 0 )
 	{
 		if ( flSide > 0.3 )
-			m_flAttackRight = max( m_flAttackRight, flSide );
+			m_flAttackRight = Max( m_flAttackRight, flSide );
 	}
 	else
 	{
 		float f = fabs( flSide );
 		if ( f > 0.3 )
-			m_flAttackLeft = max( m_flAttackLeft, f );
+			m_flAttackLeft = Max( m_flAttackLeft, f );
 	}
 }
 

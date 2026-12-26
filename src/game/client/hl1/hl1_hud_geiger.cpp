@@ -51,7 +51,7 @@ DECLARE_HUD_MESSAGE( CHudGeiger, Geiger );
 // Purpose: 
 //-----------------------------------------------------------------------------
 CHudGeiger::CHudGeiger( const char *pElementName ) :
-	CHudElement( pElementName ), BaseClass( NULL, "HudGeiger" )
+	CHudElement( pElementName ), BaseClass( nullptr, "HudGeiger" )
 {
 	vgui::Panel *pParent = g_pClientMode->GetViewport();
 	SetParent( pParent );
@@ -174,7 +174,7 @@ void CHudGeiger::Paint()
 		flvol = 1.0;		//Msg ( "range < 50\n");
 	}
 
-	int n = random->RandomInt( 0, 64 );
+	int n = RandomInt( 0, 64 );
 
 	// Make geiger noise chance framerate independent
 	float flMultiplier = 1 / ( gpGlobals->frametime / TARGET_FRAMETIME );
@@ -205,9 +205,9 @@ void CHudGeiger::Paint()
 
 		CSoundParameters params;
 
-		if ( C_BaseEntity::GetParametersForSound( sz, params, NULL ) )
+		if ( C_BaseEntity::GetParametersForSound( sz, params, nullptr ) )
 		{
-			flvol = ( flvol * ( random->RandomInt( 0,127 ) ) / 255 ) + 0.25;
+			flvol = ( flvol * ( RandomInt( 0,127 ) ) / 255 ) + 0.25;
 
 			CLocalPlayerFilter filter;
 

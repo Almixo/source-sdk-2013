@@ -6,19 +6,15 @@
 
 
 #include "cbase.h"
-#include "hud.h"
-#include "text_message.h"
 #include "hud_macros.h"
 #include "iclientmode.h"
-#include "view.h"
-#include <KeyValues.h>
-#include <vgui/ISurface.h>
 #include <vgui_controls/Panel.h>
 #include "hudelement.h"
 
 using namespace vgui;
 
 // memdbgon must be the last include file in a .cpp file!!!
+#include "hl1_hud_numbers.h"
 #include "tier0/memdbgon.h"
 
 #define DMG_IMAGE_LIFE		2	// seconds that image is up
@@ -74,7 +70,7 @@ DECLARE_HUD_MESSAGE( CHudDamageTiles, Damage );
 //-----------------------------------------------------------------------------
 // Purpose: Constructor
 //-----------------------------------------------------------------------------
-CHudDamageTiles::CHudDamageTiles( const char *pElementName ) : CHudElement( pElementName ), BaseClass(NULL, "HudDamageTiles")
+CHudDamageTiles::CHudDamageTiles( const char *pElementName ) : CHudElement( pElementName ), BaseClass(nullptr, "HudDamageTiles")
 {
 	vgui::Panel *pParent = g_pClientMode->GetViewport();
 	SetParent( pParent );
@@ -221,7 +217,7 @@ void CHudDamageTiles::Paint( void )
 		{
 			if ( pDmgTile->icon )
 			{
-				( pDmgTile->icon )->DrawSelf( pDmgTile->x, pDmgTile->y, clrTile );
+				HL1DrawHudIcon( pDmgTile->icon, pDmgTile->x, pDmgTile->y, clrTile );
 			}
 		}
 	}
@@ -233,7 +229,7 @@ void CHudDamageTiles::Paint( void )
 
 		if ( m_bitsDamage & pDmgTile->fFlags )
 		{
-			pDmgTile->flExpire = min( gpGlobals->curtime + DMG_IMAGE_LIFE, pDmgTile->flExpire );
+			pDmgTile->flExpire = Min( gpGlobals->curtime + DMG_IMAGE_LIFE, pDmgTile->flExpire );
 
 			if ( pDmgTile->flExpire <= gpGlobals->curtime		// when the time has expired
 				&& a < 40 )										// and the flash is at the low point of the cycle
@@ -251,7 +247,7 @@ void CHudDamageTiles::Paint( void )
 				{
 					damagetile_t *pDmgTileIter = &m_dmgTileInfo[ j ];
 					if ( ( pDmgTileIter->y ) && ( pDmgTileIter->y < y ) && ( pDmgTileIter->icon ) )
-						pDmgTileIter->y += ( pDmgTileIter->icon )->Height();
+						pDmgTileIter->y += ( pDmgTileIter->icon->Height() * HL1HudScale() );
 				}
 			}
 		}
@@ -286,8 +282,8 @@ void CHudDamageTiles::UpdateTiles( long bitsDamage )
 			// put this one at the bottom
 			if ( pDmgTile->icon )
 			{
-				pDmgTile->x = ( pDmgTile->icon )->Width() / 8;
-				pDmgTile->y = GetTall() - ( pDmgTile->icon )->Height() * 2;
+				pDmgTile->x = ( pDmgTile->icon->Width() * HL1HudScale() ) / 8;
+				pDmgTile->y = GetTall() - ( pDmgTile->icon->Height() * HL1HudScale() ) * 2;
 			}
 			pDmgTile->flExpire	= gpGlobals->curtime + DMG_IMAGE_LIFE;
 			
@@ -299,7 +295,7 @@ void CHudDamageTiles::UpdateTiles( long bitsDamage )
 
 				pDmgTile = &m_dmgTileInfo[ j ];
 				if ( pDmgTile->y && pDmgTile->icon )
-					pDmgTile->y -= ( pDmgTile->icon )->Height();
+					pDmgTile->y -= ( pDmgTile->icon->Height() * HL1HudScale() );
 
 			}
 			pDmgTile = &m_dmgTileInfo[ i ];

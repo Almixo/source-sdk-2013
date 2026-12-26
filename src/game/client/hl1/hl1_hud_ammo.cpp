@@ -5,13 +5,10 @@
 //=============================================================================//
 
 #include "cbase.h"
-#include "hud.h"
 #include "hudelement.h"
-#include "iclientmode.h"
 #include "hl1_hud_numbers.h"
 
 #include <vgui/ISurface.h>
-#include <vgui_controls/Panel.h>
 #include "ihudlcd.h"
 
 #define MIN_ALPHA	100.0f	
@@ -46,7 +43,7 @@ DECLARE_HUDELEMENT( CHudAmmo );
 //-----------------------------------------------------------------------------
 // Purpose: Constructor
 //-----------------------------------------------------------------------------
-CHudAmmo::CHudAmmo( const char *pElementName ) : CHudElement( pElementName ), BaseClass( NULL, "HudAmmo" )
+CHudAmmo::CHudAmmo( const char *pElementName ) : CHudElement( pElementName ), BaseClass( nullptr, "HudAmmo" )
 {
 	SetHiddenBits( HIDEHUD_HEALTH | HIDEHUD_PLAYERDEAD | HIDEHUD_NEEDSUIT | HIDEHUD_WEAPONSELECTION );
 }
@@ -56,7 +53,7 @@ CHudAmmo::CHudAmmo( const char *pElementName ) : CHudElement( pElementName ), Ba
 //-----------------------------------------------------------------------------
 void CHudAmmo::Init( void )
 {
-	m_hLastPickedUpWeapon = NULL;
+	m_hLastPickedUpWeapon = nullptr;
 	m_flFade = 0.0;
 }
 
@@ -80,7 +77,7 @@ void CHudAmmo::OnThink( void )
 	C_BaseCombatWeapon *pActiveWeapon = GetActiveWeapon();
 	if ( !pActiveWeapon )
 	{
-		m_hLastPickedUpWeapon = NULL;
+		m_hLastPickedUpWeapon = nullptr;
 		return;
 	}
 
@@ -122,7 +119,7 @@ void CHudAmmo::Paint( void )
 	int nFontWidth = GetNumberFontWidth( true );
 	int nFontHeight = GetNumberFontHeight( true );
 
-	a = ( int )max( MIN_ALPHA, m_flFade );
+	a = ( int )Max( MIN_ALPHA, m_flFade );
 
 	if ( m_flFade > 0 )
 		m_flFade -= ( gpGlobals->frametime * 20 );
@@ -156,7 +153,7 @@ void CHudAmmo::Paint( void )
 			// draw the / bar
 			if ( icon_backslash )
 			{
-				icon_backslash->DrawSelf( x, y, clrAmmo );
+				HL1DrawHudIcon( icon_backslash, x, y, clrAmmo );
 			}
 			else
 			{
@@ -192,7 +189,7 @@ void CHudAmmo::Paint( void )
 			return;
 		}
 
-		int nIconWidth = icon_ammo->Width();
+		int nIconWidth = icon_ammo->Width() * HL1HudScale();
 
 		// Do we have secondary ammo?
 		if ( pPlayer->GetAmmoCount( pActiveWeapon->GetSecondaryAmmoType() ) > 0 )
@@ -202,7 +199,7 @@ void CHudAmmo::Paint( void )
 			x = DrawHudNumber( x, y, pPlayer->GetAmmoCount( pActiveWeapon->GetSecondaryAmmoType() ), clrAmmo, true );
 
 			// Draw the ammo Icon
-			icon_ammo->DrawSelf( x, y, clrAmmo );
+			HL1DrawHudIcon( icon_ammo, x, y, clrAmmo );
 		}
 
 		hudlcd->SetGlobalStat( "(ammo_secondary)", VarArgs( "%d", pPlayer->GetAmmoCount( pActiveWeapon->GetSecondaryAmmoType() ) ) );

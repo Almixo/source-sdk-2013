@@ -11,14 +11,15 @@
 #include "iclientmode.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
+#include "hl1_hud_numbers.h"
 #include "tier0/memdbgon.h"
 
 using namespace vgui;
 
 extern ConVar hud_drawhistory_time;
 
-#define HISTORY_PICKUP_GAP				(m_iHistoryGap + 5)
-#define HISTORY_PICKUP_PICK_HEIGHT		(32 + (m_iHistoryGap * 2))
+#define HISTORY_PICKUP_GAP				((m_iHistoryGap + 5) * HL1HudScale())
+#define HISTORY_PICKUP_PICK_HEIGHT		((32 + (m_iHistoryGap * 2)) * HL1HudScale())
 #define HISTORY_PICKUP_HEIGHT_MAX		(GetTall() - 100)
 #define	ITEM_GUTTER_SIZE				48
 
@@ -30,7 +31,7 @@ DECLARE_HUD_MESSAGE( CHudHistoryResource, ItemPickup );
 // Purpose: 
 //-----------------------------------------------------------------------------
 CHudHistoryResource::CHudHistoryResource( const char *pElementName ) :
-	CHudElement( pElementName ), BaseClass( NULL, "HudHistoryResource" )
+	CHudElement( pElementName ), BaseClass( nullptr, "HudHistoryResource" )
 {	
 	vgui::Panel *pParent = g_pClientMode->GetViewport();
 	SetParent( pParent );
@@ -127,7 +128,7 @@ void CHudHistoryResource::AddToHistory( int iType, int iId, int iCount )
 	HIST_ITEM *freeslot = &m_PickupHistory[m_iCurrentHistorySlot++];
 	freeslot->type = iType;
 	freeslot->iId = iId;
-	freeslot->m_hWeapon = NULL;
+	freeslot->m_hWeapon = nullptr;
 	freeslot->iCount = iCount;
 	freeslot->DisplayTime = gpGlobals->curtime + hud_drawhistory_time.GetFloat();
 }
@@ -154,13 +155,13 @@ void CHudHistoryResource::AddToHistory( int iType, const char *szName, int iCoun
 
 	// Get the item's icon
 	CHudTexture *i = gHUD.GetIcon( szName );
-	if ( i == NULL )
+	if ( !i )
 		return;  
 
 	freeslot->iId = 1;
 	freeslot->icon = i;
 	freeslot->type = iType;
-	freeslot->m_hWeapon  = NULL;
+	freeslot->m_hWeapon  = nullptr;
 	freeslot->iCount = iCount;
 	freeslot->DisplayTime = gpGlobals->curtime + hud_drawhistory_time.GetFloat();
 }
@@ -209,7 +210,7 @@ void CHudHistoryResource::Paint( void )
 	{
 		if ( m_PickupHistory[i].type )
 		{
-			m_PickupHistory[i].DisplayTime = min( m_PickupHistory[i].DisplayTime, gpGlobals->curtime + hud_drawhistory_time.GetFloat() );
+			m_PickupHistory[i].DisplayTime = Min( m_PickupHistory[i].DisplayTime, gpGlobals->curtime + hud_drawhistory_time.GetFloat() );
 			if ( m_PickupHistory[i].DisplayTime <= gpGlobals->curtime )
 			{  // pic drawing time has expired
 				memset( &m_PickupHistory[i], 0, sizeof(HIST_ITEM) );
@@ -223,7 +224,7 @@ void CHudHistoryResource::Paint( void )
 			int r, g, b, nUnused;
 			(gHUD.m_clrYellowish).GetColor( r, g, b, nUnused );
 
-			Color clrAmmo( r, g, b, min( scale, 255.0f ) );
+			Color clrAmmo( r, g, b, Min( scale, 255.0f ) );
 
 			int nHudElemWidth, nHudElemHeight;
 			GetSize( nHudElemWidth, nHudElemHeight );
@@ -237,17 +238,17 @@ void CHudHistoryResource::Paint( void )
 					{ 
 						// Draw the pic
 						int ypos = nHudElemHeight - ( HISTORY_PICKUP_PICK_HEIGHT + ( HISTORY_PICKUP_GAP * i ) );
-						int xpos = nHudElemWidth - 24;
+						int xpos = nHudElemWidth - 24 * HL1HudScale();
 
 						// the dll has to make sure it has sent info the weapons you need
-						icon->DrawSelf( xpos, ypos, clrAmmo );
+						HL1DrawHudIcon( icon, xpos, ypos, clrAmmo );
 
 						//Offset the number to sit properly next to the icon
-						ypos -= ( surface()->GetFontTall( m_hNumberFont ) - icon->Height() ) / 2;
+						ypos -= ( surface()->GetFontTall( m_hNumberFont ) - ( icon->Height() * HL1HudScale() ) ) / 2;
 
 						vgui::surface()->DrawSetTextFont( m_hNumberFont );
 						vgui::surface()->DrawSetTextColor( clrAmmo );
-						vgui::surface()->DrawSetTextPos( GetWide() - ( ITEM_GUTTER_SIZE * 0.85f ), ypos );
+						vgui::surface()->DrawSetTextPos( GetWide() - ( ITEM_GUTTER_SIZE * 0.85f * HL1HudScale() ), ypos );
 
 						if ( m_PickupHistory[i].iCount )
 						{
@@ -274,13 +275,12 @@ void CHudHistoryResource::Paint( void )
 						// if the weapon doesn't have ammo, display it as red
 						Color clrReddish( 255, 16, 16, 255 );
 						clrReddish.GetColor( r, g, b, nUnused );
-						clrAmmo.SetColor( r, g, b, min( scale, 255.0f ) );
+						clrAmmo.SetColor( r, g, b, Min( scale, 255.0f ) );
 					}
 
 					int ypos = nHudElemHeight - (HISTORY_PICKUP_PICK_HEIGHT + (HISTORY_PICKUP_GAP * i));
-					int xpos = nHudElemWidth - pWeapon->GetSpriteInactive()->Width();
-
-					pWeapon->GetSpriteInactive()->DrawSelf( xpos, ypos, clrAmmo );
+					int xpos = nHudElemWidth - ( pWeapon->GetSpriteInactive()->Width() * HL1HudScale() );
+					HL1DrawHudIcon( pWeapon->GetSpriteInactive(), xpos, ypos, clrAmmo );
 				}
 				break;
 			case HISTSLOT_ITEM:
@@ -293,9 +293,8 @@ void CHudHistoryResource::Paint( void )
 						continue;
 
 					int ypos = ScreenHeight() - ( HISTORY_PICKUP_PICK_HEIGHT + ( HISTORY_PICKUP_GAP * i ) );
-					int xpos = ScreenWidth() - icon->Width() - 10;
-
-					icon->DrawSelf( xpos, ypos, clrAmmo );
+					int xpos = ScreenWidth() - ( icon->Width() * HL1HudScale() ) - 10 * HL1HudScale();
+					HL1DrawHudIcon( icon, xpos, ypos, clrAmmo );
 				}
 				break;
 			default:

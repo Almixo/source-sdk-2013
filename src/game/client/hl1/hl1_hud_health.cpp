@@ -11,15 +11,9 @@
 // implementation of CHudHealth class
 //
 #include "cbase.h"
-#include "hud.h"
 #include "hud_macros.h"
-#include "view.h"
-
-#include "iclientmode.h"
 
 #include "hl1_hud_numbers.h"
-
-#include <vgui_controls/Panel.h>
 
 using namespace vgui;
 
@@ -63,7 +57,7 @@ DECLARE_HUD_MESSAGE( CHudHealth, Damage );
 //-----------------------------------------------------------------------------
 // Purpose: Constructor
 //-----------------------------------------------------------------------------
-CHudHealth::CHudHealth( const char *pElementName ) : CHudElement( pElementName ), BaseClass(NULL, "HudHealth")
+CHudHealth::CHudHealth( const char *pElementName ) : CHudElement( pElementName ), BaseClass(nullptr, "HudHealth")
 {
 	SetHiddenBits( HIDEHUD_HEALTH | HIDEHUD_PLAYERDEAD | HIDEHUD_NEEDSUIT );
 }
@@ -106,7 +100,7 @@ void CHudHealth::OnThink()
 	if ( local )
 	{
 		// Never below zero
-		x = max( local->GetHealth(), 0 );
+		x = Max( local->GetHealth(), 0 );
 	}
 
 	// Only update the fade if we've changed health

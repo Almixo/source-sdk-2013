@@ -7,7 +7,6 @@
 #include "cbase.h"
 #include "hudelement.h"
 #include "hud_macros.h"
-#include "iclientmode.h"
 #include "materialsystem/imaterialvar.h"
 #include "hl1_hud_numbers.h"
 
@@ -44,7 +43,7 @@ DECLARE_HUD_MESSAGE( CHudTrain, Train )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-CHudTrain::CHudTrain( const char *pElementName ) : CHudElement( pElementName ), BaseClass(NULL, "HudTrain")
+CHudTrain::CHudTrain( const char *pElementName ) : CHudElement( pElementName ), BaseClass(nullptr, "HudTrain")
 {
 	SetHiddenBits( HIDEHUD_MISCSTATUS );
 }
@@ -111,8 +110,8 @@ void CHudTrain::Paint()
 	GetSize( nHudElemWidth, nHudElemHeight );
 
 	// This should show up to the right and part way up the armor number
-	y = nHudElemHeight - icon_train->Height() - GetNumberFontHeight();
-	x = nHudElemWidth / 3 + icon_train->Width() / 4;
+	y = nHudElemHeight - ( icon_train->Height() * HL1HudScale() ) - GetNumberFontHeight();
+	x = nHudElemWidth / 3 + ( icon_train->Width() * HL1HudScale() ) / 4;
 
 	IMaterial *material = materials->FindMaterial( icon_train->szTextureFile, TEXTURE_GROUP_VGUI );
 	if ( material )
@@ -124,8 +123,7 @@ void CHudTrain::Paint()
 			pFrameVar->SetFloatValue( m_iPos - 1 );
 		}
 	}
-
-	icon_train->DrawSelf( x, y, clrTrain );
+	HL1DrawHudIcon( icon_train, x, y, clrTrain );
 }
 
 //-----------------------------------------------------------------------------

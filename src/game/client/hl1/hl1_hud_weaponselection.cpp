@@ -13,6 +13,7 @@
 
 #include <vgui/ISurface.h>
 #include <vgui_controls/Panel.h>
+#include "hl1_hud_numbers.h"
 
 
 #define HL1_MAX_WEAPON_SLOTS	5
@@ -79,7 +80,7 @@ using namespace vgui;
 //-----------------------------------------------------------------------------
 // Purpose: Constructor
 //-----------------------------------------------------------------------------
-CHudWeaponSelection::CHudWeaponSelection( const char *pElementName ) : CBaseHudWeaponSelection(pElementName), BaseClass(NULL, "HudWeaponSelection")
+CHudWeaponSelection::CHudWeaponSelection( const char *pElementName ) : CBaseHudWeaponSelection(pElementName), BaseClass(nullptr, "HudWeaponSelection")
 {
 	vgui::Panel *pParent = g_pClientMode->GetViewport();
 	SetParent( pParent );
@@ -139,7 +140,8 @@ void CHudWeaponSelection::Paint()
 
 	int iActiveSlot = (pSelectedWeapon ? pSelectedWeapon->GetSlot() : -1);
 
-	int xpos = 10;
+	const int iScale = HL1HudScale();
+	int xpos = 10 * iScale;
 
 	// iterate over all the weapon slots
 	for ( int i = 0; i < HL1_MAX_WEAPON_SLOTS; i++ )
@@ -149,16 +151,15 @@ void CHudWeaponSelection::Paint()
 
 		(gHUD.m_clrYellowish).GetColor( r1, g1, b1, a1 );
 
-		int ypos = 10;
-
-		icon_buckets[ i ]->DrawSelf( xpos, ypos, Color( r1, g1, b1, 255 ) );
+		int ypos = 10 * iScale;
+		HL1DrawHudIcon( icon_buckets[ i ], xpos, ypos, Color( r1, g1, b1, 255 ) );
 		
-		ypos = icon_buckets[ i ]->Height() + 10;
+		ypos = ( icon_buckets[ i ]->Height() * HL1HudScale() ) + 10 * iScale;
 
 		if ( i == iActiveSlot )
 		{
 			bool bFirstItem = true;
-			nWidth = icon_buckets[ i ]->Width();
+			nWidth = ( icon_buckets[ i ]->Width() * HL1HudScale() );
 
 			for ( int slotpos = 0; slotpos < MAX_WEAPON_POSITIONS; slotpos++ )
 			{
@@ -175,7 +176,7 @@ void CHudWeaponSelection::Paint()
 
 					if (pWeapon == pSelectedWeapon)
 					{
-						pWeapon->GetSpriteActive()->DrawSelf( xpos, ypos, Color( r, g, b, a ) );
+						HL1DrawHudIcon( pWeapon->GetSpriteActive(), xpos, ypos, Color( r, g, b, a ) );
 
 						if ( !icon_selection )
 						{
@@ -184,7 +185,7 @@ void CHudWeaponSelection::Paint()
 
 						if ( icon_selection )
 						{
-							icon_selection->DrawSelf( xpos, ypos, Color( r, g, b, a ) );
+							HL1DrawHudIcon( icon_selection, xpos, ypos, Color( r, g, b, a ) );
 						}
 					}
 					else
@@ -201,19 +202,19 @@ void CHudWeaponSelection::Paint()
 
 						if ( pWeapon->GetSpriteInactive() )
 						{
-							pWeapon->GetSpriteInactive()->DrawSelf( xpos, ypos, Color( r, g, b, a ) );
+							HL1DrawHudIcon( pWeapon->GetSpriteInactive(), xpos, ypos, Color( r, g, b, a ) );
 						}
 					}
 				}
 
 				// Draw Ammo Bar
-				DrawAmmoBar( pWeapon, xpos + 10, ypos, 20, 4 );
+				DrawAmmoBar( pWeapon, xpos + 10 * iScale, ypos, 20 * iScale, 4 * iScale );
 
-				ypos += pWeapon->GetSpriteActive()->Height() + 5;
+				ypos += ( pWeapon->GetSpriteActive()->Height() * HL1HudScale() ) + 5 * iScale;
 
 				if ( bFirstItem )
 				{
-					nWidth		= pWeapon->GetSpriteActive()->Width();
+					nWidth		= ( pWeapon->GetSpriteActive()->Width() * HL1HudScale() );
 					bFirstItem	= false;
 				}
 			}
@@ -242,16 +243,16 @@ void CHudWeaponSelection::Paint()
 
 				Color clrBox( r2, g2, b2, a2  );
 				vgui::surface()->DrawSetColor( clrBox );
-				vgui::surface()->DrawFilledRect( xpos, ypos, xpos + icon_buckets[ i ]->Width(), ypos + icon_buckets[ i ]->Height() );
+				vgui::surface()->DrawFilledRect( xpos, ypos, xpos + ( icon_buckets[ i ]->Width() * HL1HudScale() ), ypos + ( icon_buckets[ i ]->Height() * HL1HudScale() ) );
 
-				ypos += icon_buckets[ i ]->Height() + 5;
+				ypos += ( icon_buckets[ i ]->Height() * HL1HudScale() ) + 5 * iScale;
 			}
 
-			nWidth = icon_buckets[ i ]->Width();
+			nWidth = ( icon_buckets[ i ]->Width() * HL1HudScale() );
 		}
 
 		// advance position
-		xpos += nWidth + 5;
+		xpos += nWidth + 5 * iScale;
 	}
 }
 
@@ -274,7 +275,7 @@ void CHudWeaponSelection::DrawAmmoBar( C_BaseCombatWeapon *pWeapon, int x, int y
 		{
 			flPct = (float)pPlayer->GetAmmoCount( pWeapon->GetSecondaryAmmoType() ) / (float)GetAmmoDef()->MaxCarry( pWeapon->GetSecondaryAmmoType() );
 
-			x += 5; //!!!
+			x += 5 * HL1HudScale(); //!!!
 
 			DrawBar( x, y, nWidth, nHeight, flPct );
 		}
@@ -348,9 +349,9 @@ C_BaseCombatWeapon *CHudWeaponSelection::FindNextWeaponInWeaponSelection(int iCu
 {
 	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
 	if ( !pPlayer )
-		return NULL;
+		return nullptr;
 
-	C_BaseCombatWeapon *pNextWeapon = NULL;
+	C_BaseCombatWeapon *pNextWeapon = nullptr;
 
 	// search all the weapons looking for the closest next
 	int iLowestNextSlot = HL1_MAX_WEAPON_SLOTS;
@@ -389,9 +390,9 @@ C_BaseCombatWeapon *CHudWeaponSelection::FindPrevWeaponInWeaponSelection(int iCu
 {
 	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
 	if ( !pPlayer )
-		return NULL;
+		return nullptr;
 
-	C_BaseCombatWeapon *pPrevWeapon = NULL;
+	C_BaseCombatWeapon *pPrevWeapon = nullptr;
 
 	// search all the weapons looking for the closest next
 	int iLowestPrevSlot = -1;
@@ -433,7 +434,7 @@ void CHudWeaponSelection::CycleToNextWeapon( void )
 	if ( !pPlayer )
 		return;
 
-	C_BaseCombatWeapon *pNextWeapon = NULL;
+	C_BaseCombatWeapon *pNextWeapon = nullptr;
 	if ( IsInSelectionMode() )
 	{
 		// find the next selection spot
@@ -484,7 +485,7 @@ void CHudWeaponSelection::CycleToPrevWeapon( void )
 	if ( !pPlayer )
 		return;
 
-	C_BaseCombatWeapon *pNextWeapon = NULL;
+	C_BaseCombatWeapon *pNextWeapon = nullptr;
 	if ( IsInSelectionMode() )
 	{
 		// find the next selection spot
@@ -532,20 +533,20 @@ C_BaseCombatWeapon *CHudWeaponSelection::GetWeaponInSlot( int iSlot, int iSlotPo
 {
 	C_BasePlayer *player = C_BasePlayer::GetLocalPlayer();
 	if ( !player )
-		return NULL;
+		return nullptr;
 
 	for ( int i = 0; i < MAX_WEAPONS; i++ )
 	{
 		C_BaseCombatWeapon *pWeapon = player->GetWeapon(i);
 		
-		if ( pWeapon == NULL )
+		if ( !pWeapon )
 			continue;
 
 		if ( pWeapon->GetSlot() == iSlot && pWeapon->GetPosition() == iSlotPos )
 			return pWeapon;
 	}
 
-	return NULL;
+	return nullptr;
 }
 
 
@@ -610,7 +611,7 @@ void CHudWeaponSelection::SelectWeaponSlot( int iSlot )
 		pActiveWeapon = GetNextActivePos( iSlot, 0 );
 	}
 	
-	if ( pActiveWeapon != NULL )
+	if ( pActiveWeapon )
 	{
 		SetSelectedWeapon( pActiveWeapon );
 		
@@ -643,7 +644,7 @@ bool CHudWeaponSelection::FastWeaponSwitch( int iWeaponSlot )
 
 	if ( IsInSelectionMode() )
 	{
-		m_hSelectedWeapon = NULL;
+		m_hSelectedWeapon = nullptr;
 		HideSelection();
 	}
 
@@ -653,7 +654,7 @@ bool CHudWeaponSelection::FastWeaponSwitch( int iWeaponSlot )
 C_BaseCombatWeapon *CHudWeaponSelection::GetNextActivePos( int iSlot, int iSlotPos )
 {
 	if ( iSlot >= HL1_MAX_WEAPON_SLOTS )
-		return NULL;
+		return nullptr;
 
 	return CBaseHudWeaponSelection::GetNextActivePos( iSlot, iSlotPos );
 }

@@ -6,13 +6,12 @@
 
 
 #include "cbase.h"
-#include "hud.h"
 #include "hudelement.h"
-#include "hud_macros.h"
 #include "iclientmode.h"
 #include "hl1_c_player.h"
 
 #include <vgui_controls/Panel.h>
+#include "hl1_hud_numbers.h"
 
 
 #define MIN_ALPHA	 100	
@@ -42,7 +41,7 @@ DECLARE_HUDELEMENT( CHudFlashlight );
 //-----------------------------------------------------------------------------
 // Purpose: Constructor
 //-----------------------------------------------------------------------------
-CHudFlashlight::CHudFlashlight( const char *pElementName ) : CHudElement( pElementName ), BaseClass(NULL, "HudFlashlight")
+CHudFlashlight::CHudFlashlight( const char *pElementName ) : CHudElement( pElementName ), BaseClass(nullptr, "HudFlashlight")
 {
 	vgui::Panel *pParent = g_pClientMode->GetViewport();
 	SetParent( pParent );
@@ -99,26 +98,29 @@ void CHudFlashlight::Paint( void )
 
 	clrFlash.SetColor( r, g, b, a );
 
-	y = icon_flash_empty->Height() / 2;
-	x = GetWide() - ( icon_flash_empty->Width() * 1.5 );
+	y = ( icon_flash_empty->Height() * HL1HudScale() ) / 2;
+	x = GetWide() - ( ( icon_flash_empty->Width() * HL1HudScale() ) * 1.5 );
 
 	// Draw the flashlight casing
-	icon_flash_empty->DrawSelf( x, y, clrFlash );
+	HL1DrawHudIcon( icon_flash_empty, x, y, clrFlash );
 
 	if ( bIsOn )
 	{  // draw the flashlight beam
-		x = GetWide() - icon_flash_empty->Width() / 2;
-
-		icon_flash_beam->DrawSelf( x, y, clrFlash );
+		x = GetWide() - ( icon_flash_empty->Width() * HL1HudScale() ) / 2;
+		HL1DrawHudIcon( icon_flash_beam, x, y, clrFlash );
 	}
 
 	// draw the flashlight energy level
-	x = GetWide() - ( icon_flash_empty->Width() * 1.5 );
+	x = GetWide() - ( ( icon_flash_empty->Width() * HL1HudScale() ) * 1.5 );
 
-	int nOffset = icon_flash_empty->Width() * ( 1.0 - ( (float)pPlayer->m_nFlashBattery / 100.0 ) );
-	if ( nOffset < icon_flash_empty->Width() )
+	const int iScale = HL1HudScale();
+	const int iWide = icon_flash_full->Width();
+	int nOffset = iWide * ( 1.0 - ( (float)pPlayer->m_nFlashBattery / 100.0 ) );
+
+	if ( nOffset < iWide )
 	{
-		icon_flash_full->DrawSelfCropped( x + nOffset, y, nOffset, 0, icon_flash_full->Width() - nOffset, icon_flash_full->Height(), clrFlash );
+		icon_flash_full->DrawSelfCropped( x + nOffset * iScale, y, nOffset, 0, iWide - nOffset, icon_flash_full->Height(),
+			( iWide - nOffset ) * iScale, icon_flash_full->Height() * iScale, clrFlash );
 	}
 }
 

@@ -6,17 +6,13 @@
 //=============================================================================//
 #include "cbase.h"
 #include "hudelement.h"
-#include "hud_macros.h"
 #include "c_playerresource.h"
 #include "hl1_clientmode.h"
-#include <vgui_controls/Controls.h>
-#include <vgui_controls/Panel.h>
 #include <vgui/ILocalize.h>
-#include "c_baseplayer.h"
-#include "c_team.h"
 
 
 // memdbgon must be the last include file in a .cpp file!!!
+#include "hl1_hud_numbers.h"
 #include "tier0/memdbgon.h"
 
 static ConVar hud_deathnotice_time( "hud_deathnotice_time", "6", 0 );
@@ -87,13 +83,13 @@ DECLARE_HUDELEMENT( CHudDeathNotice );
 // Purpose: 
 //-----------------------------------------------------------------------------
 CHudDeathNotice::CHudDeathNotice( const char *pElementName ) :
-	CHudElement( pElementName ), BaseClass( NULL, "HudDeathNotice" )
+	CHudElement( pElementName ), BaseClass( nullptr, "HudDeathNotice" )
 {
 	vgui::Panel *pParent = g_pClientMode->GetViewport();
 	SetParent( pParent );
 
-	m_iconD_headshot = NULL;
-	m_iconD_skull = NULL;
+	m_iconD_headshot = nullptr;
+	m_iconD_skull = nullptr;
 
 	SetHiddenBits( HIDEHUD_MISCSTATUS );
 }
@@ -191,9 +187,9 @@ void CHudDeathNotice::Paint()
 		}
 		else
 		{
-			float scale = ( (float)ScreenHeight() / 480.0f );	//scale based on 640x480
-			iconWide = (int)( scale * (float)icon->Width() );
-			iconTall = (int)( scale * (float)icon->Height() );
+			const int scale = HL1HudScale();
+			iconWide = icon->Width() * scale;
+			iconTall = icon->Height() * scale;
 		}
 
 		int x;
@@ -340,7 +336,7 @@ void CHudDeathNotice::FireGameEvent( IGameEvent * event )
 	// Record the death notice in the console
 	if ( deathMsg.iSuicide )
 	{
-		if ( !strcmp( fullkilledwith, "d_worldspawn" ) )
+		if ( FStrEq( fullkilledwith, "d_worldspawn" ) )
 		{
 			Q_snprintf( sDeathMsg, sizeof( sDeathMsg ), "%s died.\n", deathMsg.Victim.szName );
 		}
