@@ -44,9 +44,8 @@ public:
 	void	SecondaryAttack( void );
 	void	WeaponIdle( void );
 	bool	Deploy( void );
-	bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL );
+	bool	Holster( CBaseCombatWeapon *pSwitchingTo = nullptr );
 
-	void		ItemPostFrame( void );
 
 	const char	*GetViewModel( int viewmodelindex = 0 ) const;
 

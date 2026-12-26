@@ -144,13 +144,18 @@ float CBaseDoDCombatWeapon::GetSecondaryFireDelay( void ) const
 }
 
 // The client turns its own view, so the kick is felt as the shot is fired; the
-// server learns of it from the angles that come with the next command.
+// server learns of it from the angles that come with the next command. With one
+// player nothing is predicted, and the server has to turn the view instead.
 void CBaseDoDCombatWeapon::ApplyRecoil( CBasePlayer *pPlayer )
 {
 #ifdef CLIENT_DLL
 	// once only, not on every replay
 	if ( !prediction->IsFirstTimePredicted() )
 		return;
+#else
+	if ( gpGlobals->maxClients > 1 )
+		return;
+#endif
 
 	float recoil_y = GetDoDData().m_flRecoil;
 	float recoil_x = recoil_y / 2.0f;
@@ -164,6 +169,7 @@ void CBaseDoDCombatWeapon::ApplyRecoil( CBasePlayer *pPlayer )
 	recoil_y *= RandomFloat( 0.8f, 1.15f );
 	recoil_x *= RandomFloat( -0.8f, 0.8f );
 
+#ifdef CLIENT_DLL
 	QAngle ang;
 	engine->GetViewAngles( ang );
 
@@ -171,6 +177,14 @@ void CBaseDoDCombatWeapon::ApplyRecoil( CBasePlayer *pPlayer )
 	ang[YAW] += recoil_x;
 
 	engine->SetViewAngles( ang );
+#else
+	// added to wherever the mouse has got to, as a rotating floor does
+	CPlayerState *pState = pPlayer->PlayerData();
+	if ( pState->fixangle != FIXANGLE_ABSOLUTE )
+	{
+		pState->fixangle = FIXANGLE_RELATIVE;
+		pState->anglechange += QAngle( -recoil_y, recoil_x, 0.0f );
+	}
 #endif
 }
 

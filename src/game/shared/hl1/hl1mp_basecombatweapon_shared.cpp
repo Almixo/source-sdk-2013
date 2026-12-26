@@ -7,8 +7,6 @@
 #include "cbase.h"
 #include "hl1mp_basecombatweapon_shared.h"
 
-#include "effect_dispatch_data.h"
-
 #ifdef CLIENT_DLL
 	#include "c_te_effect_dispatch.h"
 #else
@@ -73,8 +71,8 @@ void CBaseHL1MPCombatWeapon::EjectShell( CBaseEntity *pPlayer, int iType )
 	}
 
 	Vector vecShellVelocity	= vec3_origin; // pPlayer->GetAbsVelocity();
-	vecShellVelocity += vecRight * random->RandomFloat( 50, 70 );
-	vecShellVelocity += vecUp * random->RandomFloat( 100, 150 );
+	vecShellVelocity += vecRight * RandomFloat( 50, 70 );
+	vecShellVelocity += vecUp * RandomFloat( 100, 150 );
 	vecShellVelocity += vecForward * 25;
 
 	angShellAngles.x = 0;

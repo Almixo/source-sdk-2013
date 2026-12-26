@@ -6,44 +6,25 @@
 //=============================================================================//
 
 #include "cbase.h"
-#include "npcevent.h"
 #include "hl1mp_basecombatweapon_shared.h"
 #include "Sprite.h"
 #include "beam_shared.h"
 #include "takedamageinfo.h"
-//#include "basecombatcharacter.h"
-//#include "ai_basenpc.h"
-
-#ifdef CLIENT_DLL
-#include "c_baseplayer.h"
-#include "hl1/hl1_c_player.h"
-#else
-#include "player.h"
-#include "hl1_player.h"
-#endif
-
-//#include "player.h"
-#include "gamerules.h"
 #include "in_buttons.h"
 
 #ifdef CLIENT_DLL
+#include "hl1/hl1_c_player.h"
 #else
-#include "soundent.h"
-#include "game.h"
+#include "hl1_player.h"
 #endif
 
 
-#include "vstdlib/random.h"
-#include "engine/IEngineSound.h"
-#include "IEffects.h"
-#ifdef CLIENT_DLL
-#include "c_te_effect_dispatch.h"
-#else
-#include "te_effect_dispatch.h"
-#endif
+
+
 
 
 enum EGON_FIRESTATE { FIRE_OFF, FIRE_STARTUP, FIRE_CHARGE };
+enum EGON_FIREMODE { FIRE_NARROW, FIRE_WIDE };
 
 #define EGON_PULSE_INTERVAL			0.1
 #define EGON_DISCHARGE_INTERVAL		0.1
@@ -52,6 +33,7 @@ enum EGON_FIRESTATE { FIRE_OFF, FIRE_STARTUP, FIRE_CHARGE };
 #define EGON_FLARE_SPRITE		"sprites/XSpark1.vmt"
 
 extern ConVar sk_plr_dmg_egon_wide;
+extern ConVar sk_plr_dmg_egon_narrow;
 
 //-----------------------------------------------------------------------------
 // CWeaponEgon
@@ -75,13 +57,12 @@ public:
 	void	PrimaryAttack( void );
     virtual void    Precache( void );
     
-	void	SecondaryAttack( void )
-	{
-		PrimaryAttack();
-	}
+	// switches between the narrow and wide beam
+	void	SecondaryAttack( void );
+	bool	CanPerformSecondaryAttack( void ) const;
 
 	void	WeaponIdle( void );
-	bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL );
+	bool	Holster( CBaseCombatWeapon *pSwitchingTo = nullptr );
 	void	Detach( void );
 
     //	DECLARE_SERVERCLASS();
@@ -96,12 +77,14 @@ private:
 	void	UpdateEffect( const Vector &startPoint, const Vector &endPoint );
 	void	CreateEffect( void );
 	void	DestroyEffect( void );
+	void	PlayBeamSound( const char *pszSoundName );
 
-	EGON_FIRESTATE		m_fireState;
-	float				m_flAmmoUseTime;	// since we use < 1 point of ammo per update, we subtract ammo on a timer.
-	float				m_flShakeTime;
-	float				m_flStartFireTime;
-	float				m_flDmgTime;
+	CNetworkVar( EGON_FIRESTATE, m_fireState );
+	CNetworkVar( EGON_FIREMODE, m_fireMode );
+	CNetworkVar( float, m_flAmmoUseTime );	// since we use < 1 point of ammo per update, we subtract ammo on a timer.
+	CNetworkVar( float, m_flShakeTime );
+	CNetworkVar( float, m_flStartFireTime );
+	CNetworkVar( float, m_flDmgTime );
 	CHandle<CSprite>	m_hSprite;
 	CHandle<CBeam>		m_hBeam;
 	CHandle<CBeam>		m_hNoise;
@@ -110,9 +93,32 @@ private:
 IMPLEMENT_NETWORKCLASS_ALIASED( WeaponEgon, DT_WeaponEgon );
 
 BEGIN_NETWORK_TABLE( CWeaponEgon, DT_WeaponEgon )
-END_NETWORK_TABLE()    
+#ifdef CLIENT_DLL
+	RecvPropInt( RECVINFO( m_fireState ) ),
+	RecvPropInt( RECVINFO( m_fireMode ) ),
+	RecvPropFloat( RECVINFO( m_flAmmoUseTime ) ),
+	RecvPropFloat( RECVINFO( m_flShakeTime ) ),
+	RecvPropFloat( RECVINFO( m_flStartFireTime ) ),
+	RecvPropFloat( RECVINFO( m_flDmgTime ) ),
+#else
+	SendPropInt( SENDINFO( m_fireState ) ),
+	SendPropInt( SENDINFO( m_fireMode ) ),
+	SendPropFloat( SENDINFO( m_flAmmoUseTime ) ),
+	SendPropFloat( SENDINFO( m_flShakeTime ) ),
+	SendPropFloat( SENDINFO( m_flStartFireTime ) ),
+	SendPropFloat( SENDINFO( m_flDmgTime ) ),
+#endif
+END_NETWORK_TABLE()
 
 BEGIN_PREDICTION_DATA( CWeaponEgon )
+#ifdef CLIENT_DLL
+	DEFINE_PRED_FIELD( m_fireState, FIELD_INTEGER, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_fireMode, FIELD_INTEGER, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_flAmmoUseTime, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_flShakeTime, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_flStartFireTime, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_flDmgTime, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+#endif
 END_PREDICTION_DATA()
 
 LINK_ENTITY_TO_CLASS( weapon_egon, CWeaponEgon );
@@ -144,6 +150,7 @@ CWeaponEgon::CWeaponEgon( void )
 	m_bReloadsSingly	= false;
 	m_bFiresUnderwater	= true;
 	m_bAltFiresUnderwater = true;	// Attack() handles water itself
+	m_fireMode			= FIRE_WIDE;
 }
 
 //-----------------------------------------------------------------------------
@@ -216,7 +223,7 @@ void CWeaponEgon::PrimaryAttack( void )
 		}
 		else
 		{
-			WeaponSound( EMPTY );
+			PlayEmptySound();
 		}
 
 		m_flNextPrimaryAttack = gpGlobals->curtime + 0.5;
@@ -235,13 +242,13 @@ void CWeaponEgon::PrimaryAttack( void )
 			{
 				m_flNextPrimaryAttack = gpGlobals->curtime + 0.25;
 				m_flNextSecondaryAttack = gpGlobals->curtime + 0.25;
-				WeaponSound( EMPTY );
+				PlayEmptySound();
 				return;
 			}
 
 			m_flAmmoUseTime = gpGlobals->curtime;// start using ammo ASAP.
 
-            EmitSound( "Weapon_Gluon.Start" );                
+			PlayBeamSound( "Weapon_Gluon.Start" );
 
 			SendWeaponAnim( ACT_VM_PRIMARYATTACK );
 						
@@ -261,7 +268,7 @@ void CWeaponEgon::PrimaryAttack( void )
 		
 			if ( gpGlobals->curtime >= ( m_flStartFireTime + 2.0 ) )
 			{
-                EmitSound( "Weapon_Gluon.Run" );
+				PlayBeamSound( "Weapon_Gluon.Run" );
 
 				m_fireState = FIRE_CHARGE;
 			}
@@ -288,6 +295,48 @@ void CWeaponEgon::PrimaryAttack( void )
 		}
 		break;
 	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Only a fresh press switches, so holding alt fire doesn't block the beam
+//-----------------------------------------------------------------------------
+bool CWeaponEgon::CanPerformSecondaryAttack( void ) const
+{
+	CBasePlayer *pPlayer = ToBasePlayer( GetOwner() );
+	if ( !pPlayer || !( pPlayer->m_afButtonPressed & IN_ATTACK2 ) )
+		return false;
+
+	return BaseClass::CanPerformSecondaryAttack();
+}
+
+void CWeaponEgon::SecondaryAttack( void )
+{
+	// stop first, the effects are torn down according to the mode that made them
+	if ( m_fireState != FIRE_OFF )
+	{
+		EndAttack();
+	}
+
+	m_fireMode = ( m_fireMode == FIRE_WIDE ) ? FIRE_NARROW : FIRE_WIDE;
+	m_flNextSecondaryAttack = gpGlobals->curtime + 0.2;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: As in Half-Life, the wide beam hums higher and a touch louder
+//-----------------------------------------------------------------------------
+void CWeaponEgon::PlayBeamSound( const char *pszSoundName )
+{
+	CSoundParameters params;
+	if ( !GetParametersForSound( pszSoundName, params, nullptr ) )
+		return;
+
+	EmitSound_t ep( params );
+	ep.m_nPitch = ( m_fireMode == FIRE_WIDE ) ? 125 : 100;
+	ep.m_flVolume = ( m_fireMode == FIRE_WIDE ) ? 0.98f : 0.9f;
+	ep.m_nFlags |= SND_CHANGE_PITCH;
+
+	CPASAttenuationFilter filter( this, params.soundlevel );
+	EmitSound( filter, entindex(), ep );
 }
 
 void CWeaponEgon::Fire( const Vector &vecOrigSrc, const Vector &vecDir )
@@ -329,50 +378,48 @@ void CWeaponEgon::Fire( const Vector &vecOrigSrc, const Vector &vecDir )
 		}
 	}
 
+	const bool bWide = ( m_fireMode == FIRE_WIDE );
+
 	if ( m_flDmgTime < gpGlobals->curtime )
 	{
-		// wide mode does damage to the ent, and radius damage
+		// the narrow beam only hurts what it hits, the wide one also does radius damage
 		if ( pEntity && pEntity->m_takedamage != DAMAGE_NO )
 		{
 			ClearMultiDamage();
-			CTakeDamageInfo info( this, pPlayer, sk_plr_dmg_egon_wide.GetFloat() * g_pGameRules->GetDamageMultiplier(), DMG_ENERGYBEAM | DMG_ALWAYSGIB );
+			float flDamage = ( bWide ? sk_plr_dmg_egon_wide.GetFloat() : sk_plr_dmg_egon_narrow.GetFloat() ) * g_pGameRules->GetDamageMultiplier();
+			CTakeDamageInfo info( this, pPlayer, flDamage, bWide ? ( DMG_ENERGYBEAM | DMG_ALWAYSGIB ) : DMG_ENERGYBEAM );
 			CalculateMeleeDamageForce( &info, vecDir, tr.endpos );
 			pEntity->DispatchTraceAttack( info, vecDir, &tr );
 			ApplyMultiDamage();
 		}
 
-		if ( g_pGameRules->IsMultiplayer() )
+		if ( bWide && g_pGameRules->IsMultiplayer() )
 		{
 			// radius damage a little more potent in multiplayer.
 #ifndef CLIENT_DLL
-			RadiusDamage( CTakeDamageInfo( this, pPlayer, sk_plr_dmg_egon_wide.GetFloat() * g_pGameRules->GetDamageMultiplier() / 4, DMG_ENERGYBEAM | DMG_BLAST | DMG_ALWAYSGIB ), tr.endpos, 128, CLASS_NONE, NULL );
+			RadiusDamage( CTakeDamageInfo( this, pPlayer, sk_plr_dmg_egon_wide.GetFloat() * g_pGameRules->GetDamageMultiplier() / 4, DMG_ENERGYBEAM | DMG_BLAST | DMG_ALWAYSGIB ), tr.endpos, 128, CLASS_NONE, nullptr );
 #endif
 		}
 
 		if ( !pPlayer->IsAlive() )
 			return;
 
-		if ( g_pGameRules->IsMultiplayer() )
+		if ( gpGlobals->curtime >= m_flAmmoUseTime )
 		{
-			//multiplayer uses 5 ammo/second
-			if ( gpGlobals->curtime >= m_flAmmoUseTime )
-			{
-				UseAmmo( 1 );
-				m_flAmmoUseTime = gpGlobals->curtime + 0.2;
-			}
-		}
-		else
-		{
-			// Wide mode uses 10 charges per second in single player
-			if ( gpGlobals->curtime >= m_flAmmoUseTime )
-			{
-				UseAmmo( 1 );
-				m_flAmmoUseTime = gpGlobals->curtime + 0.1;
-			}
+			UseAmmo( 1 );
+
+			// multiplayer: wide uses 5 ammo/second, narrow 10. single player: wide 10, narrow 6
+			float flInterval;
+			if ( g_pGameRules->IsMultiplayer() )
+				flInterval = bWide ? 0.2f : 0.1f;
+			else
+				flInterval = bWide ? 0.1f : 0.166f;
+
+			m_flAmmoUseTime = gpGlobals->curtime + flInterval;
 		}
 
-		m_flDmgTime = gpGlobals->curtime + EGON_DISCHARGE_INTERVAL;
-		if ( m_flShakeTime < gpGlobals->curtime )
+		m_flDmgTime = gpGlobals->curtime + ( bWide ? EGON_DISCHARGE_INTERVAL : EGON_PULSE_INTERVAL );
+		if ( bWide && m_flShakeTime < gpGlobals->curtime )
 		{
 #ifndef CLIENT_DLL
 			UTIL_ScreenShake( tr.endpos, 5.0, 150.0, 0.75, 250.0, SHAKE_START );
@@ -385,7 +432,7 @@ void CWeaponEgon::Fire( const Vector &vecOrigSrc, const Vector &vecDir )
 	QAngle angDir;
 
 	VectorAngles( vecDir, angDir );
-	AngleVectors( angDir, NULL, &vecRight, &vecUp );
+	AngleVectors( angDir, nullptr, &vecRight, &vecUp );
 
 	Vector tmpSrc = vecOrigSrc + (vecUp * -8) + (vecRight * 3);
 	UpdateEffect( tmpSrc, tr.endpos );
@@ -429,26 +476,34 @@ void CWeaponEgon::CreateEffect( void )
 
 	DestroyEffect();
 
-	m_hBeam = CBeam::BeamCreate( EGON_BEAM_SPRITE, 3.5 );
+	const bool bWide = ( m_fireMode == FIRE_WIDE );
+
+	m_hBeam = CBeam::BeamCreate( EGON_BEAM_SPRITE, bWide ? 3.5f : 2.0f );
 	m_hBeam->PointEntInit( GetAbsOrigin(), this );
 	m_hBeam->SetBeamFlags( FBEAM_SINENOISE );
 	m_hBeam->SetEndAttachment( 1 );
 	m_hBeam->AddSpawnFlags( SF_BEAM_TEMPORARY );	// Flag these to be destroyed on save/restore or level transition
 	m_hBeam->SetOwnerEntity( pPlayer );
-	m_hBeam->SetScrollRate( 10 );
+	m_hBeam->SetScrollRate( bWide ? 10 : 22 );
 	m_hBeam->SetBrightness( 200 );
-	m_hBeam->SetColor( 50, 50, 255 );
-	m_hBeam->SetNoise( 0.2 );
+	if ( bWide )
+		m_hBeam->SetColor( 50, 50, 255 );
+	else
+		m_hBeam->SetColor( 80, 140, 255 );
+	m_hBeam->SetNoise( bWide ? 0.2f : 0.05f );
 
-	m_hNoise = CBeam::BeamCreate( EGON_BEAM_SPRITE, 5.0 );
+	m_hNoise = CBeam::BeamCreate( EGON_BEAM_SPRITE, bWide ? 5.0f : 3.0f );
 	m_hNoise->PointEntInit( GetAbsOrigin(), this );
 	m_hNoise->SetEndAttachment( 1 );
 	m_hNoise->AddSpawnFlags( SF_BEAM_TEMPORARY );
 	m_hNoise->SetOwnerEntity( pPlayer );
 	m_hNoise->SetScrollRate( 25 );
 	m_hNoise->SetBrightness( 200 );
-	m_hNoise->SetColor( 50, 50, 255 );
-	m_hNoise->SetNoise( 0.8 );
+	if ( bWide )
+		m_hNoise->SetColor( 50, 50, 255 );
+	else
+		m_hNoise->SetColor( 80, 120, 255 );
+	m_hNoise->SetNoise( bWide ? 0.8f : 0.2f );
 
 	m_hSprite = CSprite::SpriteCreate( EGON_FLARE_SPRITE, GetAbsOrigin(), false );
 	m_hSprite->SetScale( 1.0 );
@@ -465,17 +520,22 @@ void CWeaponEgon::DestroyEffect( void )
 	if ( m_hBeam )
 	{
 		UTIL_Remove( m_hBeam );
-		m_hBeam = NULL;
+		m_hBeam = nullptr;
 	}
 	if ( m_hNoise )
 	{
 		UTIL_Remove( m_hNoise );
-		m_hNoise = NULL;
+		m_hNoise = nullptr;
 	}
 	if ( m_hSprite )
 	{
-		m_hSprite->Expand( 10, 500 );
-		m_hSprite = NULL;
+		// only the wide beam leaves a flare behind
+		if ( m_fireMode == FIRE_WIDE )
+			m_hSprite->Expand( 10, 500 );
+		else
+			UTIL_Remove( m_hSprite );
+
+		m_hSprite = nullptr;
 	}
 #endif
 }
@@ -526,12 +586,12 @@ void CWeaponEgon::WeaponIdle( void )
 	
 	int iAnim;
 
-	float flRand = random->RandomFloat( 0,1 );
+	float flRand = SharedRandomFloat( "egonidle", 0,1 );
 	float flIdleTime;
 	if ( flRand <= 0.5 )
 	{
 		iAnim = ACT_VM_IDLE;
-		flIdleTime = gpGlobals->curtime + random->RandomFloat( 10, 15 );
+		flIdleTime = gpGlobals->curtime + SharedRandomFloat( "egonidletime", 10, 15 );
 	}
 	else 
 	{

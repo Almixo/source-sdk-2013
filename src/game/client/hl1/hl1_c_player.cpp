@@ -7,7 +7,6 @@
 #include "cbase.h"
 #include "hl1_c_player.h"
 #include "bone_setup.h"
-#include "gamerules.h"
 #include "prediction.h"
 #include "c_te_legacytempents.h"
 #include "hl1/hl1mp_basecombatweapon_shared.h"
@@ -34,6 +33,10 @@ END_RECV_TABLE()
 BEGIN_PREDICTION_DATA( C_HL1_Player )
 	DEFINE_PRED_FIELD( m_flCycle, FIELD_FLOAT, FTYPEDESC_OVERRIDE | FTYPEDESC_PRIVATE | FTYPEDESC_NOERRORCHECK ),
 	DEFINE_PRED_FIELD( m_nSequence, FIELD_INTEGER, FTYPEDESC_OVERRIDE | FTYPEDESC_PRIVATE | FTYPEDESC_NOERRORCHECK ),
+	DEFINE_PRED_FIELD( m_flStartCharge, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_flAmmoStartCharge, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_flPlayAftershock, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_flNextAmmoBurn, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
 END_PREDICTION_DATA()
 
 void C_HL1_Player::PostDataUpdate( DataUpdateType_t updateType )
@@ -162,7 +165,7 @@ void C_HL1_Player::EjectWorldCasing( void )
 	const bool bShotgun = iShell == 1;
 	const Vector vecShell = vecEyes + vecForward * ( bShotgun ? 32 : 20 ) + vecRight * ( bShotgun ? 6 : 4 ) - vecUp * 12;
 
-	vecVelocity += vecRight * random->RandomFloat( 50, 70 ) + vecUp * random->RandomFloat( 100, 150 ) + vecForward * 25;
+	vecVelocity += vecRight * RandomFloat( 50, 70 ) + vecUp * RandomFloat( 100, 150 ) + vecForward * 25;
 
 	tempents->HL1EjectBrass( vecShell, QAngle( 0, angAim[YAW], 0 ), vecVelocity, iShell );
 }

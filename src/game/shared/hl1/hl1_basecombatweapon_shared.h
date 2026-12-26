@@ -25,6 +25,12 @@ public:
 
     void Spawn( void );
 
+	// which buttons get acted on, in the order Half-Life does it
+	void ItemPostFrame( void ) override;
+
+	// clicks once, then stays quiet until the fire buttons are let go
+	bool PlayEmptySound( void );
+
 	// like HL1, a weapon can fire this long after being drawn, even if the
 	// draw animation is still playing
 	virtual float GetDeployTime( void ) const { return 0.5f; }
@@ -61,6 +67,7 @@ public:
 
 private:
     CNetworkVar( int, m_iPlayerModelIndex );
+	bool m_bEmptySoundPlayed;
 };
 
 #endif // BASEHLCOMBATWEAPON_SHARED_H

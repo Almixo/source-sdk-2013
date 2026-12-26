@@ -13,10 +13,6 @@
 
 
 #include "hl1mp_basecombatweapon_shared.h"
-//#include "Sprite.h"
-//#include "npcevent.h"
-//#include "smoke_trail.h"
-//#include "hl1_basegrenade.h"
 
 #ifdef CLIENT_DLL
 #include "iviewrender_beams.h"
@@ -52,8 +48,9 @@ public:
 	void SeekThink( void );
 
 	virtual void Detonate( void );
+	virtual void UpdateOnRemove( void );
 
-	static CRpgRocket *Create( const Vector &vecOrigin, const QAngle &angAngles, CBasePlayer *pentOwner = NULL );
+	static CRpgRocket *Create( const Vector &vecOrigin, const QAngle &angAngles, CBasePlayer *pentOwner = nullptr );
 
 	CHandle<CWeaponRPG>		m_hOwner;
 	float					m_flIgniteTime;
@@ -91,8 +88,9 @@ public:
 	void	Precache( void );
 	bool	Deploy( void );
 	void	PrimaryAttack( void );
+	void	SecondaryAttack( void );
 	void	WeaponIdle( void );
-	bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL );
+	bool	Holster( CBaseCombatWeapon *pSwitchingTo = nullptr );
 	void	NotifyRocketDied( void );
 	bool	Reload( void );
 	void	Detach( void );

@@ -6,29 +6,15 @@
 //=============================================================================//
 
 #include "cbase.h"
-#include "npcevent.h"
 #include "in_buttons.h"
-#include "hl1mp_basecombatweapon_shared.h"
 #include "hl1mp_weapon_rpg.h"
 
 #ifdef CLIENT_DLL
 #include "hl1/c_hl1mp_player.h"
-#include "model_types.h"
 #include "beamdraw.h"
-#include "fx_line.h"
 #include "view.h"
 #else
-#include "basecombatcharacter.h"
-#include "movie_explosion.h"
-#include "hl1mp_player.h"
-#include "rope.h"
 #include "soundent.h"
-#include "vstdlib/random.h"
-#include "engine/IEngineSound.h"
-#include "explode.h"
-#include "util.h"
-#include "te_effect_dispatch.h"
-#include "shake.h"
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -51,7 +37,7 @@ public:
 	CLaserDot( void );
 	~CLaserDot( void );
 
-	static CLaserDot *Create( const Vector &origin, CBaseEntity *pOwner = NULL, bool bVisibleDot = true );
+	static CLaserDot *Create( const Vector &origin, CBaseEntity *pOwner = nullptr, bool bVisibleDot = true );
 
 	void	SetTargetEntity( CBaseEntity *pTarget ) { m_hTargetEnt = pTarget; }
 	CBaseEntity *GetTargetEntity( void ) { return m_hTargetEnt; }
@@ -176,15 +162,26 @@ void CRpgRocket::Spawn( void )
 // Purpose: 
 // Input  : *pOther - 
 //-----------------------------------------------------------------------------
+void CRpgRocket::UpdateOnRemove( void )
+{
+	// the sound loops, make sure it can't outlive the rocket however it goes
+	StopSound( "Weapon_RPG.RocketIgnite" );
+
+	BaseClass::UpdateOnRemove();
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
 void CRpgRocket::RocketTouch( CBaseEntity *pOther )
 {
 	if ( !pOther->IsSolid() || pOther->IsSolidFlagSet(FSOLID_VOLUME_CONTENTS) )
 		return;
 
-	if ( m_hOwner != NULL )
+	if ( m_hOwner )
 	{
 		m_hOwner->NotifyRocketDied();
-		m_hOwner = NULL;
+		m_hOwner = nullptr;
 	}
 
 	StopSound( "Weapon_RPG.RocketIgnite" );
@@ -229,7 +226,7 @@ void CRpgRocket::IgniteThink( void )
 //-----------------------------------------------------------------------------
 void CRpgRocket::SeekThink( void )
 {
-	CBaseEntity *pOther = NULL;
+	CBaseEntity *pOther = nullptr;
 	Vector vecTarget;
 	Vector vecFwd;
 	Vector vecDir;
@@ -242,7 +239,7 @@ void CRpgRocket::SeekThink( void )
 	flMax = 4096;
 	
 	// Examine all entities within a reasonable radius
-	while ( (pOther = gEntList.FindEntityByClassname( pOther, "laser_spot" ) ) != NULL)
+	while ( (pOther = gEntList.FindEntityByClassname( pOther, "laser_spot" ) ))
 	{
 		CLaserDot *pDot = dynamic_cast<CLaserDot*>(pOther);
 
@@ -298,10 +295,10 @@ void CRpgRocket::SeekThink( void )
 	}
 	else
 	{
+		// the light goes out as the rocket stops thrusting, its sound keeps going until it hits
 		if ( IsEffectActive( EF_DIMLIGHT ) )
 		{
 			ClearEffects();
-			StopSound( "Weapon_RPG.RocketIgnite" );
 		}
 
 		SetAbsVelocity( GetAbsVelocity() * 0.2 + vecTarget * flSpeed * 0.798 );
@@ -314,13 +311,13 @@ void CRpgRocket::SeekThink( void )
 	}
 
 	// Release the launcher from a rocket that is long gone, so it can be reloaded
-	if ( m_hOwner != NULL )
+	if ( m_hOwner )
 	{
 		float flDistance = ( GetAbsOrigin() - m_hOwner->GetAbsOrigin() ).Length();
 		if ( flDistance > 8192.0f || gpGlobals->curtime - m_flIgniteTime > 6.0f )
 		{
 			m_hOwner->NotifyRocketDied();
-			m_hOwner = NULL;
+			m_hOwner = nullptr;
 		}
 	}
 
@@ -331,10 +328,10 @@ void CRpgRocket::Detonate( void )
 {
 	StopSound( "Weapon_RPG.RocketIgnite" );
 
-	if ( m_hOwner != NULL )
+	if ( m_hOwner )
 	{
 		m_hOwner->NotifyRocketDied();
-		m_hOwner = NULL;
+		m_hOwner = nullptr;
 	}
 
 	BaseClass::Detonate();
@@ -380,7 +377,7 @@ END_NETWORK_TABLE()
 #ifndef CLIENT_DLL
 // a list of laser dots to search quickly
 CEntityClassList<CLaserDot> g_LaserDotList;
-template <> CLaserDot *CEntityClassList<CLaserDot>::m_pClassList = NULL;
+template <> CLaserDot *CEntityClassList<CLaserDot>::m_pClassList = nullptr;
 CLaserDot *GetLaserDotList()
 {
 	return g_LaserDotList.m_pClassList;
@@ -429,7 +426,7 @@ void EnableLaserDot( CBaseEntity *pLaserDot, bool bEnable )
 
 CLaserDot::CLaserDot( void )
 {
-	m_hTargetEnt = NULL;
+	m_hTargetEnt = nullptr;
 	m_bIsOn = true;
 #ifndef CLIENT_DLL
 	g_LaserDotList.Insert( this );
@@ -454,8 +451,8 @@ CLaserDot *CLaserDot::Create( const Vector &origin, CBaseEntity *pOwner, bool bV
 #ifndef CLIENT_DLL
 	CLaserDot *pLaserDot = (CLaserDot *) CBaseEntity::Create( "laser_spot", origin, QAngle(0,0,0) );
 
-	if ( pLaserDot == NULL )
-		return NULL;
+	if ( !pLaserDot )
+		return nullptr;
 
 	pLaserDot->m_bVisibleLaserDot = bVisibleDot;
 	pLaserDot->SetMoveType( MOVETYPE_NONE );
@@ -474,7 +471,7 @@ CLaserDot *CLaserDot::Create( const Vector &origin, CBaseEntity *pOwner, bool bV
 
 	return pLaserDot;
 #else
-	return NULL;
+	return nullptr;
 #endif
 }
 
@@ -541,7 +538,7 @@ int CLaserDot::DrawModel( int flags )
 
 	C_HL1MP_Player *pOwner = ToHL1MPPlayer( GetOwnerEntity() );
 
-	if ( pOwner != NULL && pOwner->IsDormant() == false )
+	if ( pOwner && pOwner->IsDormant() == false )
 	{
 		// Always draw the dot in front of our faces when in first-person
 		if ( pOwner->IsLocalPlayer() )
@@ -572,7 +569,7 @@ int CLaserDot::DrawModel( int flags )
 	}
 
 	// Randomly flutter
-	scale = 16.0f + random->RandomFloat( -4.0f, 4.0f );
+	scale = 16.0f + RandomFloat( -4.0f, 4.0f );
 
 	// Draw our laser dot in space
 	CMatRenderContextPtr pRenderContext( materials );
@@ -664,10 +661,10 @@ CWeaponRPG::CWeaponRPG( void )
 CWeaponRPG::~CWeaponRPG()
 {
 #ifndef CLIENT_DLL
-	if ( m_hLaserDot != NULL )
+	if ( m_hLaserDot )
 	{
 		UTIL_Remove( m_hLaserDot );
-		m_hLaserDot = NULL;
+		m_hLaserDot = nullptr;
 	}
 #endif
 }
@@ -682,7 +679,7 @@ void CWeaponRPG::ItemPostFrame( void )
 
 	CBasePlayer *pPlayer = ToBasePlayer( GetOwner() );
 	
-	if ( pPlayer == NULL )
+	if ( !pPlayer )
 		return;
 
 	//If we're pulling the weapon out for the first time, wait to draw the laser
@@ -693,7 +690,7 @@ void CWeaponRPG::ItemPostFrame( void )
 			if ( IsGuiding() && !m_bLaserDotSuspended )
 			{
 #ifndef CLIENT_DLL
-				if ( m_hLaserDot != NULL )
+				if ( m_hLaserDot )
 				{
 					m_hLaserDot->TurnOn();
 				}
@@ -708,18 +705,6 @@ void CWeaponRPG::ItemPostFrame( void )
 		}
 	}
 
-	//Player has toggled guidance state
-	if ( pPlayer->m_afButtonPressed & IN_ATTACK2 )
-	{
-		if ( IsGuiding() )
-		{
-			StopGuiding();
-		}
-		else
-		{
-			StartGuiding();
-		}
-	}
 
 	//Move the laser
 	UpdateSpot();
@@ -731,10 +716,10 @@ void CWeaponRPG::Drop( const Vector &vecVelocity )
 	StopGuiding();
 
 #ifndef CLIENT_DLL
-	if ( m_hLaserDot != NULL )
+	if ( m_hLaserDot )
 	{
 		UTIL_Remove( m_hLaserDot );
-		m_hLaserDot = NULL;
+		m_hLaserDot = nullptr;
 	}
 #endif
 
@@ -746,10 +731,10 @@ void CWeaponRPG::Detach( void )
 {
 	// Weapons packed on death are detached without a holster; don't leave the dot behind
 #ifndef CLIENT_DLL
-	if ( m_hLaserDot != NULL )
+	if ( m_hLaserDot )
 	{
 		UTIL_Remove( m_hLaserDot );
-		m_hLaserDot = NULL;
+		m_hLaserDot = nullptr;
 	}
 #endif
 
@@ -794,7 +779,7 @@ bool CWeaponRPG::Deploy( void )
 	m_bLaserDotSuspended = false;
 	CreateLaserPointer();
 #ifndef CLIENT_DLL
-	if ( m_hLaserDot != NULL )
+	if ( m_hLaserDot )
 	{
 		m_hLaserDot->TurnOff();
 	}
@@ -810,12 +795,33 @@ bool CWeaponRPG::Deploy( void )
 
 
 //-----------------------------------------------------------------------------
+// Purpose: Turn the laser guidance on or off
+//-----------------------------------------------------------------------------
+void CWeaponRPG::SecondaryAttack( void )
+{
+	CBasePlayer *pPlayer = ToBasePlayer( GetOwner() );
+	if ( !pPlayer )
+		return;
+
+	// once per press, holding the button does not keep flipping it
+	if ( pPlayer->m_afButtonPressed & IN_ATTACK2 )
+	{
+		if ( IsGuiding() )
+			StopGuiding();
+		else
+			StartGuiding();
+	}
+
+	m_flNextSecondaryAttack = gpGlobals->curtime + 0.2f;
+}
+
+//-----------------------------------------------------------------------------
 // Purpose:
 //-----------------------------------------------------------------------------
 void CWeaponRPG::PrimaryAttack( void )
 {
 	// Can't have an active missile out
-	if ( m_hMissile != NULL )
+	if ( m_hMissile )
 		return;
 
 	// Can't be reloading
@@ -830,7 +836,7 @@ void CWeaponRPG::PrimaryAttack( void )
 		}
 		else
 		{
-			WeaponSound( EMPTY );
+			PlayEmptySound();
 			m_flNextPrimaryAttack = gpGlobals->curtime + 0.2;
 		}
 
@@ -842,7 +848,7 @@ void CWeaponRPG::PrimaryAttack( void )
 
 	CBasePlayer *pOwner = ToBasePlayer( GetOwner() );
 	
-	if ( pOwner == NULL )
+	if ( !pOwner )
 		return;
 
 	SendWeaponAnim( ACT_VM_PRIMARYATTACK );
@@ -890,14 +896,21 @@ void CWeaponRPG::WeaponIdle( void )
 {
 	CBaseCombatCharacter *pOwner = GetOwner();
 	
-	if ( pOwner == NULL )
+	if ( !pOwner )
 		return;
 
 	if ( !HasWeaponIdleTimeElapsed() )
 		return;
 
+	// with no rockets left to carry there is no idling, as in Half-Life
+	if ( pOwner->GetAmmoCount( m_iPrimaryAmmoType ) <= 0 )
+	{
+		SetWeaponIdleTime( gpGlobals->curtime + 1.0f );
+		return;
+	}
+
 	int iAnim;
-	float flRand = random->RandomFloat( 0, 1 );
+	float flRand = SharedRandomFloat( "rpgidle", 0, 1 );
 	if ( flRand <= 0.75 || IsGuiding() )
 	{
 		if ( m_iClip1 <= 0 )
@@ -919,7 +932,7 @@ void CWeaponRPG::WeaponIdle( void )
 
 void CWeaponRPG::NotifyRocketDied( void )
 {
-	m_hMissile = NULL;
+	m_hMissile = nullptr;
 
 	// Can't be reloading
 	if ( GetActivity() == ACT_VM_RELOAD )
@@ -934,7 +947,7 @@ bool CWeaponRPG::Reload( void )
 	CBaseCombatCharacter *pOwner = GetOwner();
 
 #if 0
-	if ( pOwner == NULL )
+	if ( !pOwner )
 		return false;
 
 	if ( pOwner->GetAmmoCount(m_iPrimaryAmmoType) <= 0 )
@@ -945,7 +958,7 @@ bool CWeaponRPG::Reload( void )
 	SendWeaponAnim( ACT_VM_RELOAD );
 
 #ifndef CLIENT_DLL
-	if ( m_hLaserDot != NULL )
+	if ( m_hLaserDot )
 	{
 		m_hLaserDot->TurnOff();
 	}
@@ -963,7 +976,7 @@ bool CWeaponRPG::Reload( void )
 	if ( GetActivity() == ACT_VM_RELOAD )
 		return false;
 
-	if ( pOwner == NULL )
+	if ( !pOwner )
 		return false;
 
 	if ( m_iClip1 > 0 )
@@ -982,7 +995,7 @@ bool CWeaponRPG::Reload( void )
 	// Set the next attack time into the future so that WeaponIdle will get called more often
 	// than reload, allowing the RPG LTD to be updated
 	
-	if ( ( m_hMissile != NULL ) && IsGuiding() )
+	if ( ( m_hMissile ) && IsGuiding() )
 	{
 		// no reloading when there are active missiles tracking the designator.
 		// ward off future autoreload attempts by setting next attack time into the future for a bit. 
@@ -990,7 +1003,7 @@ bool CWeaponRPG::Reload( void )
 	}
 
 #ifndef CLIENT_DLL
-	if ( m_hLaserDot != NULL )
+	if ( m_hLaserDot )
 	{
 		m_hLaserDot->TurnOff();
 	}
@@ -1000,24 +1013,28 @@ bool CWeaponRPG::Reload( void )
 	m_flLaserDotReviveTime = gpGlobals->curtime + 2.1;
 	m_flNextSecondaryAttack = gpGlobals->curtime + 2.1;
 
-	return DefaultReload( GetMaxClip1(), GetMaxClip2(), ACT_VM_RELOAD );
+	if ( !DefaultReload( GetMaxClip1(), GetMaxClip2(), ACT_VM_RELOAD ) )
+		return false;
+
+	SetWeaponIdleTime( gpGlobals->curtime + SharedRandomFloat( "rpgidletime", 10, 15 ) );
+	return true;
 }
 
 
 bool CWeaponRPG::Holster( CBaseCombatWeapon *pSwitchingTo )
 {
 	// can't put away while guiding a missile.
-	if ( IsGuiding() && ( m_hMissile != NULL ) )
+	if ( IsGuiding() && ( m_hMissile ) )
 		return false;
 
 //	StopGuiding();
 
 #ifndef CLIENT_DLL
-	if ( m_hLaserDot != NULL )
+	if ( m_hLaserDot )
 	{
 		m_hLaserDot->TurnOff();
 		UTIL_Remove( m_hLaserDot );
-		m_hLaserDot = NULL;
+		m_hLaserDot = nullptr;
 	}
 #endif
 
@@ -1031,13 +1048,13 @@ void CWeaponRPG::UpdateSpot( void )
 {
 	CBasePlayer *pPlayer = ToBasePlayer( GetOwner() );
 	
-	if ( pPlayer == NULL )
+	if ( !pPlayer )
 		return;
 
 	CreateLaserPointer();
 
 #ifndef CLIENT_DLL
-	if ( m_hLaserDot == NULL )
+	if ( !m_hLaserDot )
 		return;
 #endif
 
@@ -1072,7 +1089,7 @@ void CWeaponRPG::UpdateSpot( void )
 void CWeaponRPG::CreateLaserPointer( void )
 {
 #ifndef CLIENT_DLL
-	if ( m_hLaserDot != NULL )
+	if ( m_hLaserDot )
 		return;
 
 	m_hLaserDot = CLaserDot::Create( GetAbsOrigin(), GetOwner() );
@@ -1098,7 +1115,7 @@ void CWeaponRPG::StartGuiding( void )
 	m_bGuiding = true;
 
 #ifndef CLIENT_DLL
-	if ( m_hLaserDot != NULL )
+	if ( m_hLaserDot )
 	{
 		m_hLaserDot->TurnOn();
 	}
@@ -1112,7 +1129,7 @@ void CWeaponRPG::StopGuiding( void )
 	m_bGuiding = false;
 
 #ifndef CLIENT_DLL
-	if ( m_hLaserDot != NULL )
+	if ( m_hLaserDot )
 	{
 		m_hLaserDot->TurnOff();
 	}

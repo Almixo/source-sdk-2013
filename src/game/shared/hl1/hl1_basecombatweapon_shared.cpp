@@ -5,8 +5,8 @@
 //=============================================================================//
 
 #include "cbase.h"
+#include "in_buttons.h"
 #include "hl1_basecombatweapon_shared.h"
-#include "hl1_player_shared.h"
 
 LINK_ENTITY_TO_CLASS( basehl1combatweapon, CBaseHL1CombatWeapon );
 
@@ -24,11 +24,125 @@ BEGIN_NETWORK_TABLE( CBaseHL1CombatWeapon, DT_BaseHL1CombatWeapon )
 END_NETWORK_TABLE()
 
 BEGIN_PREDICTION_DATA( CBaseHL1CombatWeapon )
+#ifdef CLIENT_DLL
+	DEFINE_FIELD( m_bEmptySoundPlayed, FIELD_BOOLEAN ),
+#endif
 END_PREDICTION_DATA()
 
 
+//-----------------------------------------------------------------------------
+// Purpose: Click on an empty weapon, once for each time fire is held
+//-----------------------------------------------------------------------------
+bool CBaseHL1CombatWeapon::PlayEmptySound( void )
+{
+	if ( m_bEmptySoundPlayed )
+		return false;
+
+	m_bEmptySoundPlayed = true;
+	WeaponSound( EMPTY );
+	return true;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: As in Half-Life, only one of alt fire, fire and reload is acted on
+//			each frame, in that order, and an empty weapon is only reloaded or
+//			switched away from once the fire buttons are let go
+//-----------------------------------------------------------------------------
+void CBaseHL1CombatWeapon::ItemPostFrame( void )
+{
+	CBasePlayer *pOwner = ToBasePlayer( GetOwner() );
+	if ( !pOwner )
+		return;
+
+	UpdateAutoFire();
+
+	m_fFireDuration = ( pOwner->m_nButtons & IN_ATTACK ) ? ( m_fFireDuration + gpGlobals->frametime ) : 0.0f;
+
+	// finish a reload that has run its time
+	if ( UsesClipsForAmmo1() )
+		CheckReload();
+
+	const bool bUnderwater = pOwner->GetWaterLevel() == 3;
+
+	if ( ( pOwner->m_nButtons & IN_ATTACK2 ) && CanPerformSecondaryAttack() )
+	{
+		if ( UsesSecondaryAmmo() && pOwner->GetAmmoCount( m_iSecondaryAmmoType ) <= 0 )
+			m_bFireOnEmpty = true;
+
+		if ( bUnderwater && !m_bAltFiresUnderwater )
+		{
+			PlayEmptySound();
+			m_flNextSecondaryAttack = gpGlobals->curtime + 0.15f;
+			return;
+		}
+
+		SecondaryAttack();
+
+		// secondary ammo has no reload of its own
+		if ( UsesClipsForAmmo2() && m_iClip2 < 1 )
+		{
+			pOwner->RemoveAmmo( 1, m_iSecondaryAmmoType );
+			m_iClip2 = m_iClip2 + 1;
+		}
+	}
+	else if ( ( pOwner->m_nButtons & IN_ATTACK ) && m_flNextPrimaryAttack <= gpGlobals->curtime )
+	{
+		// the weapon decides what firing on empty does
+		if ( UsesClipsForAmmo1() ? ( m_iClip1 <= 0 ) : ( pOwner->GetAmmoCount( m_iPrimaryAmmoType ) <= 0 ) )
+			m_bFireOnEmpty = true;
+
+		if ( bUnderwater && !m_bFiresUnderwater )
+		{
+			PlayEmptySound();
+			m_flNextPrimaryAttack = gpGlobals->curtime + 0.15f;
+			return;
+		}
+
+		// a fresh press must not catch up on time spent not firing
+		if ( ( pOwner->m_afButtonPressed & IN_ATTACK ) || ( pOwner->m_afButtonReleased & IN_ATTACK2 ) )
+			m_flNextPrimaryAttack = gpGlobals->curtime;
+
+		PrimaryAttack();
+
+#ifdef CLIENT_DLL
+		pOwner->SetFiredWeapon( true );
+#endif
+	}
+	else if ( ( pOwner->m_nButtons & IN_RELOAD ) && UsesClipsForAmmo1() && !m_bInReload )
+	{
+		Reload();
+		m_fFireDuration = 0.0f;
+	}
+	else if ( !( pOwner->m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) ) )
+	{
+		m_bFireOnEmpty = false;
+		m_bEmptySoundPlayed = false;
+
+		if ( !HasAnyAmmo() )
+		{
+			if ( m_flNextPrimaryAttack < gpGlobals->curtime && !( GetWeaponFlags() & ITEM_FLAG_NOAUTOSWITCHEMPTY ) &&
+				 g_pGameRules->SwitchToNextBestWeapon( pOwner, this ) )
+			{
+				m_flNextPrimaryAttack = gpGlobals->curtime + 0.3f;
+				return;
+			}
+		}
+		else if ( UsesClipsForAmmo1() && m_iClip1 == 0 && !( GetWeaponFlags() & ITEM_FLAG_NOAUTORELOAD ) &&
+				  m_flNextPrimaryAttack < gpGlobals->curtime )
+		{
+			if ( Reload() )
+				return;
+		}
+
+		if ( !m_bInReload )
+			WeaponIdle();
+	}
+}
+
 void CBaseHL1CombatWeapon::Spawn( void )
 {
+	m_bEmptySoundPlayed = false;
+
 	Precache();
 
 	SetSolid( SOLID_BBOX );
@@ -96,6 +210,8 @@ void CBaseHL1CombatWeapon::Spawn( void )
 
 bool CBaseHL1CombatWeapon::DefaultDeploy( char *szViewModel, char *szWeaponModel, int iActivity, char *szAnimExt )
 {
+	m_bEmptySoundPlayed = false;
+
 	if ( !BaseClass::DefaultDeploy( szViewModel, szWeaponModel, iActivity, szAnimExt ) )
 		return false;
 
@@ -108,6 +224,9 @@ bool CBaseHL1CombatWeapon::DefaultDeploy( char *szViewModel, char *szWeaponModel
 
 	m_flNextPrimaryAttack = flReady;
 	m_flNextSecondaryAttack = flReady;
+
+	// not the length of the draw animation
+	SetWeaponIdleTime( gpGlobals->curtime + 1.0f );
 
 	return true;
 }
@@ -129,6 +248,9 @@ bool CBaseHL1CombatWeapon::DefaultReload( int iClipSize1, int iClipSize2, int iA
 		m_flNextPrimaryAttack = flReady;
 		m_flNextSecondaryAttack = flReady;
 	}
+
+	// weapons with a shorter or longer wait set it after this
+	SetWeaponIdleTime( gpGlobals->curtime + 3.0f );
 
 	return true;
 }
@@ -195,7 +317,7 @@ float CBaseHL1CombatWeapon::CalcViewmodelBob( void )
 
 	//NOTENOTE: For now, let this cycle continue when in the air, because it snaps badly without it
 
-	if ( ( !gpGlobals->frametime ) || ( player == NULL ) )
+	if ( ( !gpGlobals->frametime ) || ( !player ) )
 	{
 		//NOTENOTE: We don't use this return value in our case (need to restructure the calculation function setup!)
 		return 0.0f;// just use old value
@@ -262,7 +384,7 @@ float CBaseHL1CombatWeapon::CalcViewmodelBob( void )
 void CBaseHL1CombatWeapon::AddViewmodelBob( CBaseViewModel *viewmodel, Vector &origin, QAngle &angles )
 {
 	Vector	forward, right;
-	AngleVectors( angles, &forward, &right, NULL );
+	AngleVectors( angles, &forward, &right, nullptr );
 
 	CalcViewmodelBob();
 

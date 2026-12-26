@@ -9,18 +9,11 @@
 #include "hl1mp_basecombatweapon_shared.h"
 
 #ifdef CLIENT_DLL
-#include "c_baseplayer.h"
 #else
-#include "player.h"
 #include "soundent.h"
 #endif
 
-#include "gamerules.h"
-#include "ammodef.h"
-#include "mathlib/mathlib.h"
 #include "in_buttons.h"
-
-#include "vstdlib/random.h"
 
 #include "decals.h"
 #include "IEffects.h"
@@ -55,14 +48,16 @@ public:
 	void			Precache(void);
 	virtual void	ItemPostFrame(void);
 	void			PrimaryAttack(void);
+	bool			Deploy(void);
 
 public:
 	trace_t		m_traceHit;
 	Activity	m_nHitActivity;
 	float		m_flFullDamageTime;	// single player: swings before this do half damage
+	CNetworkVar( float, m_flSwingAgainTime );	// when a missed swing looks again
 
 private:
-	virtual void		Swing(void);
+	virtual void		Swing(bool bFirst);
 	virtual	void		Hit(void);
 	virtual	void		ImpactEffect(void);
 	virtual Activity	ChooseIntersectionPointAndActivity(trace_t& hitTrace, const Vector& mins, const Vector& maxs, CBasePlayer* pOwner);
@@ -74,10 +69,17 @@ public:
 IMPLEMENT_NETWORKCLASS_ALIASED(WeaponCrowbar, DT_WeaponCrowbar);
 
 BEGIN_NETWORK_TABLE(CWeaponCrowbar, DT_WeaponCrowbar)
-/// what
+#ifdef CLIENT_DLL
+	RecvPropFloat( RECVINFO( m_flSwingAgainTime ) ),
+#else
+	SendPropFloat( SENDINFO( m_flSwingAgainTime ) ),
+#endif
 END_NETWORK_TABLE()
 
 BEGIN_PREDICTION_DATA(CWeaponCrowbar)
+#ifdef CLIENT_DLL
+	DEFINE_PRED_FIELD( m_flSwingAgainTime, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+#endif
 END_PREDICTION_DATA()
 
 LINK_ENTITY_TO_CLASS(weapon_crowbar, CWeaponCrowbar);
@@ -214,7 +216,7 @@ void HandleSound( trace_t *ptr )
 		if ( ptr->fraction != 1.0 && RandomInt( 0, 1 ) )
 		{
 			g_pEffects->Sparks( ptr->endpos );
-			EmitCrowbarSound( ptr->endpos, "HL1.Spark", random->RandomFloat( 0.7f, 1.0f ), PITCH_NORM );
+			EmitCrowbarSound( ptr->endpos, "HL1.Spark", RandomFloat( 0.7f, 1.0f ), PITCH_NORM );
 		}
 	}
 
@@ -233,6 +235,7 @@ CWeaponCrowbar::CWeaponCrowbar()
 {
 	m_bFiresUnderwater = true;
 	m_flFullDamageTime = 0.0f;
+	m_flSwingAgainTime = 0.0f;
 }
 
 //-----------------------------------------------------------------------------
@@ -263,8 +266,15 @@ void CWeaponCrowbar::ItemPostFrame(void)
 {
 	CBasePlayer* pOwner = ToBasePlayer(GetOwner());
 
-	if (pOwner == NULL)
+	if (!pOwner)
 		return;
+
+	// as in Half-Life, a swing that missed looks again a moment later
+	if ( m_flSwingAgainTime && m_flSwingAgainTime <= gpGlobals->curtime )
+	{
+		m_flSwingAgainTime = 0.0f;
+		Swing( false );
+	}
 
 	if ((pOwner->m_nButtons & IN_ATTACK) && (m_flNextPrimaryAttack <= gpGlobals->curtime))
 	{
@@ -284,7 +294,16 @@ void CWeaponCrowbar::ItemPostFrame(void)
 //------------------------------------------------------------------------------
 void CWeaponCrowbar::PrimaryAttack()
 {
-	Swing();
+	Swing( true );
+}
+
+//------------------------------------------------------------------------------
+// Purpose: Forget any swing left over from before the crowbar was put away
+//------------------------------------------------------------------------------
+bool CWeaponCrowbar::Deploy(void)
+{
+	m_flSwingAgainTime = 0.0f;
+	return BaseClass::Deploy();
 }
 
 
@@ -303,10 +322,10 @@ void CWeaponCrowbar::Hit(void)
 	CBaseEntity* pHitEntity = m_traceHit.m_pEnt;
 
 	//Apply damage to a hit target
-	if (pHitEntity != NULL)
+	if (pHitEntity)
 	{
 		Vector hitDirection;
-		pPlayer->EyeVectors(&hitDirection, NULL, NULL);
+		pPlayer->EyeVectors(&hitDirection, nullptr, nullptr);
 		VectorNormalize(hitDirection);
 
 		// In single player only the first swing of a series does full damage
@@ -419,7 +438,7 @@ void CWeaponCrowbar::ImpactEffect(void)
 //------------------------------------------------------------------------------
 // Purpose : Starts the swing of the weapon and determines the animation
 //------------------------------------------------------------------------------
-void CWeaponCrowbar::Swing(void)
+void CWeaponCrowbar::Swing(bool bFirst)
 {
 	// Try a ray
 	CBasePlayer* pOwner = ToBasePlayer(GetOwner());
@@ -431,7 +450,7 @@ void CWeaponCrowbar::Swing(void)
 	Vector swingStart = pOwner->Weapon_ShootPosition();
 	Vector forward;
 
-	pOwner->EyeVectors(&forward, NULL, NULL);
+	pOwner->EyeVectors(&forward, nullptr, nullptr);
 
 	Vector swingEnd = swingStart + forward * CROWBAR_RANGE;
 
@@ -458,6 +477,12 @@ void CWeaponCrowbar::Swing(void)
 	// -------------------------
 	if (m_traceHit.fraction == 1.0f)
 	{
+		// the second look only counts if it finds something
+		if ( !bFirst )
+			return;
+
+		m_flSwingAgainTime = gpGlobals->curtime + 0.1f;
+
 		m_nHitActivity = ACT_VM_MISSCENTER;
 
 		//Play swing sound

@@ -6,7 +6,6 @@
 
 
 #include "cbase.h"
-#include "gamerules.h"
 #include "hl1mp_weaponbox.h"
 
 
@@ -157,7 +156,7 @@ void CWeaponBox::BoxTouch( CBaseEntity *pOther )
 	CPASAttenuationFilter filter( pOther, "Item.Pickup" );
 	EmitSound( filter, pOther->entindex(), "Item.Pickup" );
 
-	SetTouch(nullptr);
+	SetTouch(NULL);
 	// a dropped or placed box is gone once taken, unlike other items
 	UTIL_Remove( this );
 }
@@ -227,8 +226,8 @@ void CWeaponBox::HideWeapon( CBaseCombatWeapon *pWeapon )
 	pWeapon->SetMoveType( MOVETYPE_NONE );
 	pWeapon->AddSolidFlags( FSOLID_NOT_SOLID );
 	pWeapon->AddEffects( EF_NODRAW );
-	pWeapon->SetTouch( nullptr );
-	pWeapon->SetThink( nullptr );
+	pWeapon->SetTouch( NULL );
+	pWeapon->SetThink( NULL );
 	pWeapon->SetParent( this );
 	pWeapon->SetLocalOrigin( vec3_origin );
 }

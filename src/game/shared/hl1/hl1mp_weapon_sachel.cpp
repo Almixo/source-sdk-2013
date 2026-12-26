@@ -6,25 +6,8 @@
 //=============================================================================//
 
 #include "cbase.h"
-#include "npcevent.h"
 #include "hl1_basecombatweapon_shared.h"
-//#include "basecombatweapon.h"
-//#include "basecombatcharacter.h"
-#ifdef CLIENT_DLL
-#include "c_baseplayer.h"
-#else
-#include "player.h"
-#endif
-//#include "ai_basenpc.h"
-//#include "player.h"
-#include "gamerules.h"
 #include "in_buttons.h"
-#ifndef CLIENT_DLL
-#include "soundent.h"
-#include "game.h"
-#endif
-#include "vstdlib/random.h"
-#include "engine/IEngineSound.h"
 #include "hl1mp_weapon_satchel.h"
 
 
@@ -163,28 +146,6 @@ void CWeaponSatchel::Precache( void )
 	BaseClass::Precache();
 }
 
-void CWeaponSatchel::ItemPostFrame( void )
-{
-	CBasePlayer *pOwner = ToBasePlayer( GetOwner() );
-	if (!pOwner)
-	{
-		return;
-	}
-
-	if ( (pOwner->m_nButtons & IN_ATTACK) && (m_flNextPrimaryAttack <= gpGlobals->curtime) )
-	{
-		// If the firing button was just pressed, reset the firing time
-		if ( pOwner->m_afButtonPressed & IN_ATTACK )
-		{
-			 m_flNextPrimaryAttack = gpGlobals->curtime;
-		}
-
-		PrimaryAttack();
-	}
-
-	BaseClass::ItemPostFrame();
-}
-
 //-----------------------------------------------------------------------------
 // Purpose:
 //-----------------------------------------------------------------------------
@@ -210,7 +171,7 @@ void CWeaponSatchel::PrimaryAttack( void )
 #ifndef CLIENT_DLL
 			CBaseEntity *pSatchel = nullptr;
 
-			while ( (pSatchel = gEntList.FindEntityByClassname( pSatchel, "monster_satchel" ) ) != nullptr)
+			while ( (pSatchel = gEntList.FindEntityByClassname( pSatchel, "monster_satchel" ) ))
 			{
 				if ( pSatchel->GetOwnerEntity() == pPlayer )
 				{
@@ -270,7 +231,12 @@ void CWeaponSatchel::Throw( void )
 
 			ActivateRadioModel();
 
+
+			// the radio comes up without moving the next fidget
+			const float flIdleTime = GetWeaponIdleTime();
 			SendWeaponAnim( ACT_VM_DRAW );
+			SetWeaponIdleTime( flIdleTime );
+
 
 			m_iChargeReady = 1;
 			
@@ -324,12 +290,11 @@ void CWeaponSatchel::WeaponIdle( void )
 		}
 	}
 
-	SetWeaponIdleTime( gpGlobals->curtime + random->RandomFloat( 10, 15 ) );// how long till we do this again.
+	SetWeaponIdleTime( gpGlobals->curtime + SharedRandomFloat( "satchelidletime", 10, 15 ) );// how long till we do this again.
 }
 
 bool CWeaponSatchel::Deploy( void )
 {
-	SetWeaponIdleTime( gpGlobals->curtime + random->RandomFloat( 10, 15 ) );
 
 	if ( HasChargeDeployed() )
 	{
@@ -341,6 +306,8 @@ bool CWeaponSatchel::Deploy( void )
 	}
 	
 	bool bRet = BaseClass::Deploy();
+
+	SetWeaponIdleTime( gpGlobals->curtime + SharedRandomFloat( "satchelidletime", 10, 15 ) );
 	if ( bRet )
 	{
 		// 

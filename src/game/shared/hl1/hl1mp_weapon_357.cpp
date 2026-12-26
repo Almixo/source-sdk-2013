@@ -6,21 +6,10 @@
 //=============================================================================//
 
 #include "cbase.h"
-#include "npcevent.h"
 #include "hl1mp_basecombatweapon_shared.h"
-#ifdef CLIENT_DLL
-#include "c_baseplayer.h"
-#else
-#include "player.h"
-#endif
-#include "gamerules.h"
-#include "in_buttons.h"
 #ifndef CLIENT_DLL
 #include "soundent.h"
-#include "game.h"
 #endif
-#include "vstdlib/random.h"
-#include "engine/IEngineSound.h"
 
 #ifdef CLIENT_DLL
 #define CWeapon357 C_Weapon357
@@ -46,7 +35,7 @@ public:
 	void	SecondaryAttack( void );
 	bool	Reload( void );
 	void	WeaponIdle( void );
-	bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL );
+	bool	Holster( CBaseCombatWeapon *pSwitchingTo = nullptr );
 	void	Detach( void );
 
 //	DECLARE_SERVERCLASS();
@@ -145,7 +134,7 @@ void CWeapon357::PrimaryAttack( void )
 		}
 		else
 		{
-			WeaponSound( EMPTY );
+			PlayEmptySound();
 			m_flNextPrimaryAttack = gpGlobals->curtime + 0.15;
 		}
 
@@ -178,6 +167,7 @@ void CWeapon357::PrimaryAttack( void )
 #endif
 
 	HL1PunchPitch( pPlayer, -10 );
+	SetWeaponIdleTime( gpGlobals->curtime + SharedRandomFloat( "357idletime", 10, 15 ) );
 
 #ifndef CLIENT_DLL
 	CSoundEnt::InsertSound( SOUND_COMBAT, GetAbsOrigin(), 600, 0.2 );
@@ -186,7 +176,7 @@ void CWeapon357::PrimaryAttack( void )
 	if ( !m_iClip1 && pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) <= 0 )
 	{
 		// HEV suit - indicate out of ammo condition
-		pPlayer->SetSuitUpdate( "!HEV_AMO0", FALSE, 0 ); 
+		pPlayer->SetSuitUpdate( "!HEV_AMO0", false, 0 ); 
 	}
 }
 
@@ -233,7 +223,7 @@ void CWeapon357::WeaponIdle( void )
 	if ( !HasWeaponIdleTimeElapsed() )
 		return;
 
-	if ( random->RandomFloat( 0, 1 ) <= 0.9 )
+	if ( SharedRandomFloat( "357idle", 0, 1 ) <= 0.9 )
 	{
 		SendWeaponAnim( ACT_VM_IDLE );
 	}

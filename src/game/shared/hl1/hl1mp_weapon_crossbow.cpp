@@ -6,29 +6,13 @@
 //=============================================================================//
 
 #include "cbase.h"
-#include "npcevent.h"
 #include "hl1mp_basecombatweapon_shared.h"
-//#include "basecombatcharacter.h"
-//#include "ai_basenpc.h"
-#ifdef CLIENT_DLL
-#include "c_baseplayer.h"
-#else
-#include "player.h"
-#endif
-//#include "player.h"
-#include "gamerules.h"
-#include "in_buttons.h"
 #ifdef CLIENT_DLL
 #else
 #include "soundent.h"
-#include "entitylist.h"
-#include "game.h"
 #endif
-#include "vstdlib/random.h"
-#include "engine/IEngineSound.h"
 #include "IEffects.h"
 #ifdef CLIENT_DLL
-#include "c_te_effect_dispatch.h"
 #else
 #include "te_effect_dispatch.h"
 #endif
@@ -69,7 +53,7 @@ public:
     void ExplodeThink( void );
     void SetExplode( bool bVal ) { m_bExplode = bVal; }
 
-	static CCrossbowBolt *BoltCreate( const Vector &vecOrigin, const QAngle &angAngles, CBasePlayer *pentOwner = NULL );
+	static CCrossbowBolt *BoltCreate( const Vector &vecOrigin, const QAngle &angAngles, CBasePlayer *pentOwner = nullptr );
 
 	DECLARE_DATADESC();
 
@@ -241,7 +225,7 @@ void CCrossbowBolt::ExplodeThink( void )
     //    int iContents = UTIL_PointContents( pev->origin );
     CTakeDamageInfo	dmgInfo( this, GetOwnerEntity(), sk_plr_dmg_xbow_bolt_npc.GetFloat() * g_pGameRules->GetDamageMultiplier(), DMG_BLAST | DMG_ALWAYSGIB );
 
-    ::RadiusDamage( dmgInfo, GetAbsOrigin(), 128, CLASS_NONE, NULL );
+    ::RadiusDamage( dmgInfo, GetAbsOrigin(), 128, CLASS_NONE, nullptr );
 
 #if !defined( CLIENT_DLL )
     CPASFilter filter( GetAbsOrigin() );
@@ -255,7 +239,7 @@ void CCrossbowBolt::ExplodeThink( void )
                    TE_EXPLFLAG_NONE,      /* flags */
                    128,                   /* radius */
                    64,                    /* magnitude */
-                   NULL,                  /* normal */
+                   nullptr,                  /* normal */
                    'C' );                 /* materialType */
 
 	//CSoundEnt::InsertSound ( SOUND_COMBAT, GetAbsOrigin(), BASEGRENADE_EXPLOSION_VOLUME, 3.0 );
@@ -311,7 +295,7 @@ public:
 	bool	Reload( void );
 	void	WeaponIdle( void );
 	bool	Deploy( void );
-	bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL );
+	bool	Holster( CBaseCombatWeapon *pSwitchingTo = nullptr );
 	void	Detach( void );
 
 //	DECLARE_SERVERCLASS();
@@ -437,7 +421,7 @@ void CWeaponCrossbow::FireBolt( void )
 		}
 		else
 		{
-			WeaponSound( EMPTY );
+			PlayEmptySound();
 			m_flNextPrimaryAttack = gpGlobals->curtime + 0.15;
 		}
 
@@ -446,7 +430,7 @@ void CWeaponCrossbow::FireBolt( void )
 
 	CBasePlayer *pOwner = ToBasePlayer( GetOwner() );
 	
-	if ( pOwner == NULL )
+	if ( !pOwner )
 		return;
 
 	Vector vecAiming	= pOwner->GetAutoaimVector( AUTOAIM_2DEGREES );	
@@ -526,7 +510,7 @@ void CWeaponCrossbow::FireBolt( void )
 	if ( !m_iClip1 && pOwner->GetAmmoCount( m_iPrimaryAmmoType ) <= 0 )
 	{
 		// HEV suit - indicate out of ammo condition
-		pOwner->SetSuitUpdate("!HEV_AMO0", FALSE, 0);
+		pOwner->SetSuitUpdate("!HEV_AMO0", false, 0);
 	}
 
 	m_flNextPrimaryAttack	= gpGlobals->curtime + 0.75;
@@ -577,7 +561,7 @@ void CWeaponCrossbow::WeaponIdle( void )
 		return;
 
 	int iAnim;
-	float flRand = random->RandomFloat( 0, 1 );
+	float flRand = SharedRandomFloat( "crossbowidle", 0, 1 );
 	if ( flRand <= 0.75 )
 	{
 		if ( m_iClip1 <= 0 )
@@ -594,6 +578,10 @@ void CWeaponCrossbow::WeaponIdle( void )
 	}
 
 	SendWeaponAnim( iAnim );
+
+	// fidgets wait out their animation, plain idling much longer
+	if ( flRand <= 0.75 )
+		SetWeaponIdleTime( gpGlobals->curtime + SharedRandomFloat( "crossbowidletime", 10, 15 ) );
 }
 
 

@@ -6,13 +6,6 @@
 //=============================================================================//
 
 #include "cbase.h"
-#include "hl1mp_basecombatweapon_shared.h"
-#include "npcevent.h"
-#ifdef CLIENT_DLL
-#include "hl1/hl1_c_player.h"
-#else
-#include "hl1_player.h"
-#endif
 #include "hl1mp_weapon_mp5.h"
 #ifdef CLIENT_DLL
 #else
@@ -134,10 +127,10 @@ void CWeaponMP5::PrimaryAttack( void )
 	if ( !m_iClip1 && pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) <= 0 )
 	{
 		// HEV suit - indicate out of ammo condition
-		pPlayer->SetSuitUpdate("!HEV_AMO0", FALSE, 0);
+		pPlayer->SetSuitUpdate("!HEV_AMO0", false, 0);
 	}
 
-	SetWeaponIdleTime( gpGlobals->curtime + random->RandomFloat( 10, 15 ) );
+	SetWeaponIdleTime( gpGlobals->curtime + SharedRandomFloat( "mp5idletime", 10, 15 ) );
 }
 
 
@@ -174,9 +167,9 @@ void CWeaponMP5::SecondaryAttack( void )
 	CGrenadeMP5 * m_pMyGrenade = static_cast<CGrenadeMP5*>( Create( "grenade_mp5", vecSrc, angGrenAngle, GetOwner() ) );
 	m_pMyGrenade->SetAbsVelocity( vecThrow );
 	if (sk_mp5_scnd_attck_md.GetBool())
-		m_pMyGrenade->SetLocalAngularVelocity(QAngle(random->RandomFloat(50, 50), 0, 0));
+		m_pMyGrenade->SetLocalAngularVelocity(QAngle(RandomFloat(50, 50), 0, 0));
 	else
-		m_pMyGrenade->SetLocalAngularVelocity( QAngle( random->RandomFloat( -100, 500 ), 0, 0 ) );
+		m_pMyGrenade->SetLocalAngularVelocity( QAngle( RandomFloat( -100, 500 ), 0, 0 ) );
 	m_pMyGrenade->SetMoveType( MOVETYPE_FLYGRAVITY );
 	m_pMyGrenade->SetThrower( GetOwner() );
 	m_pMyGrenade->SetDamage( sk_plr_dmg_mp5_grenade.GetFloat() * g_pGameRules->GetDamageMultiplier() );
@@ -202,7 +195,7 @@ void CWeaponMP5::SecondaryAttack( void )
 	if ( pPlayer->GetAmmoCount( m_iSecondaryAmmoType ) <= 0 )
 	{
 		// HEV suit - indicate out of ammo condition
-		pPlayer->SetSuitUpdate("!HEV_AMO0", FALSE, 0);
+		pPlayer->SetSuitUpdate("!HEV_AMO0", false, 0);
 	}
 
 	m_flNextPrimaryAttack = gpGlobals->curtime + 1.0;
@@ -213,7 +206,7 @@ void CWeaponMP5::SecondaryAttack( void )
 
 void CWeaponMP5::DryFire( void )
 {
-	WeaponSound( EMPTY );
+	PlayEmptySound();
 	m_flNextPrimaryAttack	= gpGlobals->curtime + 0.15;
 	m_flNextSecondaryAttack	= gpGlobals->curtime + 0.15;
 }
@@ -232,5 +225,5 @@ void CWeaponMP5::WeaponIdle( void )
 	BaseClass::WeaponIdle();
 
 	if( bElapsed )
-		SetWeaponIdleTime( gpGlobals->curtime + RandomInt( 3, 5 ) );
+		SetWeaponIdleTime( gpGlobals->curtime + SharedRandomFloat( "mp5idletime", 10, 15 ) );
 }

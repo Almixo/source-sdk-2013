@@ -6,35 +6,23 @@
 //=============================================================================//
 
 #include "cbase.h"
-#include "npcevent.h"
 #include "hl1mp_basecombatweapon_shared.h"
-//#include "basecombatcharacter.h"
-//#include "ai_basenpc.h"
 #include "takedamageinfo.h"
 #ifdef CLIENT_DLL
 #include "hl1/hl1_c_player.h"
 #else
 #include "hl1_player.h"
 #endif
-#include "gamerules.h"
-#include "in_buttons.h"
 #ifdef CLIENT_DLL
 #else
 #include "soundent.h"
-#include "game.h"
 #endif
-#include "vstdlib/random.h"
-#include "engine/IEngineSound.h"
 #include "soundenvelope.h"
-//#include "hl1_player.h"
-#include "shake.h"
-#include "effect_dispatch_data.h"
 #ifdef CLIENT_DLL
 #include "c_te_effect_dispatch.h"
 #else
 #include "te_effect_dispatch.h"
 #endif
-#include "SoundEmitterSystem/isoundemittersystembase.h"
 
 #define GAUSS_GLOW_SPRITE	"sprites/hotglow.vmt"
 #define GAUSS_BEAM_SPRITE	"sprites/smoke.vmt"
@@ -67,7 +55,7 @@ public:
 	void	WeaponIdle( void );
 	void	AddViewKick( void );
 	bool	Deploy( void );
-	bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL );
+	bool	Holster( CBaseCombatWeapon *pSwitchingTo = nullptr );
 	void	Detach( void );
 	bool	HasAnyAmmo( void );
 
@@ -132,7 +120,7 @@ CWeaponGauss::CWeaponGauss( void )
 
 	m_bPrimaryFire		= false;
 	m_nAttackState		= 0;
-	m_sndCharge			= NULL;
+	m_sndCharge			= nullptr;
 }
 
 //-----------------------------------------------------------------------------
@@ -177,7 +165,7 @@ void CWeaponGauss::PrimaryAttack( void )
 
 	if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) < 2 )
 	{
-		WeaponSound( EMPTY );
+		PlayEmptySound();
 		pPlayer->SetNextAttack( gpGlobals->curtime + 0.5 );
 		return;
 	}
@@ -205,7 +193,7 @@ void CWeaponGauss::SecondaryAttack( void )
 	}
 
 	// keep a charge start left over from a level transition from being in the future
-	pPlayer->m_flStartCharge = MIN( pPlayer->m_flStartCharge, gpGlobals->curtime );
+	pPlayer->m_flStartCharge = Min( pPlayer->m_flStartCharge.Get(), gpGlobals->curtime );
 
 	// don't fire underwater
 	if ( pPlayer->GetWaterLevel() == 3 )
@@ -219,7 +207,7 @@ void CWeaponGauss::SecondaryAttack( void )
 		}
 		else
 		{
-			WeaponSound( EMPTY );
+			PlayEmptySound();
 		}
 
 		m_flNextSecondaryAttack = m_flNextPrimaryAttack = gpGlobals->curtime + 0.5;
@@ -230,7 +218,7 @@ void CWeaponGauss::SecondaryAttack( void )
 	{
 		if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) <= 0 )
 		{
-			WeaponSound( EMPTY );
+			PlayEmptySound();
 			pPlayer->SetNextAttack( gpGlobals->curtime + 0.5 );
 			return;
 		}
@@ -250,13 +238,13 @@ void CWeaponGauss::SecondaryAttack( void )
 		pPlayer->m_flAmmoStartCharge = gpGlobals->curtime + GetFullChargeTime();
 
 		//Start looping sound
-		if ( m_sndCharge == NULL )
+		if ( !m_sndCharge )
 		{
 			CPASAttenuationFilter filter( this );
 			m_sndCharge	= (CSoundEnvelopeController::GetController()).SoundCreate( filter, entindex(), CHAN_WEAPON, "Weapon_Gauss.Spin", ATTN_NORM );
 		}
 
-		if ( m_sndCharge != NULL )
+		if ( m_sndCharge )
 		{
 			(CSoundEnvelopeController::GetController()).Play( m_sndCharge, 1.0f, 110 );
 		}
@@ -265,7 +253,10 @@ void CWeaponGauss::SecondaryAttack( void )
 	{
 		if ( HasWeaponIdleTimeElapsed() )
 		{
+			// the loop must not push the idle time back, or releasing would not fire at once
+			const float flIdleTime = GetWeaponIdleTime();
 			SendWeaponAnim( ACT_GAUSS_SPINCYCLE );
+			SetWeaponIdleTime( flIdleTime );
 			m_nAttackState = 2;
 		}
 	}
@@ -311,7 +302,7 @@ void CWeaponGauss::SecondaryAttack( void )
 //		if ( m_iSoundState == 0 )
 //			ALERT( at_console, "sound state %d\n", m_iSoundState );
 
-		if ( m_sndCharge != NULL )
+		if ( m_sndCharge )
 		{
 			(CSoundEnvelopeController::GetController()).SoundChangePitch( m_sndCharge, pitch, 0 );
 		}
@@ -326,7 +317,6 @@ void CWeaponGauss::SecondaryAttack( void )
 			EmitSound( "Weapon_Gauss.Zap2" );
 			
 			m_nAttackState = 0;
-			SetWeaponIdleTime( gpGlobals->curtime + 1.0 );
 			pPlayer->SetNextAttack( gpGlobals->curtime + 1.0 );
 				
 #if !defined(CLIENT_DLL )
@@ -338,6 +328,7 @@ void CWeaponGauss::SecondaryAttack( void )
 #endif
 
 			SendWeaponAnim( ACT_VM_IDLE );
+			SetWeaponIdleTime( gpGlobals->curtime + 1.0 );
 			
 			StopSpinSound();
 			// Player may have been killed and this weapon dropped, don't execute any more code after this!
@@ -362,7 +353,7 @@ void CWeaponGauss::StartFire( void )
 		return;
 	}
 
-	pPlayer->m_flStartCharge = MIN( pPlayer->m_flStartCharge, gpGlobals->curtime );
+	pPlayer->m_flStartCharge = Min( pPlayer->m_flStartCharge.Get(), gpGlobals->curtime );
 
 	Vector vecAiming	= pPlayer->GetAutoaimVector( 0 );
 	Vector vecSrc		= pPlayer->Weapon_ShootPosition( );
@@ -402,7 +393,7 @@ void CWeaponGauss::StartFire( void )
 	pPlayer->SetAnimation( PLAYER_ATTACK1 );
 
 	// time until aftershock 'static discharge' sound
-	pPlayer->m_flPlayAftershock = gpGlobals->curtime + random->RandomFloat( 0.3, 0.8 );
+	pPlayer->m_flPlayAftershock = gpGlobals->curtime + SharedRandomFloat( "gaussaftershock", 0.3, 0.8 );
 
 	Fire( vecSrc, vecAiming, flDamage );
 }
@@ -446,7 +437,7 @@ void CWeaponGauss::Fire( Vector vecOrigSrc, Vector vecDir, float flDamage )
 			break;
 
 		CBaseEntity *pEntity = tr.m_pEnt;
-		if (pEntity == NULL)
+		if (!pEntity)
 			break;
 
 		CBroadcastRecipientFilter filter;
@@ -491,7 +482,7 @@ void CWeaponGauss::Fire( Vector vecOrigSrc, Vector vecDir, float flDamage )
 		{
 			float n;
 
-			pIgnore = NULL;
+			pIgnore = nullptr;
 
 			n = -DotProduct( tr.plane.normal, vecDir );
 
@@ -509,7 +500,7 @@ void CWeaponGauss::Fire( Vector vecOrigSrc, Vector vecDir, float flDamage )
 
 #if !defined(CLIENT_DLL)
 				// explode a bit
-				RadiusDamage( CTakeDamageInfo( this, pPlayer, flDamage * n, DMG_BLAST ), tr.endpos, flDamage * n * 2.5, CLASS_NONE, NULL );
+				RadiusDamage( CTakeDamageInfo( this, pPlayer, flDamage * n, DMG_BLAST ), tr.endpos, flDamage * n * 2.5, CLASS_NONE, nullptr );
 #endif
 
 				CEffectData	data1;
@@ -527,7 +518,7 @@ void CWeaponGauss::Fire( Vector vecOrigSrc, Vector vecDir, float flDamage )
 			else
 			{
 				// tunnel
-				UTIL_ImpactTrace( &tr, DMG_ENERGYBEAM );
+				UTIL_ImpactTrace( &tr, DMG_ENERGYBEAM, "HL1GaussImpact" );
 
 				CEffectData	data4;
 				data4.m_vOrigin		= tr.endpos;
@@ -566,7 +557,7 @@ void CWeaponGauss::Fire( Vector vecOrigSrc, Vector vecDir, float flDamage )
 							data2.m_vNormal		= vecDir;
 							DispatchEffect( "HL1GaussWallPunchEnter", data2 );
 
-							UTIL_ImpactTrace( &exit_tr, DMG_ENERGYBEAM );
+							UTIL_ImpactTrace( &exit_tr, DMG_ENERGYBEAM, "HL1GaussImpact" );
 
 							CEffectData	data3;
 							data3.m_vOrigin		= exit_tr.endpos;
@@ -589,7 +580,7 @@ void CWeaponGauss::Fire( Vector vecOrigSrc, Vector vecDir, float flDamage )
 							}
 
 #if !defined( CLIENT_DLL)
-							RadiusDamage( CTakeDamageInfo( this, pPlayer, flDamage, DMG_BLAST ), exit_tr.endpos + vecDir * 8, flDamageRadius, CLASS_NONE, NULL );
+							RadiusDamage( CTakeDamageInfo( this, pPlayer, flDamage, DMG_BLAST ), exit_tr.endpos + vecDir * 8, flDamageRadius, CLASS_NONE, nullptr );
 
 							CSoundEnt::InsertSound( SOUND_COMBAT, GetAbsOrigin(), 1024, 3.0 );
 #endif
@@ -626,6 +617,12 @@ void CWeaponGauss::Fire( Vector vecOrigSrc, Vector vecDir, float flDamage )
 		}
 		else
 		{
+			// the beam goes through breakables, but a head-on hit still marks them
+			if ( pEntity->IsBSPModel() && -DotProduct( tr.plane.normal, vecDir ) >= 0.5f )
+			{
+				UTIL_ImpactTrace( &tr, DMG_ENERGYBEAM, "HL1GaussImpact" );
+			}
+
 			vecSrc = tr.endpos + vecDir;
 			pIgnore = pEntity;
 		}
@@ -638,7 +635,7 @@ void CWeaponGauss::Fire( Vector vecOrigSrc, Vector vecDir, float flDamage )
 	CPASAttenuationFilter filter( this, "Weapon_Gauss.Fire" );
 
 	CSoundParameters params;
-	if ( GetParametersForSound( "Weapon_Gauss.Fire", params, NULL ) )
+	if ( GetParametersForSound( "Weapon_Gauss.Fire", params, nullptr ) )
 	{
 		EmitSound_t ep( params );
 		ep.m_flVolume = 0.5 + flDamage * (1.0 / 400.0);
@@ -672,11 +669,11 @@ void CWeaponGauss::WeaponIdle( void )
 	}
 	else
 	{
-		float flRand = random->RandomFloat( 0, 1 );
+		float flRand = SharedRandomFloat( "gaussidle", 0, 1 );
 		if ( flRand <= 0.75 )
 		{
 			SendWeaponAnim( ACT_VM_IDLE );
-			SetWeaponIdleTime( gpGlobals->curtime + random->RandomFloat( 10, 15 ) );
+			SetWeaponIdleTime( gpGlobals->curtime + SharedRandomFloat( "gaussidletime", 10, 15 ) );
 		}
 		else
 		{
@@ -743,9 +740,9 @@ bool CWeaponGauss::HasAnyAmmo( void )
 
 void CWeaponGauss::StopSpinSound( void )
 {
-	if ( m_sndCharge != NULL )
+	if ( m_sndCharge )
 	{
 		(CSoundEnvelopeController::GetController()).SoundDestroy( m_sndCharge );
-		m_sndCharge = NULL;
+		m_sndCharge = nullptr;
 	}
 }

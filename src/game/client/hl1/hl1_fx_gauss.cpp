@@ -9,10 +9,11 @@
 #include "c_te_effect_dispatch.h"
 #include "c_te_legacytempents.h"
 #include "tempent.h"
-#include "c_te_basebeam.h"
 #include "iviewrender_beams.h"
-#include "c_baseplayer.h"
 #include "beam_shared.h"
+#include "fx.h"
+#include "fx_impact.h"
+#include "engine/IEngineSound.h"
 
 
 #define GAUSS_GLOW_SPRITE	"sprites/hotglow.vmt"
@@ -27,6 +28,8 @@ void PrecacheGaussEffects(void *pUser)
 {
 	m_nGlowIndex = modelinfo->GetModelIndex( GAUSS_GLOW_SPRITE );
 	m_nBeamIndex = modelinfo->GetModelIndex( GAUSS_BEAM_SPRITE );
+
+	C_BaseEntity::PrecacheScriptSound( "Weapon_Gauss.Ricochet" );
 }
 PRECACHE_REGISTER_FN(PrecacheGaussEffects);
 
@@ -63,7 +66,7 @@ void HL1GaussBeam( const CEffectData &data )
 	bool	fIsPrimaryFire	= data.m_fFlags;
 	float	flStartWidth;
 	float	flEndWidth;
-	float	flAlpha			= fIsPrimaryFire ? 128 : min( 255, (int)data.m_nColor );
+	float	flAlpha			= fIsPrimaryFire ? 128 : Min( 255, (int)data.m_nColor );
 	color32	beamColor;
 
 	if ( fIsPrimaryFire )	// primary attack
@@ -89,11 +92,11 @@ void HL1GaussBeam( const CEffectData &data )
 
 	beams->CreateBeamEntPoint(
 		nStartEntity,				// start ent
-		NULL,						// start pos
+		nullptr,						// start pos
 		0,							// end ent
 		&vecEndPoint,				// end pos
 		m_nBeamIndex,				// model index
-		NULL,						// halo index
+		0,						// halo index
 		0.0,						// halo scale
 		0.1,						// life
 		flStartWidth,				// startwidth
@@ -121,7 +124,7 @@ void HL1GaussBeamReflect( const CEffectData &data )
 	bool	fIsPrimaryFire	= data.m_fFlags;
 	float	flStartWidth;
 	float	flEndWidth;
-	float	flAlpha			= fIsPrimaryFire ? 128 : min( 255, (int)data.m_nColor );
+	float	flAlpha			= fIsPrimaryFire ? 128 : Min( 255, (int)data.m_nColor );
 	color32	beamColor;
 
 	if ( fIsPrimaryFire )	// primary attack
@@ -149,7 +152,7 @@ void HL1GaussBeamReflect( const CEffectData &data )
 		vecStartPoint,				// start pos
 		vecEndPoint,				// end pos
 		m_nBeamIndex,				// model index
-		NULL,						// halo index
+		0,						// halo index
 		0.0,						// halo scale
 		0.1,						// life
 		flStartWidth,				// startwidth
@@ -179,7 +182,7 @@ void HL1GaussReflect( const CEffectData &data )
 	Vector vecForward;
 	VectorAdd( vecStart, vecNormal, vecForward );
 
-	tempents->Sprite_Trail( vecStart, vecForward, m_nGlowIndex, 3, 0.1, random->RandomFloat( 0.1, 0.2 ), 100, 255, 100 );
+	tempents->Sprite_Trail( vecStart, vecForward, m_nGlowIndex, 3, 0.1, RandomFloat( 0.1, 0.2 ), 100, 255, 100 );
 }
 DECLARE_CLIENT_EFFECT( "HL1GaussReflect", HL1GaussReflect );
 
@@ -192,7 +195,7 @@ void HL1GaussWallPunchEnter( const CEffectData &data )
 	Vector vecForward;
 	VectorSubtract( vecStart, vecNormal, vecForward );
 
-	tempents->Sprite_Trail( vecStart, vecForward, m_nGlowIndex, 3, 0.1, random->RandomFloat( 0.1, 0.2 ), 100, 255, 100 );
+	tempents->Sprite_Trail( vecStart, vecForward, m_nGlowIndex, 3, 0.1, RandomFloat( 0.1, 0.2 ), 100, 255, 100 );
 }
 DECLARE_CLIENT_EFFECT( "HL1GaussWallPunchEnter", HL1GaussWallPunchEnter );
 
@@ -208,7 +211,7 @@ void HL1GaussWallPunchExit( const CEffectData &data )
 	Vector vecForward;
 	VectorSubtract( vecStart, vecNormal, vecForward );
 
-	tempents->Sprite_Trail( vecStart, vecForward, m_nGlowIndex, flMagnitude * 0.3, 0.1, random->RandomFloat( 0.1, 0.2 ), 200, 255, 40 );
+	tempents->Sprite_Trail( vecStart, vecForward, m_nGlowIndex, flMagnitude * 0.3, 0.1, RandomFloat( 0.1, 0.2 ), 200, 255, 40 );
 }
 DECLARE_CLIENT_EFFECT( "HL1GaussWallPunchExit", HL1GaussWallPunchExit );
 
@@ -233,7 +236,42 @@ void HL1GaussWallImpact2( const CEffectData &data )
 	Vector vecForward;
 	VectorAdd( vecStart, vecNormal, vecForward );
 
-	tempents->Sprite_Trail( vecStart, vecForward, m_nGlowIndex, 8, 0.6, random->RandomFloat( 0.1, 0.2 ), 100, 255, 200 );
+	tempents->Sprite_Trail( vecStart, vecForward, m_nGlowIndex, 8, 0.6, RandomFloat( 0.1, 0.2 ), 100, 255, 200 );
 }
 DECLARE_CLIENT_EFFECT( "HL1GaussWallImpact2", HL1GaussWallImpact2 );
+
+
+//-----------------------------------------------------------------------------
+// Purpose: The hole the beam leaves, as in Half-Life: a bullet decal, a few sparks
+//			and now and then a ricochet, without the surface's own impact sound
+//-----------------------------------------------------------------------------
+void HL1GaussImpact( const CEffectData &data )
+{
+	Vector vecOrigin, vecStart, vecShotDir;
+	int iMaterial, iDamageType, iHitbox;
+	short nSurfaceProp;
+	C_BaseEntity *pEntity = ParseImpactData( data, &vecOrigin, &vecStart, &vecShotDir, nSurfaceProp, iMaterial, iDamageType, iHitbox );
+
+	Vector vecNormal = -vecShotDir;
+
+	// there's nothing to mark if the beam has just broken what it hit
+	if ( pEntity )
+	{
+		trace_t tr;
+		if ( Impact( vecOrigin, vecStart, iMaterial, iDamageType, iHitbox, pEntity, tr ) )
+		{
+			vecNormal = tr.plane.normal;
+		}
+	}
+
+	FX_MetalSpark( vecOrigin, vecNormal, vecNormal );
+
+	if ( RandomInt( 0, 1 ) )
+	{
+		CLocalPlayerFilter filter;
+		C_BaseEntity::EmitSound( filter, SOUND_FROM_WORLD, "Weapon_Gauss.Ricochet", &vecOrigin );
+	}
+}
+
+DECLARE_CLIENT_EFFECT( "HL1GaussImpact", HL1GaussImpact );
 

@@ -20,7 +20,6 @@
 #include "c_basecombatcharacter.h"
 #include "c_ai_basenpc.h"
 #include "c_baseplayer.h"
-//#include 
 #endif
 
 #include "gamerules.h"
@@ -54,7 +53,7 @@ public:
 	void	PrimaryAttack( void );
 	void	WeaponIdle( void );
 	bool	Deploy( void );
-	bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL );
+	bool	Holster( CBaseCombatWeapon *pSwitchingTo = nullptr );
 
 	DECLARE_NETWORKCLASS();	//serverclass
 	DECLARE_PREDICTABLE();
@@ -178,12 +177,12 @@ void CWeaponSnark::WeaponIdle( void )
 		else
 		{
 			SendWeaponAnim( ACT_VM_DRAW );
-			SetWeaponIdleTime( gpGlobals->curtime + random->RandomFloat( 10, 15 ) );
+			SetWeaponIdleTime( gpGlobals->curtime + SharedRandomFloat( "snarkidletime", 10, 15 ) );
 		}
 	}
 	else
 	{
-		if ( random->RandomFloat( 0, 1 ) <= 0.75 )
+		if ( SharedRandomFloat( "snarkidle", 0, 1 ) <= 0.75 )
 		{
 			SendWeaponAnim( ACT_VM_IDLE );
 		}

@@ -6,24 +6,11 @@
 //=============================================================================//
 
 #include "cbase.h"
-#include "npcevent.h"
 #include "hl1mp_basecombatweapon_shared.h"
-//#include "basecombatcharacter.h"
-//#include "ai_basenpc.h"
-#ifdef CLIENT_DLL
-#include "hl1/hl1_c_player.h"
-#else
-#include "hl1_player.h"
-#endif
-#include "gamerules.h"
-#include "in_buttons.h"
 #ifdef CLIENT_DLL
 #else
 #include "soundent.h"
-#include "game.h"
 #endif
-#include "vstdlib/random.h"
-#include "engine/IEngineSound.h"
 #ifdef CLIENT_DLL
 #else
 #include "hl1_basegrenade.h"
@@ -96,9 +83,9 @@ void CHandGrenade::ShootTimed( CBaseCombatCharacter *pOwner, Vector vecVelocity,
 	SetAbsAngles( QAngle( 0,0,60) );
 
 	AngularImpulse angImpulse;
-	angImpulse[0] = random->RandomInt( -200, 200 );
-	angImpulse[1] = random->RandomInt( 400, 500 );
-	angImpulse[2] = random->RandomInt( -100, 100 );
+	angImpulse[0] = RandomInt( -200, 200 );
+	angImpulse[1] = RandomInt( 400, 500 );
+	angImpulse[2] = RandomInt( -100, 100 );
 	ApplyLocalAngularVelocityImpulse( angImpulse );	
 
 	SetGravity( UTIL_ScaleForGravity( 400 ) );	// use a lower gravity for grenades to make them easier to see
@@ -165,7 +152,7 @@ void CHandGrenade::BounceTouch( CBaseEntity *pOther )
 		
 		// register a radius louder than the explosion, so we make sure everyone gets out of the way
 		CSoundEnt::InsertSound ( SOUND_DANGER, GetAbsOrigin(), m_flDamage / 0.4, 0.3 );
-		m_bHasWarnedAI = TRUE;
+		m_bHasWarnedAI = true;
 	}
 
 	// HACKHACK - On ground isn't always set, so look for ground underneath
@@ -214,7 +201,8 @@ public:
 	void	PrimaryAttack( void );
 	void	WeaponIdle( void );
 	bool	Deploy( void );
-	bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL );
+	bool	Holster( CBaseCombatWeapon *pSwitchingTo = nullptr );
+	void	Detach( void );
 
 //	DECLARE_SERVERCLASS();
 	DECLARE_DATADESC();
@@ -321,7 +309,7 @@ void CWeaponHandGrenade::WeaponIdle( void )
 
 		Vector vecUp;
 		Vector vecRight;
-		AngleVectors( angThrow, NULL, &vecRight, &vecUp );
+		AngleVectors( angThrow, nullptr, &vecRight, &vecUp );
 
 		if ( angThrow.x > 180 )	// player is pitching up
 			angThrow.x = -10 - ( 360 - angThrow.x ) * ( ( 90 - 10 ) / 90.0 );
@@ -393,22 +381,22 @@ void CWeaponHandGrenade::WeaponIdle( void )
 		}
 		else
 		{
-//			RetireWeapon();
+			pPlayer->SwitchToNextBestWeapon( this );
 			return;
 		}
 
-		SetWeaponIdleTime( gpGlobals->curtime + random->RandomFloat( 10, 15 ) );
+		SetWeaponIdleTime( gpGlobals->curtime + SharedRandomFloat( "handgrenadeidletime", 10, 15 ) );
 		m_flReleaseThrow = -1;
 		return;
 	}
 
 	if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) > 0 )
 	{
-		float flRand = random->RandomFloat( 0, 1 );
+		float flRand = SharedRandomFloat( "handgrenadeidle", 0, 1 );
 		if ( flRand <= 0.75 )
 		{
 			SendWeaponAnim( ACT_VM_IDLE );
-			SetWeaponIdleTime( gpGlobals->curtime + random->RandomFloat( 10, 15 ) );// how long till we do this again.
+			SetWeaponIdleTime( gpGlobals->curtime + SharedRandomFloat( "handgrenadeidletime", 10, 15 ) );// how long till we do this again.
 		}
 		else 
 		{
@@ -422,6 +410,18 @@ bool CWeaponHandGrenade::Deploy( void )
 	m_flReleaseThrow = -1;
 
 	return DefaultDeploy( (char*)GetViewModel(), (char*)GetWorldModel(), ACT_VM_DRAW, (char*)GetAnimPrefix() );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: A grenade packed on death is detached without a holster. Put the pin
+//			back, or whoever picks it up throws it with the fuse already burnt.
+//-----------------------------------------------------------------------------
+void CWeaponHandGrenade::Detach( void )
+{
+	m_flStartThrow = 0;
+	m_flReleaseThrow = -1;
+
+	BaseClass::Detach();
 }
 
 bool CWeaponHandGrenade::Holster( CBaseCombatWeapon *pSwitchingTo )

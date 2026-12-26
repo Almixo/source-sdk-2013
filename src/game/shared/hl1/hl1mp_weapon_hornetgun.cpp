@@ -6,21 +6,12 @@
 //=============================================================================//
 
 #include "cbase.h"
-#include "npcevent.h"
 #include "hl1mp_basecombatweapon_shared.h"
-//#include "basecombatcharacter.h"
-//#include "ai_basenpc.h"
-#include "gamerules.h"
-#include "in_buttons.h"
 #ifdef CLIENT_DLL
 #include "hl1/c_hl1mp_player.h"
 #else
 #include "hl1mp_player.h"
-#include "soundent.h"
-#include "game.h"
 #endif
-#include "vstdlib/random.h"
-#include "engine/IEngineSound.h"
 #if !defined(CLIENT_DLL)
 #include "hl1_npc_hornet.h"
 #endif
@@ -48,7 +39,7 @@ public:
 	void	PrimaryAttack( void );
 	void	SecondaryAttack( void );
 	void	WeaponIdle( void );
-	bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL );
+	bool	Holster( CBaseCombatWeapon *pSwitchingTo = nullptr );
 	bool	Reload( void );
 	bool	HasAnyAmmo( void );
 
@@ -181,7 +172,7 @@ void CWeaponHgun::PrimaryAttack( void )
 		m_flNextPrimaryAttack = m_flNextPrimaryAttack + GetRechargeTime();
 	}
 
-	SetWeaponIdleTime( gpGlobals->curtime + random->RandomFloat( 10, 15 ) );
+	SetWeaponIdleTime( gpGlobals->curtime + SharedRandomFloat( "hornetidletime", 10, 15 ) );
 }
 
 //-----------------------------------------------------------------------------
@@ -255,7 +246,7 @@ void CWeaponHgun::SecondaryAttack( void )
 	}
 
 #ifdef CLIENT_DLL
-	pHornet = NULL;
+	pHornet = nullptr;
 #else
 	pHornet = CBaseEntity::Create( "hornet", vecSrc, vecAngles, pPlayer );
 	pHornet->SetAbsVelocity( vForward * 1200 );
@@ -273,7 +264,7 @@ void CWeaponHgun::SecondaryAttack( void )
 		m_flRechargeTime = gpGlobals->curtime + 0.5;
 		m_flNextPrimaryAttack = m_flNextSecondaryAttack = gpGlobals->curtime + 0.6;
 	}
-	SetWeaponIdleTime( gpGlobals->curtime + random->RandomFloat( 10, 15 ) );
+	SetWeaponIdleTime( gpGlobals->curtime + SharedRandomFloat( "hornetidletime", 10, 15 ) );
 }
 
 void CWeaponHgun::WeaponIdle( void )
@@ -282,7 +273,7 @@ void CWeaponHgun::WeaponIdle( void )
 		return;
 
 	int iAnim;
-	float flRand = random->RandomFloat( 0, 1 );
+	float flRand = SharedRandomFloat( "hornetidle", 0, 1 );
 	if ( flRand <= 0.75 )
 	{
 		iAnim = ACT_VM_IDLE;

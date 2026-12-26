@@ -8,22 +8,13 @@
 //=============================================================================//
 
 #include "cbase.h"
-#include "npcevent.h"
 #include "hl1mp_basecombatweapon_shared.h"
-//#include "basecombatcharacter.h"
-//#include "ai_basenpc.h"
 #ifdef CLIENT_DLL
-#include "c_baseplayer.h"
 #include "hl1/c_hl1mp_player.h"
 #include "prediction.h"
 #else
-#include "player.h"
 #include "hl1mp_player.h"
 #endif
-#include "gamerules.h"		// For g_pGameRules
-#include "in_buttons.h"
-//#include "soundent.h"
-#include "vstdlib/random.h"
 
 
 #ifdef CLIENT_DLL
@@ -186,14 +177,12 @@ void CWeaponShotgun::PrimaryAttack( void )
 	if ( !m_iClip1 && pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) <= 0 )
 	{
 		// HEV suit - indicate out of ammo condition
-		pPlayer->SetSuitUpdate("!HEV_AMO0", FALSE, 0); 
+		pPlayer->SetSuitUpdate("!HEV_AMO0", false, 0); 
 	}
 
-	if ( m_iClip1 > 0 )
-	{
-		m_flPumpTime = gpGlobals->curtime + 0.5;
-	}
+	m_flPumpTime = gpGlobals->curtime + 0.5;
 
+	SetWeaponIdleTime( gpGlobals->curtime + ( m_iClip1 != 0 ? 5.0f : 0.75f ) );
 	m_fInSpecialReload = 0;
 }
 
@@ -211,8 +200,7 @@ void CWeaponShotgun::SecondaryAttack( void )
 	if ( m_iClip1 <= 1 )
 	{
 		Reload();
-		if ( m_iClip1 <= 0 )
-			DryFire( );
+		DryFire( );
 
 		return;
 	}
@@ -220,7 +208,7 @@ void CWeaponShotgun::SecondaryAttack( void )
 	if ( pPlayer->GetWaterLevel() == 3 )
 	{
 		// This weapon doesn't fire underwater
-		WeaponSound(EMPTY);
+		PlayEmptySound();
 		m_flNextPrimaryAttack = gpGlobals->curtime + 0.2;
 		m_flNextSecondaryAttack	= gpGlobals->curtime + 0.2;
 		return;
@@ -284,14 +272,12 @@ void CWeaponShotgun::SecondaryAttack( void )
 	if ( !m_iClip1 && pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) <= 0 )
 	{
 		// HEV suit - indicate out of ammo condition
-		pPlayer->SetSuitUpdate("!HEV_AMO0", FALSE, 0); 
+		pPlayer->SetSuitUpdate("!HEV_AMO0", false, 0); 
 	}
 
-	if ( m_iClip1 > 0 )
-	{
-		m_flPumpTime = gpGlobals->curtime + 0.95;
-	}
+	m_flPumpTime = gpGlobals->curtime + 0.95;
 
+	SetWeaponIdleTime( gpGlobals->curtime + ( m_iClip1 != 0 ? 6.0f : 1.5f ) );
 	m_fInSpecialReload = 0;
 }
 
@@ -300,7 +286,7 @@ bool CWeaponShotgun::Reload( void )
 {
 	CBaseCombatCharacter *pOwner  = GetOwner();
 	
-	if ( pOwner == nullptr )
+	if ( !pOwner )
 		return false;
 
 	if ( pOwner->GetAmmoCount( m_iPrimaryAmmoType ) <= 0 )
@@ -359,7 +345,7 @@ void CWeaponShotgun::FillClip( void )
 {
 	CBaseCombatCharacter *pOwner  = GetOwner();
 	
-	if ( pOwner == nullptr )
+	if ( !pOwner )
 		return;
 
 	// Add them to the clip
@@ -370,9 +356,7 @@ void CWeaponShotgun::FillClip( void )
 
 void CWeaponShotgun::DryFire( void )
 {
-	WeaponSound( EMPTY );
-	m_flNextPrimaryAttack	= gpGlobals->curtime + 0.75;
-	m_flNextSecondaryAttack	= gpGlobals->curtime + 0.75;
+	PlayEmptySound();
 }
 
 
@@ -394,7 +378,7 @@ void CWeaponShotgun::WeaponIdle( void )
 {
 	CBasePlayer *pPlayer = ToBasePlayer( GetOwner() );
 
-	if ( pPlayer == nullptr )
+	if ( !pPlayer )
 		return;
 
 	pPlayer->GetAutoaimVector( AUTOAIM_10DEGREES );
@@ -425,7 +409,7 @@ void CWeaponShotgun::WeaponIdle( void )
 		else
 		{
 			int		iAnim;
-			float	flRand = random->RandomFloat( 0, 1 );
+			float	flRand = SharedRandomFloat( "shotgunidle", 0, 1 );
 
 			if ( flRand <= 0.8 )
 			{

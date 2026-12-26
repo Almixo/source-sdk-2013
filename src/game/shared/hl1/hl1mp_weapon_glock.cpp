@@ -6,24 +6,11 @@
 //=============================================================================//
 
 #include "cbase.h"
-#include "npcevent.h"
 #include "hl1mp_basecombatweapon_shared.h"
-//#include "basecombatcharacter.h"
-//#include "ai_basenpc.h"
-#ifdef CLIENT_DLL
-#include "c_baseplayer.h"
-#else
-#include "player.h"
-#endif
-#include "gamerules.h"
-#include "in_buttons.h"
 #ifdef CLIENT_DLL
 #else
 #include "soundent.h"
-#include "game.h"
 #endif
-#include "vstdlib/random.h"
-#include "engine/IEngineSound.h"
 
 #ifdef CLIENT_DLL
 #define CWeaponGlock C_WeaponGlock
@@ -83,22 +70,20 @@ void CWeaponGlock::Precache( void )
 
 void CWeaponGlock::DryFire( void )
 {
-	WeaponSound( EMPTY );
-	SendWeaponAnim( ACT_VM_DRYFIRE );
-		
+	PlayEmptySound();
 	m_flNextPrimaryAttack = gpGlobals->curtime + 0.2;
 }
 
 
 void CWeaponGlock::PrimaryAttack( void )
 {
-	GlockFire( 0.01, 0.3, TRUE );
+	GlockFire( 0.01, 0.3, true );
 }
 
 
 void CWeaponGlock::SecondaryAttack( void )
 {
-	GlockFire( 0.1, 0.2, FALSE );
+	GlockFire( 0.1, 0.2, false );
 }
 
 
@@ -171,10 +156,10 @@ void CWeaponGlock::GlockFire( float flSpread , float flCycleTime, bool fUseAutoA
 	if ( !m_iClip1 && pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) <= 0 )
 	{
 		// HEV suit - indicate out of ammo condition
-		pPlayer->SetSuitUpdate("!HEV_AMO0", FALSE, 0);
+		pPlayer->SetSuitUpdate("!HEV_AMO0", false, 0);
 	}
 
-	SetWeaponIdleTime( gpGlobals->curtime + random->RandomFloat( 10, 15 ) );
+	SetWeaponIdleTime( gpGlobals->curtime + SharedRandomFloat( "glockidletime", 10, 15 ) );
 }
 
 
@@ -186,6 +171,9 @@ bool CWeaponGlock::Reload( void )
 		iResult = DefaultReload( GetMaxClip1(), GetMaxClip2(), ACT_GLOCK_SHOOT_RELOAD );
 	else
 		iResult = DefaultReload( GetMaxClip1(), GetMaxClip2(), ACT_VM_RELOAD );
+
+	if ( iResult )
+		SetWeaponIdleTime( gpGlobals->curtime + SharedRandomFloat( "glockidletime", 10, 15 ) );
 
 	return iResult;
 }

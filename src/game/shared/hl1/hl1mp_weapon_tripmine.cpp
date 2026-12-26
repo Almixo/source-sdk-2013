@@ -35,7 +35,7 @@ public:
 	void	Equip( CBaseCombatCharacter *pOwner );
 	void	PrimaryAttack( void );
 	void	WeaponIdle( void );
-	bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL );
+	bool	Holster( CBaseCombatWeapon *pSwitchingTo = nullptr );
 
 	DECLARE_SERVERCLASS();
 	DECLARE_DATADESC();
@@ -150,7 +150,7 @@ void CWeaponTripMine::PrimaryAttack( void )
 	}
 
 	m_flNextPrimaryAttack = gpGlobals->curtime + 0.3;
-	SetWeaponIdleTime( gpGlobals->curtime + RandomInt( 10, 15 ) );
+	SetWeaponIdleTime( gpGlobals->curtime + SharedRandomInt( "tripmineidletime", 10, 15 ) );
 }
 
 void CWeaponTripMine::WeaponIdle( void )
@@ -184,7 +184,7 @@ void CWeaponTripMine::WeaponIdle( void )
 
 	int iAnim;
 
-	if ( random->RandomFloat( 0, 1 ) <= 0.75 )
+	if ( SharedRandomFloat( "tripmineidle", 0, 1 ) <= 0.75 )
 	{
 		iAnim = ACT_VM_IDLE;
 	}
@@ -329,7 +329,7 @@ void CTripmineGrenade::Spawn( void )
 
 	m_iHealth = 1;
 
-	if ( GetOwnerEntity() != NULL )
+	if ( GetOwnerEntity() )
 	{
 		CPASAttenuationFilter filter( this );
 
@@ -366,13 +366,13 @@ void CTripmineGrenade::WarningThink( void  )
 
 void CTripmineGrenade::PowerupThink( void  )
 {
-	if ( m_hStuckOn == NULL )
+	if ( !m_hStuckOn )
 	{
 		trace_t tr;
 		CBaseEntity *pOldOwner = GetOwnerEntity();
 
 		// don't explode if the player is standing in front of the laser
-		UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + m_vecDir * 32, MASK_SHOT, NULL, COLLISION_GROUP_NONE, &tr );
+		UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + m_vecDir * 32, MASK_SHOT, nullptr, COLLISION_GROUP_NONE, &tr );
 
 		if( tr.m_pEnt && pOldOwner &&
 			( tr.m_pEnt == pOldOwner ) && pOldOwner->IsPlayer() )
@@ -383,7 +383,7 @@ void CTripmineGrenade::PowerupThink( void  )
 		}
 
 		// find out what we've been stuck on		
-		SetOwnerEntity( NULL );
+		SetOwnerEntity( nullptr );
 		
 		UTIL_TraceLine( GetAbsOrigin() + m_vecDir * 8, GetAbsOrigin() - m_vecDir * 32, MASK_SHOT, pOldOwner, COLLISION_GROUP_NONE, &tr );
 
@@ -452,7 +452,7 @@ void CTripmineGrenade::KillBeam( void )
 	if ( m_hBeam )
 	{
 		UTIL_Remove( m_hBeam );
-		m_hBeam = NULL;
+		m_hBeam = nullptr;
 	}
 }
 
@@ -498,7 +498,7 @@ void CTripmineGrenade::BeamBreakThink( void  )
 
 		trace_t stuckOnTrace;
 		Vector forward;
-		GetVectors( &forward, NULL, NULL );
+		GetVectors( &forward, nullptr, nullptr );
 
 		UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() - forward * 12.0f, MASK_SOLID, this, COLLISION_GROUP_NONE, &stuckOnTrace );
 
@@ -517,7 +517,7 @@ void CTripmineGrenade::BeamBreakThink( void  )
 	}
 	else
 	{
-		if ( m_hStuckOn == NULL )
+		if ( !m_hStuckOn )
 			bBlowup = true;
 		else if ( m_posStuckOn != m_hStuckOn->GetAbsOrigin() )
 			bBlowup = true;
@@ -561,7 +561,7 @@ void CTripmineGrenade::Event_Killed( const CTakeDamageInfo &info )
 	}
 
 	SetThink( &CTripmineGrenade::DelayDeathThink );
-	SetNextThink( gpGlobals->curtime + random->RandomFloat( 0.1, 0.3 ) );
+	SetNextThink( gpGlobals->curtime + RandomFloat( 0.1, 0.3 ) );
 
 	StopSound( "TripmineGrenade.Charge" );
 }
