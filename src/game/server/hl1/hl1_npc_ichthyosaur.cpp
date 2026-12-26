@@ -707,8 +707,8 @@ void CNPC_Ichthyosaur::RunTask(const Task_t *pTask )
 //-----------------------------------------------------------------------------
 int CNPC_Ichthyosaur::MeleeAttack1Conditions( float flDot, float flDist )
 {
-	// Enemy must be submerged with us
-	if ( GetEnemy() && GetEnemy()->GetWaterLevel() != GetWaterLevel() )
+	// Enemy must be in the water, though their head needn't be under it
+	if ( GetEnemy() && GetEnemy()->GetWaterLevel() == WL_NotInWater )
 		return COND_NONE;
 
 	Vector	predictedDir	= ( (GetEnemy()->GetAbsOrigin()+(GetEnemy()->GetSmoothedVelocity())) - GetAbsOrigin() );	
@@ -735,7 +735,7 @@ int CNPC_Ichthyosaur::RangeAttack1Conditions( float flDot, float flDist )
 {
 	CBaseEntity *pEnemy = GetEnemy();
 	
-	if( pEnemy && pEnemy->GetWaterLevel() != GetWaterLevel() )
+	if( pEnemy && pEnemy->GetWaterLevel() == WL_NotInWater )
 	{
 		return COND_NONE;
 	}
@@ -1017,7 +1017,7 @@ void CNPC_Ichthyosaur::GatherEnemyConditions( CBaseEntity *pEnemy )
 
 	if ( HasCondition( COND_ENEMY_UNREACHABLE ) == false )
 	{
-		if( pEnemy == NULL || pEnemy->GetWaterLevel() != GetWaterLevel() )
+		if( pEnemy == NULL || pEnemy->GetWaterLevel() == WL_NotInWater )
 		{
 			SetCondition( COND_ENEMY_UNREACHABLE );
 		}

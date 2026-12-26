@@ -629,17 +629,17 @@ void CNPC_BaseTurret::ActiveThink(void)
 
 		if (m_iOrientation == TURRET_ORIENTATION_FLOOR)
 		{
-			if (vecAnglesToEnemy.x > 90)
-				vecAnglesToEnemy.x = 90;
-			else if (vecAnglesToEnemy.x < m_iMinPitch)
-				vecAnglesToEnemy.x = m_iMinPitch;
-		}
-		else
-		{
 			if (vecAnglesToEnemy.x < -90)
 				vecAnglesToEnemy.x = -90;
 			else if (vecAnglesToEnemy.x > -m_iMinPitch)
 				vecAnglesToEnemy.x = -m_iMinPitch;
+		}
+		else
+		{
+			if (vecAnglesToEnemy.x > 90)
+				vecAnglesToEnemy.x = 90;
+			else if (vecAnglesToEnemy.x < m_iMinPitch)
+				vecAnglesToEnemy.x = m_iMinPitch;
 		}
 
 		//DevMsg( 1, "->[%.2f]\n", vec.x);
@@ -687,7 +687,7 @@ void CNPC_BaseTurret::SearchThink(void)
 		GetSenses()->Look(TURRET_RANGE);
 		pEnemy = BestEnemy();
 
-		if ( pEnemy && !FVisible( pEnemy ) )
+		if ( pEnemy && ( !FVisible( pEnemy ) || GetAbsOrigin().DistTo( pEnemy->GetAbsOrigin() ) > TURRET_RANGE ) )
 			 pEnemy = NULL;
 	}
 
@@ -752,7 +752,7 @@ void CNPC_BaseTurret::AutoSearchThink(void)
 		GetSenses()->Look( TURRET_RANGE );
 		pEnemy = BestEnemy();
 
-		if ( pEnemy && !FVisible( pEnemy ) )
+		if ( pEnemy && ( !FVisible( pEnemy ) || GetAbsOrigin().DistTo( pEnemy->GetAbsOrigin() ) > TURRET_RANGE ) )
 			 pEnemy = NULL;
 	}
 
@@ -1194,7 +1194,7 @@ void CNPC_Turret::Spawn()
 
 	m_iRetractHeight = 16;
 	m_iDeployHeight = 32;
-	m_iMinPitch	= -90;
+	m_iMinPitch	= -15;
 	UTIL_SetSize(this, Vector(-32, -32, -m_iRetractHeight), Vector(32, 32, m_iRetractHeight));
 	
 	SetThink(&CNPC_BaseTurret::Initialize);	
@@ -1302,7 +1302,7 @@ void CNPC_MiniTurret::Spawn()
 	CNPC_BaseTurret::Spawn( );
 	m_iRetractHeight = 16;
 	m_iDeployHeight = 32;
-	m_iMinPitch	= -90;
+	m_iMinPitch	= -15;
 	UTIL_SetSize(this, Vector(-16, -16, -m_iRetractHeight), Vector(16, 16, m_iRetractHeight));
 
 	SetThink(&CNPC_MiniTurret::Initialize);	

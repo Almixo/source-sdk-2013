@@ -205,6 +205,37 @@ void CHL1BaseNPC::EjectShell( const Vector &vecOrigin, const Vector &vecVelocity
 
 // HL1 version - never return Ragdoll as the automatic schedule at the end of a 
 // scripted sequence
+//-----------------------------------------------------------------------------
+// Purpose: Half-Life monsters chase an enemy they can't see or can't attack,
+//			where Source walks to a firing position or takes cover
+//-----------------------------------------------------------------------------
+int CHL1BaseNPC::SelectSchedule( void )
+{
+	int iSchedule = BaseClass::SelectSchedule();
+
+	if ( m_NPCState != NPC_STATE_COMBAT || !( CapabilitiesGet() & bits_CAP_MOVE_GROUND ) )
+		return iSchedule;
+
+	if ( !GetEnemy() || IRelationType( GetEnemy() ) == D_FR )
+		return iSchedule;
+
+	if ( !HasCondition( COND_SEE_ENEMY ) )
+	{
+		if ( iSchedule == SCHED_ESTABLISH_LINE_OF_FIRE )
+			return SCHED_CHASE_ENEMY;
+
+		return iSchedule;
+	}
+
+	if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) || HasCondition( COND_CAN_MELEE_ATTACK1 ) || HasCondition( COND_HEAVY_DAMAGE ) )
+		return iSchedule;
+
+	if ( iSchedule == SCHED_MOVE_TO_WEAPON_RANGE || iSchedule == SCHED_TAKE_COVER_FROM_ENEMY )
+		return SCHED_CHASE_ENEMY;
+
+	return iSchedule;
+}
+
 int CHL1BaseNPC::SelectDeadSchedule()
 {
 	// Alread dead (by animation event maybe?)

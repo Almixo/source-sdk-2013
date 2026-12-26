@@ -436,7 +436,7 @@ void CNPC_Nihilanth::TraceAttack( const CTakeDamageInfo &info, const Vector &vec
 	if (m_irritation == 3)
 		m_irritation = 2;
 
-	if (m_irritation == 2 && ptr->hitgroup == 0 && info.GetDamage() > 2)
+	if (m_irritation == 2 && ptr->hitgroup == 2 && info.GetDamage() > 2)
 		m_irritation = 3;
 
 	if (m_irritation != 3)
@@ -1544,6 +1544,9 @@ void CNihilanthHVR::ZapThink( void  )
 			GetSprite()->SetThink( &CBaseEntity::SUB_Remove );
 			GetSprite()->SetNextThink( gpGlobals->curtime + 0.2 );
 		}
+
+		// one zap per ball
+		UTIL_Remove( this );
 		return;
 	}
 

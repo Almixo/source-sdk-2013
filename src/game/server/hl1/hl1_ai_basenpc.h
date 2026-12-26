@@ -51,6 +51,7 @@ public:
 	void	EjectShell( const Vector &vecOrigin, const Vector &vecVelocity, float rotation, int iType );
 
 	virtual int		SelectDeadSchedule();
+	virtual int		SelectSchedule( void );
 };
 
 // base for the placed monster_*_dead corpses, so they can be gibbed

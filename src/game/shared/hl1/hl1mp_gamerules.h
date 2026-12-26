@@ -14,6 +14,15 @@ extern ConVar sk_mp_dmg_multiplier ;
 #endif
 
 
+// the playing teams follow TEAM_UNASSIGNED and TEAM_SPECTATOR
+#define HL1MP_TEAM_FIRST	( TEAM_SPECTATOR + 1 )
+
+#ifndef CLIENT_DLL
+// the player models on offer, in hl1mp_player.cpp
+int HL1MPPlayerModelCount( void );
+const char *HL1MPPlayerModelName( int iModel );
+#endif
+
 class CHL1MPGameRulesProxy : public CGameRulesProxy
 {
 public:
@@ -67,6 +76,15 @@ public:
 
 	virtual void SetPlayerTeam( CBasePlayer *pPlayer );
 	void ChangeToTeam( CBasePlayer *pPlayer, int iTeam );
+	bool IsTeamForced( void );
+	void PrintTeamList( CBasePlayer *pPlayer );
+#ifndef CLIENT_DLL
+	virtual void DeathNotice( CBasePlayer *pVictim, const CTakeDamageInfo &info );
+	void UpdateTimeAndFragsLeft( float flTimeLimit, int iFragLimit );
+
+	bool m_bMapForcesTeam;
+	bool m_bIntermissionButtonHit;
+#endif
 	virtual const char* TeamWithFewestPlayers( void );
 #endif
 

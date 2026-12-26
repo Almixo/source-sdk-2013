@@ -23,6 +23,7 @@
 #include "iscorer.h"
 #include "hl1mp_player.h"
 #include "team.h"
+#include "mapentities_shared.h"
 #include "hl1mp_weapon_satchel.h"
 #include "voice_gamemgr.h"
 
@@ -32,6 +33,15 @@ ConVar sv_hl1mp_ammo_respawn_time( "sv_hl1mp_ammo_respawn_time", "20", FCVAR_GAM
 
 
 extern ConVar mp_chattime;
+
+// as in Half-Life, the longest the end of a match can wait for a button press
+#define MAX_INTERMISSION_TIME	120
+
+#ifndef CLIENT_DLL
+// what is left of the match, for anyone who asks the server
+ConVar mp_timeleft( "mp_timeleft", "0", FCVAR_GAMEDLL | FCVAR_UNLOGGED );
+ConVar mp_fragsleft( "mp_fragsleft", "0", FCVAR_GAMEDLL | FCVAR_UNLOGGED );
+#endif
 #endif
 
 
@@ -93,60 +103,62 @@ IVoiceGameMgrHelper *g_pVoiceGameMgrHelper = &g_VoiceGameMgrHelper;
 
 #endif
 
-char *szTeams[]
-{
-	"Unassigned",
-	"Spectator",
-	nullptr,
-	nullptr,
-};
-
 CHL1MPRules::CHL1MPRules()
 {
 #ifndef CLIENT_DLL
 	m_bTeamPlayEnabled = teamplay.GetBool();
 
+	m_bIntermissionButtonHit = false;
+
+	// a map can have everyone on the first team, as with mp_defaultteam
+	char szForceTeam[MAPKEY_MAXLENGTH];
+	m_bMapForcesTeam = MapEntity_ExtractValue( engine->GetMapEntitiesString(), "defaultteam", szForceTeam ) && atoi( szForceTeam ) != 0;
+
+	CUtlVector<const char *> teamNames;
+
+	// these hold the names cut up by strtok, until the teams have copied them
+	char szTeamList[MAPKEY_MAXLENGTH];
+	char szMapTeams[MAPKEY_MAXLENGTH];
+
 	if ( IsTeamplay() )
 	{
-		szTeams[2] = "scientist";
-		szTeams[3] = "hgrunt";
+		Q_strncpy( szTeamList, teamlist.GetString(), sizeof( szTeamList ) );
+		char *pszList = szTeamList;
 
-		if ( !FStrEq( teamlist.GetString(), "" ) && teamoverride.GetBool() )
+		// a map can name its own teams in worldspawn, the first of its entities
+		if ( teamoverride.GetBool() && MapEntity_ExtractValue( engine->GetMapEntitiesString(), "mapteams", szMapTeams ) && szMapTeams[0] )
+			pszList = szMapTeams;
+
+		for ( char *pszName = strtok( pszList, ";" ); pszName != nullptr; pszName = strtok( nullptr, ";" ) )
 		{
-			// don't let strtok chew up the cvar's own string
-			static char szTeamList[256];
-			Q_strncpy( szTeamList, teamlist.GetString(), sizeof( szTeamList ) );
-			char *szTeamName = strtok( szTeamList, ";" );
+			bool bListed = false;
+			for ( int i = 0; i < teamNames.Count(); i++ )
+				bListed = bListed || FStrEq( teamNames[i], pszName );
 
-			for ( int i = 2; i < 4 && szTeamName != nullptr; i++ )
-			{
-				szTeams[i] = szTeamName;
-				szTeamName = strtok( nullptr, ";" );
-			}
+			if ( !bListed && teamNames.Count() < MAX_TEAMS - HL1MP_TEAM_FIRST )
+				teamNames.AddToTail( pszName );
+		}
+
+		// as in Half-Life, without two teams listed every model is a team
+		if ( teamNames.Count() < 2 )
+		{
+			teamNames.RemoveAll();
+
+			for ( int i = 0; i < HL1MPPlayerModelCount(); i++ )
+				teamNames.AddToTail( HL1MPPlayerModelName( i ) );
 		}
 	}
 
 	// ===== CREATE TEAMS =====
-	for ( int i = 0; i < ARRAYSIZE( szTeams ) && szTeams[i] != nullptr; i++ )
-	{
-		CTeam *pTeam = (CTeam *)CreateEntityByName( "team_manager" );
-		pTeam->Init( szTeams[i], i );
-		g_Teams.AddToTail( pTeam );
-	}
+	// deathmatch only has the first two
+	teamNames.AddToHead( "Spectator" );
+	teamNames.AddToHead( "Unassigned" );
 
-	if ( IsTeamplay() )
+	for ( int i = 0; i < teamNames.Count(); i++ )
 	{
-		if ( GetNumberOfTeams() != 4 )
-		{
-			Warning( "Wrong team count (%d)!\n", GetNumberOfTeams() );
-		}
-	}
-	else
-	{
-		if ( GetNumberOfTeams() != 2 )
-		{
-			Warning( "Wrong team count (%d)!\n", GetNumberOfTeams() );
-		}
+		CTeam *pTeam = static_cast<CTeam *>( CreateEntityByName( "team_manager" ) );
+		pTeam->Init( teamNames[i], i );
+		g_Teams.AddToTail( pTeam );
 	}
 
 #endif
@@ -202,8 +214,10 @@ void CHL1MPRules::Think( void )
 
 	if ( g_fGameOver )   // someone else quit the game already
 	{
-		// check to see if we should change levels now
-		if ( m_flIntermissionEndTime < gpGlobals->curtime )
+		// after mp_chattime, someone has to press a button, though not forever
+		const float flLongest = m_flIntermissionEndTime - Clamp( mp_chattime.GetInt(), 1, MAX_INTERMISSION_TIME ) + MAX_INTERMISSION_TIME;
+
+		if ( m_flIntermissionEndTime < gpGlobals->curtime && ( m_bIntermissionButtonHit || flLongest < gpGlobals->curtime ) )
 		{
 			ChangeLevel(); // intermission is over
 		}
@@ -211,8 +225,25 @@ void CHL1MPRules::Think( void )
 		return;
 	}
 
+	// as in Half-Life, a team's score is the total of its players' frags
+	if ( IsTeamplay() )
+	{
+		for ( int i = HL1MP_TEAM_FIRST; i < GetNumberOfTeams(); i++ )
+		{
+			CTeam *pTeam = GetGlobalTeam( i );
+
+			int iScore = 0;
+			for ( int j = 0; j < pTeam->GetNumPlayers(); j++ )
+				iScore += pTeam->GetPlayer( j )->FragCount();
+
+			pTeam->SetScore( iScore );
+		}
+	}
+
 	float flTimeLimit = mp_timelimit.GetFloat() * 60;
 	float flFragLimit = fraglimit.GetFloat();
+
+	UpdateTimeAndFragsLeft( flTimeLimit, (int)flFragLimit );
 
 	if ( flTimeLimit != 0 && gpGlobals->curtime >= flTimeLimit )
 	{
@@ -279,7 +310,8 @@ void CHL1MPRules::GoToIntermission()
 
 	g_fGameOver = true;
 
-	m_flIntermissionEndTime = gpGlobals->curtime + mp_chattime.GetInt();
+	m_flIntermissionEndTime = gpGlobals->curtime + Clamp( mp_chattime.GetInt(), 1, MAX_INTERMISSION_TIME );
+	m_bIntermissionButtonHit = false;
 
 	for ( int i = 0; i < MAX_PLAYERS; i++ )
 	{
@@ -313,13 +345,29 @@ void CHL1MPRules::SetPlayerTeam( CBasePlayer *pPlayer )
 	}
 	else
 	{
-		const char *szTeamName = TeamWithFewestPlayers();
-		pPlayer->ChangeTeam( GetTeamIndex( szTeamName ) );
+		int iTeam = HL1MP_TEAM_FIRST;
+
+		bool bPickedModel = false;
+
+		if ( !IsTeamForced() )
+		{
+			// stay with the team of the model they have picked, if it is one
+			char szModel[32];
+			V_FileBase( engine->GetClientConVarValue( pPlayer->entindex(), "cl_playermodel" ), szModel, sizeof( szModel ) );
+			iTeam = GetTeamIndex( szModel );
+
+			bPickedModel = iTeam > TEAM_SPECTATOR;
+
+			if ( !bPickedModel )
+				iTeam = GetTeamIndex( TeamWithFewestPlayers() );
+		}
+
+		// silently, as the message below says it
+		pPlayer->ChangeTeam( iTeam, false, true );
 		static_cast<CHL1MP_Player *>( pPlayer )->SetPlayerModel();
 
-		char szPrintOut[32];
-		Q_snprintf( szPrintOut, sizeof szPrintOut, "* You are on team %s.", szTeamName );
-		ClientPrint( pPlayer, HUD_PRINTTALK, szPrintOut );
+		// the client treats the message as a format string, so names only go in as parameters
+		ClientPrint( pPlayer, HUD_PRINTTALK, bPickedModel ? "* You are on team '%s'" : "* Assigned to team %s", g_Teams[iTeam]->GetName() );
 	}
 }
 
@@ -328,48 +376,118 @@ void CHL1MPRules::ChangeToTeam( CBasePlayer *pPlayer, int iTeam )
 {
 	if ( pPlayer->IsAlive() )
 	{
+		CHL1MP_Player *pHL1Player = ToHL1MPPlayer( pPlayer );
+		if ( pHL1Player )
+			pHL1Player->GibOnNextDeath();
+
+		// no death notice for this one
+		m_DisableDeathMessages = true;
 		pPlayer->CommitSuicide( false, true );
+		m_DisableDeathMessages = false;
 
 		// give back what the suicide took
 		pPlayer->IncrementFragCount( 1 );
 		pPlayer->IncrementDeathCount( -1 );
 	}
 
-	pPlayer->ChangeTeam( iTeam );
-	ClientPrint( pPlayer, HUD_PRINTTALK, UTIL_VarArgs( "* You are on team %s\n", g_Teams[iTeam]->GetName() ) );
+	pPlayer->ChangeTeam( iTeam, false, true );
+	UTIL_ClientPrintAll( HUD_PRINTTALK, "* %s has changed to team '%s'\n", pPlayer->GetPlayerName(), g_Teams[iTeam]->GetName() );
+}
+
+void CHL1MPRules::UpdateTimeAndFragsLeft( float flTimeLimit, int iFragLimit )
+{
+	const int iTimeLeft = flTimeLimit ? Max( (int)( flTimeLimit - gpGlobals->curtime ), 0 ) : 0;
+	int iFragsLeft = 0;
+
+	if ( iFragLimit )
+	{
+		int iBest = 0;
+
+		if ( IsTeamplay() )
+		{
+			for ( int i = HL1MP_TEAM_FIRST; i < GetNumberOfTeams(); i++ )
+				iBest = Max( iBest, GetGlobalTeam( i )->GetScore() );
+		}
+		else
+		{
+			for ( int i = 1; i <= gpGlobals->maxClients; i++ )
+			{
+				CBasePlayer *pPlayer = UTIL_PlayerByIndex( i );
+				if ( pPlayer )
+					iBest = Max( iBest, pPlayer->FragCount() );
+			}
+		}
+
+		iFragsLeft = Max( iFragLimit - iBest, 0 );
+	}
+
+	if ( mp_timeleft.GetInt() != iTimeLeft )
+		mp_timeleft.SetValue( iTimeLeft );
+
+	if ( mp_fragsleft.GetInt() != iFragsLeft )
+		mp_fragsleft.SetValue( iFragsLeft );
+}
+
+// as in Half-Life, team kills are marked as such
+void CHL1MPRules::DeathNotice( CBasePlayer *pVictim, const CTakeDamageInfo &info )
+{
+	CBasePlayer *pKiller = ToBasePlayer( info.GetAttacker() );
+
+	if ( m_DisableDeathMessages || !pKiller || pKiller == pVictim || PlayerRelationship( pVictim, pKiller ) != GR_TEAMMATE )
+	{
+		BaseClass::DeathNotice( pVictim, info );
+		return;
+	}
+
+	IGameEvent *event = gameeventmanager->CreateEvent( "player_death" );
+	if ( event )
+	{
+		event->SetInt( "userid", pVictim->GetUserID() );
+		event->SetInt( "attacker", pKiller->GetUserID() );
+		event->SetString( "weapon", "teammate" );
+		event->SetInt( "priority", 7 );
+		gameeventmanager->FireEvent( event );
+	}
+}
+
+bool CHL1MPRules::IsTeamForced( void )
+{
+	return m_bMapForcesTeam || defaultteam.GetBool();
+}
+
+void CHL1MPRules::PrintTeamList( CBasePlayer *pPlayer )
+{
+	char szList[192] = "";
+	for ( int i = HL1MP_TEAM_FIRST; i < GetNumberOfTeams(); i++ )
+	{
+		if ( i > HL1MP_TEAM_FIRST )
+			Q_strncat( szList, ";", sizeof( szList ), COPY_ALL_CHARACTERS );
+
+		Q_strncat( szList, g_Teams[i]->GetName(), sizeof( szList ), COPY_ALL_CHARACTERS );
+	}
+
+	ClientPrint( pPlayer, HUD_PRINTTALK, "* Server limits teams to '%s'\n", szList );
 }
 
 const char* CHL1MPRules::TeamWithFewestPlayers()
 {
-	const char* szTeamName;
+	CTeam *pFewest = GetGlobalTeam( HL1MP_TEAM_FIRST );
 
-	CTeam *pTeam1 = GetGlobalTeam( 2 );
-	CTeam *pTeam2 = GetGlobalTeam( 3 );
-
-	int iPlr1 = pTeam1->GetNumPlayers();
-	int iPlr2 = pTeam2->GetNumPlayers();
-
-	if ( iPlr1 == iPlr2 )
+	// the first listed of any that are tied
+	for ( int i = HL1MP_TEAM_FIRST + 1; i < GetNumberOfTeams(); i++ )
 	{
-		if ( RandomInt( 0, 1 ) == 0 )
-			szTeamName = pTeam1->GetName();
-		else
-			szTeamName = pTeam2->GetName();
-	}
-	else
-	{
-		if ( iPlr1 > iPlr2 )
-			szTeamName = pTeam2->GetName();
-		else
-			szTeamName = pTeam1->GetName();
+		CTeam *pTeam = GetGlobalTeam( i );
+
+		if ( pTeam->GetNumPlayers() < pFewest->GetNumPlayers() )
+			pFewest = pTeam;
 	}
 
-	return szTeamName;
+	return pFewest->GetName();
 }
 
 int CHL1MPRules::GetTeamIndex( const char *pName )
 {
-	if ( pName && pName != nullptr )
+	if ( pName )
 	{
 		for ( int i = 0; i < GetNumberOfTeams(); i++ )
 		{

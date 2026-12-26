@@ -23,7 +23,6 @@
 #include "ai_speech.h"
 #include "ai_basenpc.h"
 #include "ai_behavior.h"
-#include "ai_behavior_follow.h"
 #include "ai_node.h"
 #include "ai_hull.h"
 #include "ai_hint.h"
@@ -35,7 +34,6 @@
 #include "activitylist.h"
 #include "IEffects.h"
 #include "ammodef.h"
-#include "ai_behavior_follow.h"
 #include "AI_Criteria.h"
 #include "SoundEmitterSystem/isoundemittersystembase.h"
 
@@ -60,6 +58,7 @@ class CHL1NPCTalker : public CNPCSimpleTalker
 public:
 	CHL1NPCTalker( void )
 	{
+		m_flNextUseSpeakRoll = 0.0f;
 	}
 
 	virtual void Precache();
@@ -67,6 +66,10 @@ public:
 	void	StartTask( const Task_t *pTask );
 	void	RunTask( const Task_t *pTask );
 	int		SelectSchedule ( void );
+	void	PrescheduleThink( void );
+
+	// HL2's follow behavior is not used, following works as in Half-Life
+	bool	CreateBehaviors( void ) { return CAI_PlayerAlly::CreateBehaviors(); }
 	bool	HandleInteraction(int interactionType, void *data, CBaseCombatCharacter* sourceEnt);
 	bool	ShouldGib( const CTakeDamageInfo &info );
 
@@ -80,7 +83,10 @@ public:
 	void	TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator );
 
 	void			StartFollowing( CBaseEntity *pLeader );
-	void			StopFollowing( void );
+	void			StopFollowing( void ) { StopFollowing( true ); }
+	void			StopFollowing( bool bClearSchedule );
+	bool			CanFollow( void );
+	CBaseEntity		*GetFollowTarget( void );
 	int				PlayScriptedSentence( const char *pszSentence, float delay, float volume, soundlevel_t soundlevel, bool bConcurrent, CBaseEntity *pListener );
 
 	
@@ -111,20 +117,26 @@ protected:
 	virtual void 	FollowerUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
 	int FIdleSpeak ( void );
 	void LimitHL1Followers( CBaseEntity *pPlayer, int maxFollowers );
+	bool MoveToFollowTarget( Activity activity, float flRange );
+	void RunMoveToTargetRange( float flRange, Activity walkActivity, Activity runActivity );
 
 private:
 	virtual void	DeclineFollowing( void ) {}
+	CBaseEntity		*GetPlayerToFace( void );
 
 	virtual int		SelectDeadSchedule( void );
 	
 public:
 
 	bool	m_bInBarnacleMouth;
+	float	m_flNextUseSpeakRoll;
 
 
 	enum
 	{
 		SCHED_HL1TALKER_FOLLOW_MOVE_AWAY = BaseClass::NEXT_SCHEDULE,
+		SCHED_HL1TALKER_MOVE_AWAY,
+		SCHED_HL1TALKER_MOVE_AWAY_FAIL,
 		SCHED_HL1TALKER_IDLE_SPEAK_WAIT,
 		SCHED_HL1TALKER_BARNACLE_HIT,
 		SCHED_HL1TALKER_BARNACLE_PULL,
@@ -137,6 +149,7 @@ public:
 	enum
 	{
 		TASK_HL1TALKER_FOLLOW_WALK_PATH_FOR_UNITS = BaseClass::NEXT_TASK,
+		TASK_HL1TALKER_CANT_FOLLOW,
 
 		NEXT_TASK,
 	};

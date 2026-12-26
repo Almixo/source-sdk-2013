@@ -858,13 +858,8 @@ int CNPC_AlienGrunt::TranslateSchedule( int scheduleType )
 		break;
 	
 	case SCHED_RANGE_ATTACK1:
-		if ( HasCondition( COND_SEE_ENEMY ) )
-		{
-			return SCHED_AGRUNT_RANGE_ATTACK;
-		}
-		// attack an unseen enemy
-		return SCHED_AGRUNT_HIDDEN_RANGE_ATTACK;
-		break;
+		// as in Half-Life, hornets find an unseen enemy on their own
+		return SCHED_AGRUNT_RANGE_ATTACK;
 
 	case SCHED_STANDOFF:
 		return SCHED_AGRUNT_STANDOFF;

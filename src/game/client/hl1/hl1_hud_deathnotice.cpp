@@ -37,6 +37,7 @@ struct DeathNoticeItem
 	int			iSuicide;
 	float		flDisplayTime;
 	bool		bHeadshot;
+	bool		bTeamKill;
 };
 
 //-----------------------------------------------------------------------------
@@ -214,6 +215,8 @@ void CHudDeathNotice::Paint()
 			}
 
 			SetColorForNoticePlayer( iKillerTeam );
+			if ( m_DeathNotices[i].bTeamKill )
+				surface()->DrawSetTextColor( Color( 10, 240, 10, 255 ) );	// Half-Life's sickly green
 
 			// Draw killer's name
 			surface()->DrawSetTextPos( x, y );
@@ -234,6 +237,8 @@ void CHudDeathNotice::Paint()
 		x += iconWide;		
 
 		SetColorForNoticePlayer( iVictimTeam );
+		if ( m_DeathNotices[i].bTeamKill )
+			surface()->DrawSetTextColor( Color( 10, 240, 10, 255 ) );
 
 		// Draw victims name
 		surface()->DrawSetTextPos( x, y );
@@ -316,6 +321,7 @@ void CHudDeathNotice::FireGameEvent( IGameEvent * event )
 	Q_strncpy( deathMsg.Victim.szName, victim_name, MAX_PLAYER_NAME_LENGTH );
 	deathMsg.flDisplayTime = gpGlobals->curtime + hud_deathnotice_time.GetFloat();
 	deathMsg.iSuicide = ( !killer || killer == victim );
+	deathMsg.bTeamKill = FStrEq( killedwith, "teammate" );
 
 	// Try and find the death identifier in the icon list
 	deathMsg.iconDeath = gHUD.GetIcon( fullkilledwith );
@@ -343,11 +349,15 @@ void CHudDeathNotice::FireGameEvent( IGameEvent * event )
 			Q_snprintf( sDeathMsg, sizeof( sDeathMsg ), "%s suicided.\n", deathMsg.Victim.szName );
 		}
 	}
+	else if ( deathMsg.bTeamKill )
+	{
+		Q_snprintf( sDeathMsg, sizeof( sDeathMsg ), "%s killed his teammate %s\n", deathMsg.Killer.szName, deathMsg.Victim.szName );
+	}
 	else
 	{
 		Q_snprintf( sDeathMsg, sizeof( sDeathMsg ), "%s killed %s", deathMsg.Killer.szName, deathMsg.Victim.szName );
 
-		if ( fullkilledwith && *fullkilledwith && (*fullkilledwith > 13 ) )
+		if ( *fullkilledwith )
 		{
 			Q_strncat( sDeathMsg, VarArgs( " with %s.\n", fullkilledwith+6 ), sizeof( sDeathMsg ), COPY_ALL_CHARACTERS );
 		}

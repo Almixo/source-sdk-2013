@@ -8,9 +8,16 @@
 #include "cbase.h"
 #include "hl1mp_player.h"
 #include "hl1mp_gamerules.h"
+#include "game.h"
 #include "hl1mp_basecombatweapon_shared.h"
 #include "team.h"
 #include "ammodef.h"
+#include "effect_dispatch_data.h"
+#include "te_effect_dispatch.h"
+#include "usercmd.h"
+#include "in_buttons.h"
+
+extern bool g_fGameOver;
 
 // -------------------------------------------------------------------------------- //
 // Player animation event. Sent to the client when a player fires, jumps, reloads, etc..
@@ -151,8 +158,9 @@ CHL1MP_Player::CHL1MP_Player()
 
 	m_angEyeAngles.Init();
 
+	m_nLastCmdButtons = 0;
 	m_flNextModelChangeTime = 0;
-	m_flNextTeamChangeTime = 0;
+	m_bGibOnDeath = false;
 	m_iSpawnInterpCounter = 0;
 	m_flDeathTime = 0;
 
@@ -277,7 +285,22 @@ void CHL1MP_Player::Event_Killed( const CTakeDamageInfo &info )
 {
 	// Note: since we're dead, it won't draw us on the client, but we don't set EF_NODRAW
 	// because we still want to transmit to the clients in our PVS.
-	CreateRagdollEntity();
+	// as in Half-Life, gib on enough overkill, or when the damage says to
+	const int iType = info.GetDamageType();
+	const bool bGib = m_bGibOnDeath ||
+		( !( iType & ( DMG_NEVERGIB | DMG_DISSOLVE ) ) && ( ( iType & DMG_ALWAYSGIB ) || m_iHealth < GIB_HEALTH_VALUE ) );
+
+	// gibs take the place of the body
+	if ( bGib )
+	{
+		m_bGibOnDeath = false;
+		m_hRagdoll = nullptr;
+		GibPlayer();
+	}
+	else
+	{
+		CreateRagdollEntity();
+	}
 
 	DetonateSatchelCharges();
 	PackDeadPlayerItems();
@@ -297,6 +320,33 @@ void CHL1MP_Player::Event_Killed( const CTakeDamageInfo &info )
 	m_lifeState = LIFE_DEAD;
 
 	RemoveEffects( EF_NODRAW );	// still draw player body
+}
+
+// the frozen players' buttons are cleared further down, so look at them here
+void CHL1MP_Player::PlayerRunCommand( CUserCmd *ucmd, IMoveHelper *moveHelper )
+{
+	const int nPressed = ucmd->buttons & ~m_nLastCmdButtons;
+	m_nLastCmdButtons = ucmd->buttons;
+
+	if ( g_fGameOver && ( nPressed & ( IN_DUCK | IN_ATTACK | IN_ATTACK2 | IN_USE | IN_JUMP ) ) )
+		HL1MPRules()->m_bIntermissionButtonHit = true;
+
+	BaseClass::PlayerRunCommand( ucmd, moveHelper );
+}
+
+// as in Half-Life: a splat, the skull and bits of body
+void CHL1MP_Player::GibPlayer( void )
+{
+	EmitSound( "Player.Gib" );
+
+	CEffectData data;
+	data.m_vOrigin = WorldSpaceCenter();
+	data.m_vNormal = Vector( 0, 0, 1 );
+	data.m_flScale = 1.0f;
+	data.m_nMaterial = 1;		// human gibs, see hl1_fx_gibs.cpp
+	data.m_nColor = BLOOD_COLOR_RED;
+	data.m_nHitBox = 60;		// how hard the gibs are thrown
+	DispatchEffect( "HL1Gib", data );
 }
 
 void CHL1MP_Player::PackDeadPlayerItems( void )
@@ -450,7 +500,7 @@ static const char *s_pszPlayerModels[] =
 };
 
 #define DEFAULT_PLAYER_MODEL "gordon"
-#define MODEL_CHANGE_INTERVAL 5.0f
+#define MODEL_CHANGE_INTERVAL 1.0f
 
 // the listed name matching this one, which may also be a whole path; or nullptr
 static const char *FindPlayerModel( const char *pszName )
@@ -473,10 +523,23 @@ static const char *PlayerModelPath( const char *pszName )
 	return UTIL_VarArgs( "models/player/mp/%s/%s.mdl", pszName, pszName );
 }
 
+int HL1MPPlayerModelCount( void )
+{
+	return ARRAYSIZE( s_pszPlayerModels );
+}
+
+const char *HL1MPPlayerModelName( int iModel )
+{
+	return s_pszPlayerModels[iModel];
+}
+
 void PrecacheHL1PlayerModels()
 {
 	for ( int i = 0; i < ARRAYSIZE( s_pszPlayerModels ); i++ )
 		CBaseEntity::PrecacheModel( PlayerModelPath( s_pszPlayerModels[i] ) );
+
+	CBaseEntity::PrecacheModel( "models/gibs/hgibs.mdl" );
+	CBaseEntity::PrecacheScriptSound( "Player.Gib" );
 }
 
 // sets the player's cvar to match what they are really using
@@ -517,6 +580,15 @@ void CHL1MP_Player::ModelSettingChanged( void )
 	if ( FStrEq( szRequest, szCurrent ) )
 		return;
 
+	// short enough to go unnoticed, but stops a script from flooding everyone with team changes
+	if ( m_flNextModelChangeTime > gpGlobals->curtime )
+	{
+		SetModelCvar( szCurrent );
+		return;
+	}
+
+	m_flNextModelChangeTime = gpGlobals->curtime + MODEL_CHANGE_INTERVAL;
+
 	if ( HL1MPRules()->IsTeamplay() )
 	{
 		RequestTeam( szRequest, szCurrent );
@@ -526,38 +598,36 @@ void CHL1MP_Player::ModelSettingChanged( void )
 	const char *pszName = FindPlayerModel( szRequest );
 	if ( !pszName )
 	{
-		ClientPrint( this, HUD_PRINTTALK, UTIL_VarArgs( "* There is no player model \"%s\"\n", szRequest ) );
+		ClientPrint( this, HUD_PRINTTALK, "* There is no player model \"%s\"\n", szRequest );
 		SetModelCvar( szCurrent );
 		return;
 	}
 
-	if ( m_flNextModelChangeTime > gpGlobals->curtime )
-	{
-		ClientPrint( this, HUD_PRINTTALK, UTIL_VarArgs( "* Please wait %d more seconds before changing model\n",
-			Ceil2Int( m_flNextModelChangeTime - gpGlobals->curtime ) ) );
-		SetModelCvar( szCurrent );
-		return;
-	}
-
-	m_flNextModelChangeTime = gpGlobals->curtime + MODEL_CHANGE_INTERVAL;
 	SetPlayerModel();
 }
 
 // choosing another team's model is how a player changes team, as in Half-Life
 void CHL1MP_Player::RequestTeam( const char *pszTeam, const char *pszCurrentModel )
 {
+	if ( HL1MPRules()->IsTeamForced() )
+	{
+		ClientPrint( this, HUD_PRINTTALK, "* Not allowed to change teams in this game!\n" );
+		SetModelCvar( pszCurrentModel );
+		return;
+	}
+
 	const int iTeam = HL1MPRules()->GetTeamIndex( pszTeam );
 
-	if ( iTeam <= TEAM_SPECTATOR || m_flNextTeamChangeTime > gpGlobals->curtime )
+	if ( iTeam <= TEAM_SPECTATOR )
 	{
-		ClientPrint( this, HUD_PRINTTALK, UTIL_VarArgs( "* Can't change team to \"%s\"\n", pszTeam ) );
+		ClientPrint( this, HUD_PRINTTALK, "* Can't change team to '%s'\n", pszTeam );
+		HL1MPRules()->PrintTeamList( this );
 		SetModelCvar( pszCurrentModel );
 		return;
 	}
 
 	if ( iTeam != GetTeamNumber() )
 	{
-		m_flNextTeamChangeTime = gpGlobals->curtime + MODEL_CHANGE_INTERVAL;
 		HL1MPRules()->ChangeToTeam( this, iTeam );
 	}
 

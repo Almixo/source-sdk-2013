@@ -18,7 +18,6 @@
 
 using namespace vgui;
 
-#define TEAM_MAXCOUNT			5
 
 // id's of sections used in the scoreboard
 enum EScoreboardSections
@@ -148,7 +147,7 @@ if ( g_PR == NULL )
 	}
 
 	// update the team sections in the scoreboard
-	for ( int i = TEAM_UNASSIGNED; i < TEAM_MAXCOUNT; i++ )
+	for ( int i = TEAM_UNASSIGNED; i < GetNumberOfTeams(); i++ )
 	{
 		wchar_t *teamName = NULL;
 		int sectionID = 0;
@@ -268,7 +267,9 @@ void CHL1MPClientScoreBoardDialog::AddSection(int teamType, int teamNumber)
 				m_pPlayerList->SetSectionFgColor(sectionID, GameResources()->GetTeamColor(teamNumber));
 		}
 
-		m_pPlayerList->SetSectionAlwaysVisible(sectionID);
+		// as in Half-Life, only teams somebody is on are listed
+		if ( !HL1MPRules()->IsTeamplay() )
+			m_pPlayerList->SetSectionAlwaysVisible(sectionID);
 	}
 	else if (teamType == TYPE_SPECTATORS)
 	{

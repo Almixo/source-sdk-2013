@@ -30,9 +30,11 @@ public:
 
 	void Spawn( void );
 	void PostThink( void );
+	void PlayerRunCommand( CUserCmd *ucmd, IMoveHelper *moveHelper );
 	void Event_Killed( const CTakeDamageInfo &info );
 	void DetonateSatchelCharges( void );
 	void PackDeadPlayerItems( );
+	void GibOnNextDeath( void ) { m_bGibOnDeath = true; }
 	void FireBullets( const FireBulletsInfo_t &info );
 	void GiveDefaultItems( );
 
@@ -59,11 +61,13 @@ private:
 	CNetworkQAngle( m_angEyeAngles );
 
 	IHL1MPPlayerAnimState*		m_PlayerAnimState;
+	int							m_nLastCmdButtons;
 	float						m_flNextModelChangeTime;
-	float						m_flNextTeamChangeTime;
+	bool						m_bGibOnDeath;
 
 	void SetModelCvar( const char *pszName );
 	void RequestTeam( const char *pszTeam, const char *pszCurrentModel );
+	void GibPlayer( void );
 };
 
 inline CHL1MP_Player *ToHL1MPPlayer( CBaseEntity *pEntity )

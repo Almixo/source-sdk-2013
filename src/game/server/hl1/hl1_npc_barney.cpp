@@ -584,6 +584,15 @@ int CNPC_Barney::SelectSchedule( void )
 	if ( m_NPCState == NPC_STATE_PRONE )
 		return BaseClass::SelectSchedule();
 
+	// grenades come before anything else, drawing the gun included
+	if ( HasCondition( COND_HEAR_DANGER ) )
+	{
+		CSound *pSound = GetBestSound();
+
+		if ( pSound && pSound->IsSoundType( SOUND_DANGER ) )
+			return SCHED_TAKE_COVER_FROM_BEST_SOUND;
+	}
+
 	if ( m_NPCState == NPC_STATE_COMBAT || GetEnemy() != NULL )
 	{
 		// Priority action!
@@ -591,25 +600,6 @@ int CNPC_Barney::SelectSchedule( void )
 			return SCHED_ARM_WEAPON;
 	}
 
-	if ( GetFollowTarget() == NULL )
-	{
-		if ( HasCondition( COND_PLAYER_PUSHING ) && !(GetSpawnFlags() & SF_NPC_PREDISASTER ) )	// Player wants me to move
-			return SCHED_HL1TALKER_FOLLOW_MOVE_AWAY;
-	}
-
-	if ( BehaviorSelectSchedule() )
-		return BaseClass::SelectSchedule();
-
-	if ( HasCondition( COND_HEAR_DANGER ) )
-	{
-		CSound *pSound;
-		pSound = GetBestSound();
-
-		ASSERT( pSound != NULL );
-
-		if ( pSound && pSound->IsSoundType( SOUND_DANGER ) )
-			return SCHED_TAKE_COVER_FROM_BEST_SOUND;
-	}
 	if ( HasCondition( COND_ENEMY_DEAD ) && IsOkToSpeak() )
 	{
 		Speak( BA_KILL );
@@ -655,21 +645,6 @@ int CNPC_Barney::SelectSchedule( void )
 			return SCHED_SMALL_FLINCH;
 		}
 
-		if ( GetEnemy() == NULL && GetFollowTarget() )
-		{
-			if ( !GetFollowTarget()->IsAlive() )
-			{
-				// UNDONE: Comment about the recently dead player here?
-				StopFollowing();
-				break;
-			}
-			else
-			{
-
-				return SCHED_TARGET_FACE;
-			}
-		}
-
 		// try to say something about smells
 		TrySmellTalk();
 		break;
@@ -707,8 +682,6 @@ AI_BEGIN_CUSTOM_NPC( monster_barney, CNPC_Barney )
 		SCHED_BARNEY_FOLLOW,
 	
 		"	Tasks"
-//		"		TASK_SET_FAIL_SCHEDULE			SCHEDULE:SCHED_BARNEY_STOP_FOLLOWING"
-		"		TASK_GET_PATH_TO_TARGET			0"
 		"		TASK_MOVE_TO_TARGET_RANGE		128"
 		"		TASK_SET_SCHEDULE				SCHEDULE:SCHED_TARGET_FACE"
 		"	"
@@ -749,7 +722,7 @@ AI_BEGIN_CUSTOM_NPC( monster_barney, CNPC_Barney )
 		"		TASK_SET_SCHEDULE			SCHEDULE:SCHED_BARNEY_FOLLOW"
 		"	"
 		"	Interrupts"
-		"		COND_GIVE_WAY"
+		"		COND_PLAYER_PUSHING"
 		"		COND_NEW_ENEMY"
 		"		COND_LIGHT_DAMAGE"
 		"		COND_HEAVY_DAMAGE"
@@ -776,7 +749,9 @@ AI_BEGIN_CUSTOM_NPC( monster_barney, CNPC_Barney )
 		"		COND_HEAVY_DAMAGE"
 		"		COND_PROVOKED"
 		"		COND_HEAR_COMBAT"
+		"		COND_HEAR_DANGER"
 		"		COND_SMELL"
+		"		COND_PLAYER_PUSHING"
 	)
 		
 AI_END_CUSTOM_NPC()

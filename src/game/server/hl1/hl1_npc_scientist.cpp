@@ -32,7 +32,6 @@
 #include	"animation.h"
 #include	"engine/IEngineSound.h"
 #include	"ai_navigator.h"
-#include	"ai_behavior_follow.h"
 #include	"AI_Criteria.h"
 #include	"SoundEmitterSystem/isoundemittersystembase.h"
 
@@ -328,13 +327,17 @@ void CNPC_Scientist::StartTask( const Task_t *pTask )
 
 	case TASK_MOVE_TO_TARGET_RANGE_SCARED:
 		{
-			if ( GetTarget() == NULL)
+			if ( GetTarget() == NULL )
 			{
-				TaskFail(FAIL_NO_TARGET);
+				TaskFail( FAIL_NO_TARGET );
 			}
-			else if ( (GetTarget()->GetAbsOrigin() - GetAbsOrigin()).Length() < 1 )
+			else if ( (GetTarget()->GetAbsOrigin() - GetAbsOrigin()).Length2D() < pTask->flTaskData )
 			{
 				TaskComplete();
+			}
+			else if ( !MoveToFollowTarget( ACT_WALK_SCARED, pTask->flTaskData ) )
+			{
+				TaskFail( FAIL_NO_ROUTE );
 			}
 		}
 		break;
@@ -358,46 +361,16 @@ void CNPC_Scientist::RunTask( const Task_t *pTask )
 
 	case TASK_MOVE_TO_TARGET_RANGE_SCARED:
 		{
-			float distance;
-
 			if ( random->RandomInt(0,63) < 8 )
 				Scream();
 
 			if ( GetEnemy() == NULL )
 			{
-				TaskFail(FAIL_NO_ENEMY);
-			}
-			else if ( GetTarget() == NULL )
-			{
-				TaskFail(FAIL_NO_TARGET);
+				TaskFail( FAIL_NO_ENEMY );
 			}
 			else
 			{
-				distance = ( GetNavigator()->GetPath()->ActualGoalPosition() - GetAbsOrigin() ).Length2D();
-				// Re-evaluate when you think your finished, or the target has moved too far
-				if ( (distance < pTask->flTaskData) || (GetNavigator()->GetPath()->ActualGoalPosition() - GetTarget()->GetAbsOrigin()).Length() > pTask->flTaskData * 0.5 )
-				{
-					GetNavigator()->GetPath()->ResetGoalPosition(GetTarget()->GetAbsOrigin());
-					distance = ( GetNavigator()->GetPath()->ActualGoalPosition() - GetAbsOrigin() ).Length2D();
-//					GetNavigator()->GetPath()->Find();
-					GetNavigator()->SetGoal( GOALTYPE_TARGETENT );
-				}
-
-				// Set the appropriate activity based on an overlapping range
-				// overlap the range to prevent oscillation
-				// BUGBUG: this is checking linear distance (ie. through walls) and not path distance or even visibility
-				if ( distance < pTask->flTaskData )
-				{
-					TaskComplete();
-					GetNavigator()->GetPath()->Clear();		// Stop moving
-				}
-				else
-				{
-					if ( distance < 190 && GetNavigator()->GetMovementActivity() != ACT_WALK_SCARED )
-						GetNavigator()->SetMovementActivity( ACT_WALK_SCARED );
-					else if ( distance >= 270 && GetNavigator()->GetMovementActivity() != ACT_RUN_SCARED )
-						GetNavigator()->SetMovementActivity( ACT_RUN_SCARED );
-				}
+				RunMoveToTargetRange( pTask->flTaskData, ACT_WALK_SCARED, ACT_RUN_SCARED );
 			}
 		}
 		break;
@@ -512,7 +485,7 @@ int CNPC_Scientist::TranslateSchedule( int scheduleType )
 			baseType = BaseClass::TranslateSchedule( scheduleType );
 
 			if (baseType == SCHED_IDLE_STAND)
-				return SCHED_TARGET_FACE;	// override this for different target face behavior
+				return SCHED_SCI_FACETARGET;	// override this for different target face behavior
 			else
 				return baseType;
 		}
@@ -539,30 +512,6 @@ int CNPC_Scientist::TranslateSchedule( int scheduleType )
 	return BaseClass::TranslateSchedule( scheduleType );
 }
 
-Activity CNPC_Scientist::NPC_TranslateActivity( Activity newActivity )
-{
-	if ( GetFollowTarget() && GetEnemy() )
-	{
-		CBaseEntity *pEnemy = GetEnemy();
-
-		int relationship = D_NU;
-
-		// Nothing scary, just me and the player
-		if ( pEnemy != NULL )
-			 relationship = IRelationType( pEnemy );
-
-		if ( relationship == D_HT || relationship == D_FR )
-		{
-			if ( newActivity == ACT_WALK )
-				 return ACT_WALK_SCARED;
-			else if ( newActivity == ACT_RUN )
-				 return ACT_RUN_SCARED;
-		}
-	}
-
-	return BaseClass::NPC_TranslateActivity( newActivity );
-}
-
 int CNPC_Scientist::SelectSchedule( void )
 {
 	if( m_NPCState == NPC_STATE_PRONE )
@@ -571,53 +520,17 @@ int CNPC_Scientist::SelectSchedule( void )
 		return BaseClass::SelectSchedule();
 	}
 
-	// so we don't keep calling through the EHANDLE stuff
-	CBaseEntity *pEnemy = GetEnemy();
-
-	if ( GetFollowTarget() )
+	// grenades come before anything else
+	if ( HasCondition( COND_HEAR_DANGER ) )
 	{
-		// so we don't keep calling through the EHANDLE stuff
-		CBaseEntity *pEnemy = GetEnemy();
+		CSound *pSound = GetBestSound();
 
-		int relationship = D_NU;
-
-		// Nothing scary, just me and the player
-		if ( pEnemy != NULL )
-			 relationship = IRelationType( pEnemy );
-
-		if ( relationship != D_HT && relationship != D_FR )
-		{
-			// If I'm already close enough to my target
-			if ( TargetDistance() <= 128 )
-			{
-				if ( CanHeal() )	// Heal opportunistically
-				{
-					SetTarget( GetFollowTarget() );
-					return SCHED_SCI_HEAL;
-				}
-			}
-		}
-	}
-	else if ( HasCondition( COND_PLAYER_PUSHING ) && !(GetSpawnFlags() & SF_NPC_PREDISASTER ) )
-	{		// Player wants me to move
-			return SCHED_HL1TALKER_FOLLOW_MOVE_AWAY;
-	}
-
-	if ( BehaviorSelectSchedule() )
-	{
-		return BaseClass::SelectSchedule();
-	}
-
-	
-	
-	if ( HasCondition( COND_HEAR_DANGER ) && m_NPCState != NPC_STATE_PRONE )
-	{
-		CSound *pSound;
-		pSound = GetBestSound();
-
-		if ( pSound && pSound->IsSoundType(SOUND_DANGER) )
+		if ( pSound && pSound->IsSoundType( SOUND_DANGER ) )
 			return SCHED_TAKE_COVER_FROM_BEST_SOUND;
 	}
+
+	// so we don't keep calling through the EHANDLE stuff
+	CBaseEntity *pEnemy = GetEnemy();
 
 	switch( m_NPCState )
 	{
@@ -663,33 +576,31 @@ int CNPC_Scientist::SelectSchedule( void )
 		
 		if ( GetFollowTarget() )
 		{
-			if ( !GetFollowTarget()->IsAlive() )
-			{
-				// UNDONE: Comment about the recently dead player here?
-				StopFollowing();
-				break;
-			}
-			
-			int relationship = D_NU;
-
 			// Nothing scary, just me and the player
-			if ( pEnemy != NULL )
-				 relationship = IRelationType( pEnemy );
-			
-			if ( relationship != D_HT )
+			if ( !pEnemy || !IsHatedOrDisliked( pEnemy ) )
 			{
+				// If I'm already close enough to my target
+				if ( TargetDistance() <= 128 )
+				{
+					if ( CanHeal() )	// Heal opportunistically
+						return SCHED_SCI_HEAL;
+
+					if ( HasCondition( COND_PLAYER_PUSHING ) )	// Player wants me to move
+						return SCHED_HL1TALKER_FOLLOW_MOVE_AWAY;
+				}
+
 				return SCHED_TARGET_FACE;	// Just face and follow.
 			}
 			else	// UNDONE: When afraid, scientist won't move out of your way.  Keep This?  If not, write move away scared
 			{
-				// the fear and scared-follow schedules act on the target entity
-				SetTarget( GetFollowTarget() );
-
 				if ( HasCondition( COND_NEW_ENEMY ) ) // I just saw something new and scary, react
 					return SCHED_SCI_FEAR;					// React to something scary
 				return SCHED_SCI_FACETARGETSCARED;	// face and follow, but I'm scared!
 			}
 		}
+
+		if ( HasCondition( COND_PLAYER_PUSHING ) )	// Player wants me to move
+			return SCHED_HL1TALKER_MOVE_AWAY;
 
 		// try to say something about smells
 		TrySmellTalk();
@@ -723,8 +634,8 @@ NPC_STATE CNPC_Scientist::SelectIdealState ( void )
 		{
 			if ( GetFollowTarget() && GetEnemy() )
 			{
-				int relationship = IRelationType( GetEnemy() );
-				if ( relationship != D_FR || relationship != D_HT && ( !HasCondition( COND_LIGHT_DAMAGE  ) || !HasCondition( COND_HEAVY_DAMAGE ) ) )
+				if ( IRelationType( GetEnemy() ) != D_FR || IsHatedOrDisliked( GetEnemy() ) ||
+					 ( !HasCondition( COND_LIGHT_DAMAGE ) && !HasCondition( COND_HEAVY_DAMAGE ) ) )
 				{
 					// Don't go to combat if you're following the player
 					return NPC_STATE_ALERT;
@@ -737,6 +648,11 @@ NPC_STATE CNPC_Scientist::SelectIdealState ( void )
 			// Stop following if you take damage
 			if ( GetFollowTarget() )
 				 StopFollowing();
+		}
+		else if ( GetFollowTarget() && GetEnemy() && !HasCondition( COND_SEE_ENEMY ) )
+		{
+			// an enemy out of sight is no reason to go to combat
+			return NPC_STATE_ALERT;
 		}
 		break;
 
@@ -769,6 +685,15 @@ NPC_STATE CNPC_Scientist::SelectIdealState ( void )
 	}
 
 	return BaseClass::SelectIdealState();
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Half-Life's R_HT and R_DL. Headcrabs are only disliked there, but
+//			are D_FR in this relationship table.
+//-----------------------------------------------------------------------------
+bool CNPC_Scientist::IsHatedOrDisliked( CBaseEntity *pEnemy )
+{
+	return IRelationType( pEnemy ) == D_HT || pEnemy->Classify() == CLASS_ALIEN_PREY;
 }
 
 int CNPC_Scientist::FriendNumber( int arrayNumber )
@@ -1112,9 +1037,8 @@ AI_BEGIN_CUSTOM_NPC( monster_scientist, CNPC_Scientist )
 		SCHED_SCI_HEAL,
 
 		"	Tasks"
-		"		TASK_GET_PATH_TO_TARGET				0"
 		"		TASK_MOVE_TO_TARGET_RANGE			50"
-		"		TASK_SET_FAIL_SCHEDULE				SCHEDULE:SCHED_SCI_FOLLOWTARGET"
+		"		TASK_SET_FAIL_SCHEDULE				SCHEDULE:SCHED_TARGET_CHASE"
 		"		TASK_FACE_IDEAL						0"
 		"		TASK_SAY_HEAL						0"
 		"		TASK_PLAY_SEQUENCE_FACE_TARGET		ACTIVITY:ACT_ARM"
@@ -1132,10 +1056,8 @@ AI_BEGIN_CUSTOM_NPC( monster_scientist, CNPC_Scientist )
 		SCHED_SCI_FOLLOWTARGET,
 
 		"	Tasks"
-//		"		TASK_SET_FAIL_SCHEDULE			SCHEDULE:SCHED_SCI_STOPFOLLOWING"
-		"		TASK_GET_PATH_TO_TARGET			0"
+		"		TASK_SET_FAIL_SCHEDULE			SCHEDULE:SCHED_SCI_STOPFOLLOWING"
 		"		TASK_MOVE_TO_TARGET_RANGE		128"
-		"		TASK_SET_SCHEDULE				SCHEDULE:SCHED_TARGET_FACE"	
 		"	"
 		"	Interrupts"
 		"		COND_NEW_ENEMY"
@@ -1148,15 +1070,15 @@ AI_BEGIN_CUSTOM_NPC( monster_scientist, CNPC_Scientist )
 	//=========================================================
 	// > SCHED_SCI_STOPFOLLOWING
 	//=========================================================
-//	DEFINE_SCHEDULE
-//	(
-//		SCHED_SCI_STOPFOLLOWING,
-//
-//		"	Tasks"
-//		"		TASK_TALKER_CANT_FOLLOW			0"
-//		"	"
-//		"	Interrupts"
-//	)
+	DEFINE_SCHEDULE
+	(
+		SCHED_SCI_STOPFOLLOWING,
+
+		"	Tasks"
+		"		TASK_HL1TALKER_CANT_FOLLOW		0"
+		"	"
+		"	Interrupts"
+	)
 
 	//=========================================================
 	// > SCHED_SCI_FACETARGET
@@ -1169,13 +1091,13 @@ AI_BEGIN_CUSTOM_NPC( monster_scientist, CNPC_Scientist )
 		"		TASK_STOP_MOVING			0"
 		"		TASK_FACE_TARGET			0"
 		"		TASK_SET_ACTIVITY			ACTIVITY:ACT_IDLE"
-		"		TASK_SET_SCHEDULE			SCHEDULE:SCHED_SCI_FOLLOWTARGET"
+		"		TASK_SET_SCHEDULE			SCHEDULE:SCHED_TARGET_CHASE"
 		"	"
 		"	Interrupts"
+		"		COND_PLAYER_PUSHING"
 		"		COND_NEW_ENEMY"
 		"		COND_HEAR_DANGER"
 		"		COND_HEAR_COMBAT"
-		"		COND_GIVE_WAY"
 	)
 
 	//=========================================================
@@ -1240,7 +1162,8 @@ AI_BEGIN_CUSTOM_NPC( monster_scientist, CNPC_Scientist )
 		"		COND_SMELL"
 		"		COND_PROVOKED"
 		"		COND_HEAR_COMBAT"
-		"		COND_GIVE_WAY"
+		"		COND_HEAR_DANGER"
+		"		COND_PLAYER_PUSHING"
 	)
 
 	//=========================================================
@@ -1268,8 +1191,7 @@ AI_BEGIN_CUSTOM_NPC( monster_scientist, CNPC_Scientist )
 		SCHED_SCI_FOLLOWSCARED,
 
 		"	Tasks"
-		"		TASK_GET_PATH_TO_TARGET				0"
-		"		TASK_SET_FAIL_SCHEDULE				SCHEDULE:SCHED_SCI_FOLLOWTARGET"	
+		"		TASK_SET_FAIL_SCHEDULE				SCHEDULE:SCHED_TARGET_CHASE"
 		"		TASK_MOVE_TO_TARGET_RANGE_SCARED	128"
 		"	"
 		"	Interrupts"
