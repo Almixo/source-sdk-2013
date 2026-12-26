@@ -14,6 +14,7 @@
 
 #include	"cbase.h"
 #include	"hl1_npc_hgrunt.h"
+#include	"ai_speech.h"
 
 ConVar	sk_hgrunt_health( "sk_hgrunt_health","0");
 ConVar  sk_hgrunt_kick ( "sk_hgrunt_kick", "0" );
@@ -27,6 +28,8 @@ extern ConVar sk_plr_dmg_buckshot;
 #define SF_GRUNT_LEADER	( 1 << 5  )
 
 int g_fGruntQuestion;				// true if an idle grunt asked a question. Cleared when someone answers.
+#define HGRUNT_MAX_SQUAD	5	// Half-Life's squad size limit
+
 static float g_flGruntTalkWaitTime = 0;	// shared by all grunts so they don't talk over each other
 
 #define HGRUNT_GUN_SPREAD 0.08716f
@@ -182,6 +185,7 @@ BEGIN_DATADESC( CNPC_HGrunt )
 	DEFINE_FIELD( m_iLastGrenadeCondition, FIELD_INTEGER ),
 	DEFINE_FIELD( m_fStanding, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_fFirstEncounter, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_bEnemyEluded, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_iClipSize, FIELD_INTEGER ),
 	DEFINE_FIELD( m_voicePitch, FIELD_INTEGER ),
 	DEFINE_FIELD( m_iSentence, FIELD_INTEGER ),
@@ -230,6 +234,7 @@ void CNPC_HGrunt::Spawn()
 	// Innate range attack for kicking
 	CapabilitiesAdd(bits_CAP_INNATE_MELEE_ATTACK1 );
 			
+	m_bEnemyEluded		= false;
 	m_fFirstEncounter	= true;// this is true when the grunt spawns, because he hasn't encountered an enemy yet.
 
 	m_HackedGunPos = Vector ( 0, 0, 55 );
@@ -325,6 +330,9 @@ bool CNPC_HGrunt::FOkToSpeak( void )
 	if ( gpGlobals->curtime <= g_flGruntTalkWaitTime && g_flGruntTalkWaitTime - gpGlobals->curtime <= 2.0f )
 		 return false;
 
+	if ( !g_AIFriendliesTalkSemaphore.IsAvailable( this ) )
+		 return false;
+
 	if ( m_spawnflags & SF_NPC_GAG )
 	{
 		if ( m_NPCState != NPC_STATE_COMBAT )
@@ -334,7 +342,7 @@ bool CNPC_HGrunt::FOkToSpeak( void )
 		}
 	}
 
-	return TRUE;
+	return true;
 }
 
 
@@ -371,6 +379,7 @@ void CNPC_HGrunt::JustSpoke( void )
 {
 	m_flTalkWaitTime = gpGlobals->curtime + RandomFloat( 1.5f, 2.0f );
 	g_flGruntTalkWaitTime = m_flTalkWaitTime;
+	g_AIFriendliesTalkSemaphore.Acquire( m_flTalkWaitTime - gpGlobals->curtime, this );
 	m_iSentence = HGRUNT_SENT_NONE;
 }
 
@@ -382,14 +391,14 @@ void CNPC_HGrunt::PrescheduleThink ( void )
 {
 	BaseClass::PrescheduleThink();
 	
-	if ( m_pSquad && GetEnemy() != NULL )
+	if ( m_pSquad && GetEnemy() )
 	{
-		if ( m_pSquad->GetLeader() == NULL )
+		if ( !m_pSquad->GetLeader() )
 			 return;
 
 		CNPC_HGrunt *pSquadLeader = (CNPC_HGrunt*)m_pSquad->GetLeader()->MyNPCPointer();
 
-		if ( pSquadLeader == NULL )
+		if ( !pSquadLeader )
 			 return; //Paranoid, so making sure it's ok.		
 		
 		if ( HasCondition ( COND_SEE_ENEMY ) )
@@ -402,7 +411,8 @@ void CNPC_HGrunt::PrescheduleThink ( void )
 			if ( gpGlobals->curtime - pSquadLeader->m_flLastEnemySightTime > 5 )
 			{
 				// been a while since we've seen the enemy
-				pSquadLeader->GetEnemies()->MarkAsEluded( GetEnemy() );
+				// only a flag for the "found him" callout; the leader still remembers the enemy
+				pSquadLeader->m_bEnemyEluded = true;
 			}
 		}
 	}
@@ -430,14 +440,14 @@ int CNPC_HGrunt::SquadRecruit( int searchRadius, int maxMembers )
 	// I am my own leader
 	squadCount = 1;
 	
-	CBaseEntity *pEntity = NULL;
+	CBaseEntity *pEntity = nullptr;
 
 	if ( m_SquadName != NULL_STRING )
 	{
 		// I have a netname, so unconditionally recruit everyone else with that name.
 		pEntity = gEntList.FindEntityByClassname( pEntity, "monster_human_grunt" );
 
-		while ( pEntity )
+		while ( pEntity && squadCount < HGRUNT_MAX_SQUAD )
 		{
 			CNPC_HGrunt *pRecruit = (CNPC_HGrunt*)pEntity->MyNPCPointer();
 
@@ -466,7 +476,7 @@ int CNPC_HGrunt::SquadRecruit( int searchRadius, int maxMembers )
 
 		m_SquadName = AllocPooledString( szSquadName );
 
-		while ( ( pEntity = gEntList.FindEntityInSphere( pEntity, GetAbsOrigin(), searchRadius ) ) != NULL )
+		while ( squadCount < HGRUNT_MAX_SQUAD && ( pEntity = gEntList.FindEntityInSphere( pEntity, GetAbsOrigin(), searchRadius ) ) )
 		{
 			if ( !FClassnameIs ( pEntity, "monster_human_grunt" ) )
 				  continue;
@@ -611,7 +621,7 @@ int CNPC_HGrunt::RangeAttack1Conditions ( float flDot, float flDist )
 
 		//NDebugOverlay::Line( GetAbsOrigin() + GetViewOffset(), GetEnemy()->BodyTarget(GetAbsOrigin() + GetViewOffset()), 255, 0, 0, false, 0.1 );
 		// verify that a bullet fired from the gun will hit the enemy before the world.
-		UTIL_TraceLine( GetAbsOrigin() + GetViewOffset(), GetEnemy()->BodyTarget(GetAbsOrigin() + GetViewOffset()), MASK_SHOT, this/*pentIgnore*/, COLLISION_GROUP_NONE, &tr);
+		UTIL_TraceLine( GetAbsOrigin() + GetViewOffset(), GetEnemy()->BodyTarget(GetAbsOrigin() + GetViewOffset()), MASK_BLOCKLOS, this/*pentIgnore*/, COLLISION_GROUP_NONE, &tr);
 
 		if ( tr.fraction == 1.0 || tr.m_pEnt == GetEnemy() )
 		{
@@ -960,7 +970,7 @@ bool CNPC_HGrunt::HandleInteraction(int interactionType, void *data, CBaseCombat
 	{
 		if ( GetFlags() & FL_ONGROUND )
 		{
-			SetGroundEntity( NULL );
+			SetGroundEntity( nullptr );
 		}
 		
 		//Maybe this will break something else.
@@ -1005,13 +1015,7 @@ CBaseEntity *CNPC_HGrunt::Kick( void )
 
 	UTIL_TraceHull( vecStart, vecEnd, Vector(-16,-16,-18), Vector(16,16,18), MASK_SHOT_HULL, this, COLLISION_GROUP_NONE, &tr );
 	
-	if ( tr.m_pEnt )
-	{
-		CBaseEntity *pEntity = tr.m_pEnt;
-		return pEntity;
-	}
-
-	return NULL;
+	return tr.m_pEnt;
 }
 
 Vector CNPC_HGrunt::Weapon_ShootPosition( void )
@@ -1169,7 +1173,7 @@ void CNPC_HGrunt::HandleAnimEvent( animevent_t *pEvent )
 			{
 				// SOUND HERE!
 				Vector forward, up;
-				AngleVectors( GetAbsAngles(), &forward, NULL, &up );
+				AngleVectors( GetAbsAngles(), &forward, nullptr, &up );
 
 				if ( pHurt->GetFlags() & ( FL_NPC | FL_CLIENT ) )
 					 pHurt->ViewPunch( QAngle( 15, 0, 0) );
@@ -1219,7 +1223,7 @@ void CNPC_HGrunt::SetAim( const Vector &aimDir )
 //=========================================================
 void CNPC_HGrunt::Shoot ( void )
 {
-	if ( GetEnemy() == NULL )
+	if ( !GetEnemy() )
 		return;
 	
 	Vector vecShootOrigin = Weapon_ShootPosition();
@@ -1244,7 +1248,7 @@ void CNPC_HGrunt::Shoot ( void )
 //=========================================================
 void CNPC_HGrunt::Shotgun ( void )
 {
-	if ( GetEnemy() == NULL )
+	if ( !GetEnemy() )
 		return;
 
 	Vector vecShootOrigin = Weapon_ShootPosition();
@@ -1530,8 +1534,14 @@ int CNPC_HGrunt::SelectSchedule( void )
 // new enemy
 			if ( HasCondition( COND_NEW_ENEMY) )
 			{
-				if ( m_pSquad )
+				if ( m_pSquad && m_pSquad->NumMembers() > 1 )
 				{
+					CNPC_HGrunt *pSquadLeader = dynamic_cast<CNPC_HGrunt *>( m_pSquad->GetLeader() );
+					if ( pSquadLeader )
+					{
+						pSquadLeader->m_bEnemyEluded = false;
+					}
+
 					if ( !m_pSquad->IsLeader( this ) )
 					{
 						return SCHED_TAKE_COVER_FROM_ENEMY;
@@ -1548,10 +1558,10 @@ int CNPC_HGrunt::SelectSchedule( void )
 						// before he starts pluggin away.
 						if (FOkToSpeak())// && RANDOM_LONG(0,1))
 						{
-							if ((GetEnemy() != NULL) && GetEnemy()->IsPlayer())
+							if ((GetEnemy()) && GetEnemy()->IsPlayer())
 								// player
 								SENTENCEG_PlayRndSz( edict(), "HG_ALERT", HGRUNT_SENTENCE_VOLUME, GRUNT_SNDLVL, 0, m_voicePitch);
-							else if ((GetEnemy() != NULL) &&
+							else if ((GetEnemy()) &&
 									(GetEnemy()->Classify() != CLASS_PLAYER_ALLY) && 
 									(GetEnemy()->Classify() != CLASS_HUMAN_PASSIVE) && 
 									(GetEnemy()->Classify() != CLASS_MACHINE) )
@@ -1589,7 +1599,7 @@ int CNPC_HGrunt::SelectSchedule( void )
 				// 10% chance of flinch.
 				int iPercent = RandomInt(0,99);
 
-				if ( iPercent <= 90 && GetEnemy() != NULL )
+				if ( iPercent <= 90 && GetEnemy() )
 				{
 					// only try to take cover if we actually have an enemy!
 
@@ -1624,16 +1634,17 @@ int CNPC_HGrunt::SelectSchedule( void )
 			{
 				if ( m_pSquad )
 				{
-					if ( m_pSquad->GetLeader() != NULL )
+					if ( m_pSquad->GetLeader() )
 					{
 					
-						CAI_BaseNPC *pSquadLeader = m_pSquad->GetLeader()->MyNPCPointer();
+						CNPC_HGrunt *pSquadLeader = dynamic_cast<CNPC_HGrunt *>( m_pSquad->GetLeader() );
 						
 						// if the enemy has eluded the squad and a squad member has just located the enemy
 						// and the enemy does not see the squad member, issue a call to the squad to waste a 
 						// little time and give the player a chance to turn.
-						if ( pSquadLeader && pSquadLeader->EnemyHasEludedMe() && !HasCondition ( COND_ENEMY_FACING_ME ) )
+						if ( pSquadLeader && pSquadLeader->m_bEnemyEluded && !HasCondition ( COND_ENEMY_FACING_ME ) )
 						{
+							pSquadLeader->m_bEnemyEluded = false;
 							return SCHED_GRUNT_FOUND_ENEMY;
 						}
 					}
@@ -1782,7 +1793,7 @@ int CNPC_HGrunt::TranslateSchedule( int scheduleType )
 		}
 	case SCHED_VICTORY_DANCE:
 		{
-			if ( m_pSquad )
+			if ( m_pSquad && m_pSquad->NumMembers() > 1 )
 			{
 				if ( !m_pSquad->IsLeader( this ) )
 				{
@@ -1810,7 +1821,7 @@ int CNPC_HGrunt::TranslateSchedule( int scheduleType )
 		}
 	case SCHED_FAIL:
 		{
-			if ( GetEnemy() != NULL )
+			if ( GetEnemy() )
 			{
 				// grunt has an enemy, so pick a different default fail schedule most likely to help recover.
 				return SCHED_GRUNT_COMBAT_FAIL;

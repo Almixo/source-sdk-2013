@@ -44,7 +44,7 @@ public:
 	void	HandleAnimEvent( animevent_t *pEvent );
 	int		TranslateSchedule( int scheduleType );
 	int		SelectSchedule();
-	virtual	bool FVisible ( CBaseEntity *pEntity, int traceMask = MASK_BLOCKLOS, CBaseEntity **ppBlocker = NULL );
+	virtual	bool FVisible ( CBaseEntity *pEntity, int traceMask = MASK_BLOCKLOS, CBaseEntity **ppBlocker = nullptr );
 
 	Vector  DoProbe( const Vector &Probe );
 	bool    ProbeZ( const Vector &position, const Vector &probe, float *pFraction);

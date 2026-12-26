@@ -7,24 +7,9 @@
 
 #include "cbase.h"
 #include "beam_shared.h"
-#include "game.h"
-#include "ai_default.h"
-#include "ai_schedule.h"
-#include "ai_hull.h"
-#include "ai_route.h"
 #include "ai_squad.h"
 #include "npcevent.h"
-#include "gib.h"
-//#include "AI_Interactions.h"
-#include "ndebugoverlay.h"
-#include "vstdlib/random.h"
-#include "engine/IEngineSound.h"
 #include "hl1_npc_vortigaunt.h"
-#include "soundent.h"
-#include "player.h"
-#include "IEffects.h"
-#include "basecombatweapon.h"
-#include "SoundEmitterSystem/isoundemittersystembase.h"
 
 //=========================================================
 // Monster's Anim Events Go Here
@@ -84,7 +69,7 @@ void CNPC_Vortigaunt::Spawn()
 	m_flFieldOfView		= VIEW_FIELD_WIDE;
 	m_NPCState			= NPC_STATE_NONE;
 
-	m_iVoicePitch		= random->RandomInt( 85, 110 );
+	m_iVoicePitch		= RandomInt( 85, 110 );
 
 	CapabilitiesClear();
 	CapabilitiesAdd( bits_CAP_MOVE_GROUND );
@@ -169,7 +154,7 @@ void CNPC_Vortigaunt::CallForHelp( char *szClassname, float flDist, CBaseEntity 
 //=========================================================
 void CNPC_Vortigaunt::AlertSound( void )
 {
-	if ( GetEnemy() != NULL )
+	if ( GetEnemy() )
 	{
 		SENTENCEG_PlayRndSz( edict(), "SLV_ALERT", 0.85, SNDLVL_NORM, 0, m_iVoicePitch );
 
@@ -183,7 +168,7 @@ void CNPC_Vortigaunt::AlertSound( void )
 //=========================================================
 void CNPC_Vortigaunt::IdleSound( void )
 {
-	if ( random->RandomInt( 0, 2 ) == 0)
+	if ( RandomInt( 0, 2 ) == 0)
 	  	 SENTENCEG_PlayRndSz( edict(), "SLV_IDLE", 0.85, SNDLVL_NORM, 0, m_iVoicePitch);
 }
 
@@ -192,12 +177,12 @@ void CNPC_Vortigaunt::IdleSound( void )
 //=========================================================
 void CNPC_Vortigaunt::PainSound( const CTakeDamageInfo &info )
 {
-	if ( random->RandomInt( 0, 2 ) == 0)
+	if ( RandomInt( 0, 2 ) == 0)
 	{
 		CPASAttenuationFilter filter( this );
 
 		CSoundParameters params;
-		if ( GetParametersForSound( "Vortigaunt.Pain", params, NULL ) )
+		if ( GetParametersForSound( "Vortigaunt.Pain", params, nullptr ) )
 		{
 			EmitSound_t ep( params );
 			ep.m_nPitch = m_iVoicePitch;
@@ -215,7 +200,7 @@ void CNPC_Vortigaunt::DeathSound( const CTakeDamageInfo &info )
 {
 	CPASAttenuationFilter filter( this );
 	CSoundParameters params;
-	if ( GetParametersForSound( "Vortigaunt.Die", params, NULL ) )
+	if ( GetParametersForSound( "Vortigaunt.Die", params, nullptr ) )
 	{
 		EmitSound_t ep( params );
 		ep.m_nPitch = m_iVoicePitch;
@@ -288,7 +273,7 @@ void CNPC_Vortigaunt::HandleAnimEvent( animevent_t *pEvent )
 			
 				// Play a random attack hit sound
 				CSoundParameters params;
-				if ( GetParametersForSound( "Vortigaunt.AttackHit", params, NULL ) )
+				if ( GetParametersForSound( "Vortigaunt.AttackHit", params, nullptr ) )
 				{
 					EmitSound_t ep( params );
 					ep.m_nPitch = m_iVoicePitch;
@@ -300,7 +285,7 @@ void CNPC_Vortigaunt::HandleAnimEvent( animevent_t *pEvent )
 			{
 				// Play a random attack miss sound
 				CSoundParameters params;
-				if ( GetParametersForSound( "Vortigaunt.AttackMiss", params, NULL ) )
+				if ( GetParametersForSound( "Vortigaunt.AttackMiss", params, nullptr ) )
 				{
 					EmitSound_t ep( params );
 					ep.m_nPitch = m_iVoicePitch;
@@ -321,7 +306,7 @@ void CNPC_Vortigaunt::HandleAnimEvent( animevent_t *pEvent )
 					 pHurt->ViewPunch( QAngle( 5, 0, -18 ) );
 
 				CSoundParameters params;
-				if ( GetParametersForSound( "Vortigaunt.AttackHit", params, NULL ) )
+				if ( GetParametersForSound( "Vortigaunt.AttackHit", params, nullptr ) )
 				{
 					EmitSound_t ep( params );
 					ep.m_nPitch = m_iVoicePitch;
@@ -332,7 +317,7 @@ void CNPC_Vortigaunt::HandleAnimEvent( animevent_t *pEvent )
 			else
 			{
 				CSoundParameters params;
-				if ( GetParametersForSound( "Vortigaunt.AttackMiss", params, NULL ) )
+				if ( GetParametersForSound( "Vortigaunt.AttackMiss", params, nullptr ) )
 				{
 					EmitSound_t ep( params );
 					ep.m_nPitch = m_iVoicePitch;
@@ -350,12 +335,12 @@ void CNPC_Vortigaunt::HandleAnimEvent( animevent_t *pEvent )
 				 m_flPlaybackRate = 1.5;
 
 			Vector v_forward;
-			GetVectors( &v_forward, NULL, NULL );
+			GetVectors( &v_forward, nullptr, nullptr );
 
 			CBroadcastRecipientFilter filter;
 			te->DynamicLight( filter, 0.0, &GetAbsOrigin(), 125, 200, 100, 2, 120, 0.2 / m_flPlaybackRate, 0 );
 
-			if ( m_hDead != NULL )
+			if ( m_hDead )
 			{
 				WackBeam( -1, m_hDead );
 				WackBeam( 1, m_hDead );
@@ -369,7 +354,7 @@ void CNPC_Vortigaunt::HandleAnimEvent( animevent_t *pEvent )
 
 			CPASAttenuationFilter filter3( this );
 			CSoundParameters params;
-			if ( GetParametersForSound( "Vortigaunt.ZapPowerup", params, NULL ) )
+			if ( GetParametersForSound( "Vortigaunt.ZapPowerup", params, nullptr ) )
 			{
 				EmitSound_t ep( params );
 				ep.m_nPitch = 100 + m_iBeams * 10;
@@ -385,7 +370,7 @@ void CNPC_Vortigaunt::HandleAnimEvent( animevent_t *pEvent )
 		{
 			ClearBeams( );
 
-			if ( m_hDead != NULL )
+			if ( m_hDead )
 			{
 				Vector vecDest = m_hDead->GetAbsOrigin() + Vector( 0, 0, 38 );
 				trace_t trace;
@@ -411,7 +396,7 @@ void CNPC_Vortigaunt::HandleAnimEvent( animevent_t *pEvent )
 			EmitSound( "Vortigaunt.ZapShoot" );
 			ApplyMultiDamage();
 
-			m_flNextAttack = gpGlobals->curtime + random->RandomFloat( 0.5, 4.0 );
+			m_flNextAttack = gpGlobals->curtime + RandomFloat( 0.5, 4.0 );
 		}
 		break;
 
@@ -434,7 +419,7 @@ void CNPC_Vortigaunt::HandleAnimEvent( animevent_t *pEvent )
 //------------------------------------------------------------------------------
 int CNPC_Vortigaunt::RangeAttack1Conditions( float flDot, float flDist )
 {
-	if ( GetEnemy() == NULL )
+	if ( !GetEnemy() )
 		 return( COND_LOST_ENEMY );
 	
 	if ( gpGlobals->curtime < m_flNextAttack )
@@ -508,9 +493,6 @@ int CNPC_Vortigaunt::SelectSchedule( void )
 			return BaseClass::SelectSchedule();
 		}
 
-		if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
-			 return SCHED_RANGE_ATTACK1;
-
 		if ( m_iHealth < 20 || m_iBravery < 0)
 		{
 			if ( !HasCondition( COND_CAN_MELEE_ATTACK1 ) )
@@ -522,6 +504,10 @@ int CNPC_Vortigaunt::SelectSchedule( void )
 					 return SCHED_TAKE_COVER_FROM_ENEMY;
 			}
 		}
+
+		// after the retreat, so a badly hurt vortigaunt backs off instead of zapping
+		if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
+			 return SCHED_RANGE_ATTACK1;
 		break;
 	}
 	return BaseClass::SelectSchedule( );
@@ -581,7 +567,7 @@ void CNPC_Vortigaunt::ArmBeam( int side )
 
 	for (int i = 0; i < 3; i++)
 	{
-		vecAim = right * side * random->RandomFloat( 0, 1 ) + up * random->RandomFloat( -1, 1 );
+		vecAim = right * side * RandomFloat( 0, 1 ) + up * RandomFloat( -1, 1 );
 		trace_t tr1;
 		UTIL_TraceLine ( vecSrc, vecSrc + vecAim * 512, MASK_SOLID, this, COLLISION_GROUP_NONE, &tr1);
 		if (flDist > tr1.fraction)
@@ -599,7 +585,7 @@ void CNPC_Vortigaunt::ArmBeam( int side )
 
 	m_pBeam[m_iBeams] = CBeam::BeamCreate( "sprites/lgtning.vmt", 3.0f );
 
-	if ( m_pBeam[m_iBeams] == NULL )
+	if ( !m_pBeam[m_iBeams] )
 		 return;
 
 	m_pBeam[m_iBeams]->PointEntInit( tr.endpos, this );
@@ -626,7 +612,7 @@ void CNPC_Vortigaunt::BeamGlow( )
 
 	for ( int i = 0; i < m_iBeams; i++ )
 	{
-		if ( m_pBeam[i] != NULL )
+		if ( m_pBeam[i] )
 		{
 			if ( m_pBeam[i]->GetBrightness() != 255 ) 
 				m_pBeam[i]->SetBrightness( b );
@@ -644,11 +630,11 @@ void CNPC_Vortigaunt::WackBeam( int side, CBaseEntity *pEntity )
 	if ( m_iBeams >= VORTIGAUNT_MAX_BEAMS )
 		 return;
 
-	if ( pEntity == NULL )
+	if ( !pEntity )
 		 return;
 
 	m_pBeam[m_iBeams] = CBeam::BeamCreate( "sprites/lgtning.vmt", 3.0f );
-	if ( m_pBeam[m_iBeams] == NULL )
+	if ( !m_pBeam[m_iBeams] )
 		 return;
 
 	m_pBeam[m_iBeams]->PointEntInit( pEntity->WorldSpaceCenter(), this );
@@ -678,11 +664,11 @@ void CNPC_Vortigaunt::ZapBeam( int side )
 	vecSrc = GetAbsOrigin() + up * 36;
 	vecAim = GetShootEnemyDir( vecSrc );
 	float deflection = 0.01;
-	vecAim = vecAim + side * right * random->RandomFloat( 0, deflection ) + up * random->RandomFloat( -deflection, deflection );
+	vecAim = vecAim + side * right * RandomFloat( 0, deflection ) + up * RandomFloat( -deflection, deflection );
 	UTIL_TraceLine ( vecSrc, vecSrc + vecAim * 1024, MASK_SOLID, this, COLLISION_GROUP_NONE, &tr);
 	
 	m_pBeam[m_iBeams] = CBeam::BeamCreate( "sprites/lgtning.vmt", 5.0f );
-	if ( m_pBeam[m_iBeams] == NULL )
+	if ( !m_pBeam[m_iBeams] )
 		 return;
 
 	m_pBeam[m_iBeams]->PointEntInit( tr.endpos, this );
@@ -695,13 +681,13 @@ void CNPC_Vortigaunt::ZapBeam( int side )
 
 	pEntity = tr.m_pEnt;
 
-	if ( pEntity != NULL && pEntity->m_takedamage )
+	if ( pEntity && pEntity->m_takedamage )
 	{
 		CTakeDamageInfo info( this, this, sk_islave_dmg_zap.GetFloat(), DMG_SHOCK );
 		CalculateMeleeDamageForce( &info, vecAim, tr.endpos );
 		pEntity->DispatchTraceAttack( info, vecAim, &tr );
 	}
-	UTIL_EmitAmbientSound( entindex(), tr.endpos, "weapons/electro4.wav", 0.5, SNDLVL_NORM, 0, random->RandomInt( 140, 160 ) );
+	UTIL_EmitAmbientSound( entindex(), tr.endpos, "weapons/electro4.wav", 0.5, SNDLVL_NORM, 0, RandomInt( 140, 160 ) );
 }
 
 //=========================================================
@@ -714,7 +700,7 @@ void CNPC_Vortigaunt::ClearBeams( )
 		if (m_pBeam[i])
 		{
 			UTIL_Remove( m_pBeam[i] );
-			m_pBeam[i] = NULL;
+			m_pBeam[i] = nullptr;
 		}
 	}
 

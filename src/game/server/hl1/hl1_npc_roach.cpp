@@ -7,30 +7,7 @@
 //=============================================================================//
 #include	"cbase.h"
 #include	"hl1_ai_basenpc.h"
-#include	"ai_default.h"
-#include	"ai_task.h"
-#include	"ai_schedule.h"
-#include	"ai_node.h"
-#include	"ai_hull.h"
-#include	"ai_hint.h"
-#include	"ai_memory.h"
-#include	"ai_route.h"
-#include	"ai_motor.h"
-#include	"ai_senses.h"
-#include	"soundent.h"
-#include	"game.h"
-#include	"npcevent.h"
-#include	"entitylist.h"
-#include	"activitylist.h"
-#include	"animation.h"
-#include	"basecombatweapon.h"
-#include	"IEffects.h"
-#include	"vstdlib/random.h"
-#include	"engine/IEngineSound.h"
-#include	"ammodef.h"
 #include	"ai_behavior_follow.h"
-#include	"ai_navigator.h"
-#include	"decals.h"
 
 
 #define		ROACH_IDLE				0
@@ -118,7 +95,7 @@ void CNPC_Roach::Spawn()
 
 	SetViewOffset ( Vector ( 0, 0, 1 ) );// position of the eyes relative to monster's origin.
 	m_takedamage		= DAMAGE_YES;
-	m_fLightHacked		= FALSE;
+	m_fLightHacked		= false;
 	m_flLastLightLevel	= -1;
 	m_iMode				= ROACH_IDLE;
 	m_flNextSmellTime	= gpGlobals->curtime;
@@ -164,7 +141,7 @@ bool CNPC_Roach::ShouldEat( void )
 void CNPC_Roach::NPCThink( void  )
 {
 	if ( FNullEnt( UTIL_FindClientInPVS( edict() ) ) )
-		SetNextThink( gpGlobals->curtime + random->RandomFloat( 1.0f , 1.5f ) );
+		SetNextThink( gpGlobals->curtime + RandomFloat( 1.0f , 1.5f ) );
 	else
 		SetNextThink( gpGlobals->curtime + 0.1f );// keep monster thinking
 
@@ -177,7 +154,7 @@ void CNPC_Roach::NPCThink( void  )
 		// if light value hasn't been collection for the first time yet, 
 		// suspend the creature for a second so the world finishes spawning, then we'll collect the light level.
 		SetNextThink( gpGlobals->curtime + 1 );
-		m_fLightHacked = TRUE;
+		m_fLightHacked = true;
 		return;
 	}
 	else if ( m_flLastLightLevel < 0 )
@@ -192,7 +169,7 @@ void CNPC_Roach::NPCThink( void  )
 	case	ROACH_EAT:
 		{
 			// if not moving, sample environment to see if anything scary is around. Do a radius search 'look' at random.
-			if ( random->RandomInt( 0, 3 ) == 1 )
+			if ( RandomInt( 0, 3 ) == 1 )
 			{
 				Look( 150 );
 
@@ -200,11 +177,11 @@ void CNPC_Roach::NPCThink( void  )
 				{
 					// if see something scary
 					//ALERT ( at_aiconsole, "Scared\n" );
-					Eat( 30 +  ( random->RandomInt( 0, 14 ) ) );// roach will ignore food for 30 to 45 seconds
+					Eat( 30 +  ( RandomInt( 0, 14 ) ) );// roach will ignore food for 30 to 45 seconds
 					PickNewDest( ROACH_SCARED_BY_ENT );
 					SetActivity ( ACT_WALK );
 				}
-				else if ( random->RandomInt( 0,149 ) == 1 )
+				else if ( RandomInt( 0,149 ) == 1 )
 				{
 					// if roach doesn't see anything, there's still a chance that it will move. (boredom)
 					//ALERT ( at_aiconsole, "Bored\n" );
@@ -214,7 +191,7 @@ void CNPC_Roach::NPCThink( void  )
 					if ( m_iMode == ROACH_EAT )
 					{
 						// roach will ignore food for 30 to 45 seconds if it got bored while eating. 
-						Eat( 30 +  ( random->RandomInt(0,14) ) );
+						Eat( 30 +  ( RandomInt(0,14) ) );
 					}
 				}
 			}
@@ -285,8 +262,8 @@ void CNPC_Roach::PickNewDest ( int iCondition )
 		if ( pSound )
 		{
 			Vector vecFood = pSound->GetSoundOrigin();
-			vecFood.x += 3 - random->RandomInt( 0,5 );
-			vecFood.y += 3 - random->RandomInt( 0,5 );
+			vecFood.x += 3 - RandomInt( 0,5 );
+			vecFood.y += 3 - RandomInt( 0,5 );
 
 			GetNavigator()->SetGoal( AI_NavGoal_t( GOALTYPE_LOCATION, vecFood, ACT_WALK ) );
 			return;
@@ -298,10 +275,10 @@ void CNPC_Roach::PickNewDest ( int iCondition )
 		// picks a random spot, requiring that it be at least 128 units away
 		// else, the roach will pick a spot too close to itself and run in 
 		// circles. this is a hack but buys me time to work on the real monsters.
-		vecNewDir.x = random->RandomFloat( -1, 1 );
-		vecNewDir.y = random->RandomFloat( -1, 1 );
+		vecNewDir.x = RandomFloat( -1, 1 );
+		vecNewDir.y = RandomFloat( -1, 1 );
 		vecNewDir.z = 0;
-		flDist		= 256 + ( random->RandomInt(0,255) );
+		flDist		= 256 + ( RandomInt(0,255) );
 		vecDest = GetAbsOrigin() + vecNewDir * flDist;
 
 	} while ( ( vecDest - GetAbsOrigin() ).Length2D() < 128 );
@@ -316,7 +293,7 @@ void CNPC_Roach::PickNewDest ( int iCondition )
 
 	GetNavigator()->SetGoal( goal );
 
-	if ( random->RandomInt( 0, 9 ) == 1 )
+	if ( RandomInt( 0, 9 ) == 1 )
 	{
 		// every once in a while, a roach will play a skitter sound when they decide to run
 		EmitSound( "Roach.Walk" );
@@ -329,7 +306,7 @@ void CNPC_Roach::PickNewDest ( int iCondition )
 //=========================================================
 void CNPC_Roach::Look ( int iDistance )
 {
-	CBaseEntity	*pSightEnt = NULL;// the current visible entity that we're dealing with
+	CBaseEntity	*pSightEnt = nullptr;// the current visible entity that we're dealing with
 
 	// DON'T let visibility information from last frame sit around!
 	ClearCondition( COND_SEE_HATE );
@@ -348,7 +325,7 @@ void CNPC_Roach::Look ( int iDistance )
 	// Examine all entities within a reasonable radius
 	// !!!PERFORMANCE - let's trivially reject the ent list before radius searching!
 
-	for ( CEntitySphereQuery sphere( GetAbsOrigin(), iDistance ); ( pSightEnt = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+	for ( CEntitySphereQuery sphere( GetAbsOrigin(), iDistance ); ( pSightEnt = sphere.GetCurrentEntity() ) != nullptr; sphere.NextEntity() )
 	{
 		// only consider ents that can be damaged. !!!temporarily only considering other monsters and clients
 		if (  pSightEnt->IsPlayer() || FBitSet ( pSightEnt->GetFlags(), FL_NPC ) )
@@ -392,12 +369,6 @@ void CNPC_Roach::Move ( float flInterval )
 	vToTarget.NormalizeInPlace();
 	Vector vMovePos = vToTarget * speed;
 
-	if ( random->RandomInt( 0,7 ) == 1 )
-	{
-		// randomly change direction
-		PickNewDest( m_iMode );
-	}
-	
 	if( !WalkMove( vMovePos, MASK_NPCSOLID ) )
 	{
 		PickNewDest( m_iMode );
@@ -421,10 +392,10 @@ void CNPC_Roach::Move ( float flInterval )
 		}
 	}
 
-	if ( random->RandomInt( 0,149 ) == 1 && m_iMode != ROACH_SCARED_BY_LIGHT && m_iMode != ROACH_SMELL_FOOD )
+	if ( RandomInt( 0,149 ) == 1 && m_iMode != ROACH_SCARED_BY_LIGHT && m_iMode != ROACH_SMELL_FOOD )
 	{
 		// random skitter while moving as long as not on a b-line to get out of light or going to food
-		PickNewDest( FALSE );
+		PickNewDest( false );
 	}
 }
 
@@ -457,7 +428,7 @@ void CNPC_Roach::Event_Killed( const CTakeDamageInfo &info )
 	CPASAttenuationFilter filter( this );
 	
 	//random sound
-	if ( random->RandomInt( 0,4 ) == 1 )
+	if ( RandomInt( 0,4 ) == 1 )
 	{
 		EmitSound( filter, entindex(), "Roach.Die" );
 	}
@@ -471,7 +442,10 @@ void CNPC_Roach::Event_Killed( const CTakeDamageInfo &info )
 	// we don't chain to the base class, so tell the owner (monstermaker) and the map ourselves
 	CBaseEntity *pOwner = GetOwnerEntity();
 	if ( pOwner )
+	{
 		pOwner->DeathNotice( this );
+		SetOwnerEntity( nullptr );// or removal reports the death again
+	}
 
 	m_OnDeath.FireOutput( info.GetAttacker(), this );
 

@@ -7,21 +7,11 @@
 //=============================================================================//
 #include "cbase.h"
 #include "hl1_ai_basenpc.h"
-#include "scripted.h"
-#include "soundent.h"
-#include "animation.h"
-#include "entitylist.h"
-#include "ai_navigator.h"
-#include "ai_motor.h"
-#include "player.h"
-#include "vstdlib/random.h"
-#include "engine/IEngineSound.h"
-#include "npcevent.h"
 
-#include "effect_dispatch_data.h"
 #include "te_effect_dispatch.h"
 #include "cplane.h"
 #include "ai_squad.h"
+#include "soundent.h"
 
 #define HUMAN_GIBS 1
 #define ALIEN_GIBS 2
@@ -50,7 +40,7 @@ bool CHL1BaseNPC::NoFriendlyFire( void )
 	Vector  vForward, vRight, vUp;
 	QAngle  vAngleToEnemy;
 
-	if ( GetEnemy() != NULL )
+	if ( GetEnemy() )
 	{
 		//!!!BUGBUG - to fix this, the planes must be aligned to where the monster will be firing its gun, not the direction it is facing!!!
 		VectorAngles( ( GetEnemy()->WorldSpaceCenter() - GetAbsOrigin() ), vAngleToEnemy );
@@ -74,7 +64,7 @@ bool CHL1BaseNPC::NoFriendlyFire( void )
 	AISquadIter_t iter;
 	for ( CAI_BaseNPC *pSquadMember = m_pSquad->GetFirstMember( &iter ); pSquadMember; pSquadMember = m_pSquad->GetNextMember( &iter ) )
 	{
-		if ( pSquadMember == NULL )
+		if ( !pSquadMember )
 			 continue;
 
 		if ( pSquadMember == this )
@@ -205,6 +195,37 @@ void CHL1BaseNPC::EjectShell( const Vector &vecOrigin, const Vector &vecVelocity
 
 // HL1 version - never return Ragdoll as the automatic schedule at the end of a 
 // scripted sequence
+//-----------------------------------------------------------------------------
+// Purpose: Half-Life monsters chase an enemy they can't see or can't attack,
+//			where Source walks to a firing position or takes cover
+//-----------------------------------------------------------------------------
+int CHL1BaseNPC::SelectSchedule( void )
+{
+	int iSchedule = BaseClass::SelectSchedule();
+
+	if ( m_NPCState != NPC_STATE_COMBAT || !( CapabilitiesGet() & bits_CAP_MOVE_GROUND ) )
+		return iSchedule;
+
+	if ( !GetEnemy() || IRelationType( GetEnemy() ) == D_FR )
+		return iSchedule;
+
+	if ( !HasCondition( COND_SEE_ENEMY ) )
+	{
+		if ( iSchedule == SCHED_ESTABLISH_LINE_OF_FIRE )
+			return SCHED_CHASE_ENEMY;
+
+		return iSchedule;
+	}
+
+	if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) || HasCondition( COND_CAN_MELEE_ATTACK1 ) || HasCondition( COND_HEAVY_DAMAGE ) )
+		return iSchedule;
+
+	if ( iSchedule == SCHED_MOVE_TO_WEAPON_RANGE || iSchedule == SCHED_TAKE_COVER_FROM_ENEMY )
+		return SCHED_CHASE_ENEMY;
+
+	return iSchedule;
+}
+
 int CHL1BaseNPC::SelectDeadSchedule()
 {
 	// Alread dead (by animation event maybe?)
@@ -241,4 +262,42 @@ void CHL1DeadNPC::InitCorpse( void )
 	UTIL_SetSize( this, Vector( -16, -16, 0 ), Vector( 16, 16, 16 ) );
 	SetCollisionGroup( COLLISION_GROUP_DEBRIS );
 	m_takedamage = DAMAGE_YES;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Closest living player, or nullptr
+//-----------------------------------------------------------------------------
+CBasePlayer *HL1_GetNearestPlayer( const Vector &vecOrigin )
+{
+	CBasePlayer *pNearest = nullptr;
+	float flNearestDist = FLT_MAX;
+
+	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
+	{
+		CBasePlayer *pPlayer = UTIL_PlayerByIndex( i );
+		if ( !pPlayer || !pPlayer->IsAlive() )
+			continue;
+
+		float flDist = ( pPlayer->GetAbsOrigin() - vecOrigin ).LengthSqr();
+		if ( flDist < flNearestDist )
+		{
+			pNearest = pPlayer;
+			flNearestDist = flDist;
+		}
+	}
+
+	return pNearest;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: A corpse that stays around stinks for a while, so scavengers find it
+//-----------------------------------------------------------------------------
+void CHL1BaseNPC::RunTask( const Task_t *pTask )
+{
+	BaseClass::RunTask( pTask );
+
+	if ( pTask->iTask == TASK_DIE && m_lifeState == LIFE_DEAD && !ShouldFadeOnDeath() )
+	{
+		CSoundEnt::InsertSound( SOUND_CARCASS, GetAbsOrigin(), 384, 30.0f );
+	}
 }

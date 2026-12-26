@@ -6,27 +6,11 @@
 //=============================================================================//
 
 #include "cbase.h"
-#include "game.h"
-#include "ai_default.h"
-#include "ai_schedule.h"
-#include "ai_hull.h"
-#include "ai_route.h"
 #include "ai_hint.h"
-#include "ai_navigator.h"
-#include "ai_senses.h"
 #include "npcevent.h"
-#include "animation.h"
 #include "hl1_npc_bullsquid.h"
 #include "gib.h"
-#include "soundent.h"
-#include "ndebugoverlay.h"
-#include "vstdlib/random.h"
-#include "engine/IEngineSound.h"
-#include "hl1_grenade_spit.h"
-#include "util.h"
-#include "shake.h"
 #include "movevars_shared.h"
-#include "decals.h"
 #include "hl2_shareddefs.h"
 #include "ammodef.h"
 
@@ -48,6 +32,7 @@ enum
 	SCHED_SQUID_SNIFF_AND_EAT,
 	SCHED_SQUID_WALLOW,
 	SCHED_SQUID_CHASE_ENEMY,
+	SCHED_SQUID_RANGE_ATTACK1,
 };
 
 //=========================================================
@@ -197,11 +182,11 @@ void CSquidSpit::Touch ( CBaseEntity *pOther )
 	}
 
 	// splat sound
-	iPitch = random->RandomFloat( 90, 110 );
+	iPitch = RandomFloat( 90, 110 );
 
 	EmitSound( "NPC_BigMomma.SpitTouch1" );
 
-	switch ( random->RandomInt( 0, 1 ) )
+	switch ( RandomInt( 0, 1 ) )
 	{
 	case 0:
 		EmitSound( "NPC_BigMomma.SpitHit1" );
@@ -268,7 +253,7 @@ void CNPC_Bullsquid::Spawn()
 	CapabilitiesClear();
 	CapabilitiesAdd( bits_CAP_MOVE_GROUND | bits_CAP_INNATE_RANGE_ATTACK1 | bits_CAP_INNATE_MELEE_ATTACK1 | bits_CAP_INNATE_MELEE_ATTACK2 );
 	
-	m_fCanThreatDisplay	= TRUE;
+	m_fCanThreatDisplay	= true;
 	m_flNextSpitTime = gpGlobals->curtime;
 
 	NPCInit();
@@ -306,6 +291,8 @@ int CNPC_Bullsquid::TranslateSchedule( int scheduleType )
 		case SCHED_CHASE_ENEMY:
 			return SCHED_SQUID_CHASE_ENEMY;
 			break;
+		case SCHED_RANGE_ATTACK1:
+			return SCHED_SQUID_RANGE_ATTACK1;
 	}
 
 	return BaseClass::TranslateSchedule( scheduleType );
@@ -410,9 +397,9 @@ void CNPC_Bullsquid::HandleAnimEvent( animevent_t *pEvent )
 
 				VectorNormalize( vecSpitDir );
 
-				vecSpitDir.x += random->RandomFloat( -0.05, 0.05 );
-				vecSpitDir.y += random->RandomFloat( -0.05, 0.05 );
-				vecSpitDir.z += random->RandomFloat( -0.05, 0 );
+				vecSpitDir.x += RandomFloat( -0.05, 0.05 );
+				vecSpitDir.y += RandomFloat( -0.05, 0.05 );
+				vecSpitDir.z += RandomFloat( -0.05, 0 );
 						
 				AttackSound();
 			
@@ -428,10 +415,10 @@ void CNPC_Bullsquid::HandleAnimEvent( animevent_t *pEvent )
 			if ( pHurt )
 			{
 				Vector forward, up;
-				AngleVectors( GetAbsAngles(), &forward, NULL, &up );
+				AngleVectors( GetAbsAngles(), &forward, nullptr, &up );
 				pHurt->SetAbsVelocity( pHurt->GetAbsVelocity() - (forward * 100) );
 				pHurt->SetAbsVelocity( pHurt->GetAbsVelocity() + (up * 100) );
-				pHurt->SetGroundEntity( NULL );
+				pHurt->SetGroundEntity( nullptr );
 			}
 		}
 		break;
@@ -442,7 +429,7 @@ void CNPC_Bullsquid::HandleAnimEvent( animevent_t *pEvent )
 			if ( pHurt ) 
 			{
 				Vector right, up;
-				AngleVectors( GetAbsAngles(), NULL, &right, &up );
+				AngleVectors( GetAbsAngles(), nullptr, &right, &up );
 
 				if ( pHurt->GetFlags() & ( FL_NPC | FL_CLIENT ) )
 					 pHurt->ViewPunch( QAngle( 20, 0, -20 ) );
@@ -467,7 +454,7 @@ void CNPC_Bullsquid::HandleAnimEvent( animevent_t *pEvent )
 			// throw the squid up into the air on this frame.
 			if ( GetFlags() & FL_ONGROUND )
 			{
-				SetGroundEntity( NULL );
+				SetGroundEntity( nullptr );
 			}
 
 			// jump into air for 0.8 (24/30) seconds
@@ -494,7 +481,7 @@ void CNPC_Bullsquid::HandleAnimEvent( animevent_t *pEvent )
 					if ( pHurt->IsPlayer() )
 					{
 						Vector forward, up;
-						AngleVectors( GetAbsAngles(), &forward, NULL, &up );
+						AngleVectors( GetAbsAngles(), &forward, nullptr, &up );
 				
 						pHurt->SetAbsVelocity( pHurt->GetAbsVelocity() + forward * 300 + up * 300 );
 					}
@@ -517,7 +504,7 @@ int CNPC_Bullsquid::RangeAttack1Conditions( float flDot, float flDist )
 
 	if ( flDist > 64 && flDist <= 784 && flDot >= 0.5 && gpGlobals->curtime >= m_flNextSpitTime )
 	{
-		if ( GetEnemy() != NULL )
+		if ( GetEnemy() )
 		{
 			if ( fabs( GetAbsOrigin().z - GetEnemy()->GetAbsOrigin().z ) > 256 )
 			{
@@ -593,7 +580,7 @@ void CNPC_Bullsquid::RemoveIgnoredConditions( void )
 		ClearCondition( COND_SQUID_SMELL_FOOD );
 	}
 
-	if ( GetEnemy() != NULL )
+	if ( GetEnemy() )
 	{
 		// ( Unless after a tasty headcrab, yumm ^_^ )
 		if ( FClassnameIs( GetEnemy(), "monster_headcrab" ) )
@@ -632,7 +619,7 @@ int CNPC_Bullsquid::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 
 	// if the squid is running, has an enemy, was hurt by the enemy, hasn't been hurt in the last 3 seconds, and isn't too close to the enemy,
 	// it will swerve. (whew).
-	if ( GetEnemy() != NULL && IsMoving() && pevAttacker == GetEnemy() && gpGlobals->curtime - m_flLastHurtTime > 3 )
+	if ( GetEnemy() && IsMoving() && pevAttacker == GetEnemy() && gpGlobals->curtime - m_flLastHurtTime > 3 )
 	{
 		flDist = ( GetAbsOrigin() - GetEnemy()->GetAbsOrigin() ).Length2D();
 		
@@ -735,12 +722,12 @@ void CNPC_Bullsquid::RunAI ( void )
 		m_nSkin = 0; 
 	}
 
-	if ( random->RandomInt( 0,39 ) == 0 )
+	if ( RandomInt( 0,39 ) == 0 )
 	{
 		m_nSkin = 1;
 	}
 
-	if ( GetEnemy() != NULL && GetActivity() == ACT_RUN )
+	if ( GetEnemy() && GetActivity() == ACT_RUN )
 	{
 		// chasing enemy. Sprint for last bit
 		if ( (GetAbsOrigin() - GetEnemy()->GetAbsOrigin()).Length2D() < SQUID_SPRINT_DIST )
@@ -807,7 +794,7 @@ int CNPC_Bullsquid::SelectSchedule( void )
 				if ( m_fCanThreatDisplay && IRelationType( GetEnemy() ) == D_HT && FClassnameIs( GetEnemy(), "monster_headcrab" ) )
 				{
 					// this means squid sees a headcrab!
-					m_fCanThreatDisplay = FALSE;// only do the headcrab dance once per lifetime.
+					m_fCanThreatDisplay = false;// only do the headcrab dance once per lifetime.
 					return SCHED_SQUID_SEECRAB;
 				}
 				else
@@ -931,6 +918,7 @@ void CNPC_Bullsquid::StartTask ( const Task_t *pTask )
 	case TASK_SQUID_EAT:
 		{
 			m_flHungryTime = gpGlobals->curtime + pTask->flTaskData;
+			TaskComplete();
 			break;
 		}
 
@@ -987,10 +975,10 @@ NPC_STATE CNPC_Bullsquid::SelectIdealState ( void )
 		COMBAT goes to ALERT upon death of enemy
 		*/
 		{
-			if ( GetEnemy() != NULL && ( HasCondition( COND_LIGHT_DAMAGE ) || HasCondition ( COND_HEAVY_DAMAGE ) ) && FClassnameIs( GetEnemy(), "monster_headcrab" ) )
+			if ( GetEnemy() && ( HasCondition( COND_LIGHT_DAMAGE ) || HasCondition ( COND_HEAVY_DAMAGE ) ) && FClassnameIs( GetEnemy(), "monster_headcrab" ) )
 			{
 				// if the squid has a headcrab enemy and something hurts it, it's going to forget about the crab for a while.
-				SetEnemy( NULL );
+				SetEnemy( nullptr );
 				return NPC_STATE_ALERT;
 			}
 			break;
@@ -1080,7 +1068,6 @@ AI_BEGIN_CUSTOM_NPC( monster_bullchicken, CNPC_Bullsquid )
 		"		COND_LIGHT_DAMAGE"
 		"		COND_HEAVY_DAMAGE"
 		"		COND_NEW_ENEMY"
-		"		COND_SMELL"
 	)
 	
 	//=========================================================
@@ -1111,7 +1098,6 @@ AI_BEGIN_CUSTOM_NPC( monster_bullchicken, CNPC_Bullsquid )
 		"		COND_LIGHT_DAMAGE"
 		"		COND_HEAVY_DAMAGE"
 		"		COND_NEW_ENEMY"
-		"		COND_SMELL"
 	)
 	
 	//=========================================================
@@ -1163,6 +1149,28 @@ AI_BEGIN_CUSTOM_NPC( monster_bullchicken, CNPC_Bullsquid )
 		"		COND_CAN_MELEE_ATTACK1"
 		"		COND_CAN_MELEE_ATTACK2"
 		"		COND_TASK_FAILED"
+	)
+
+	//=========================================================
+	// > SCHED_SQUID_RANGE_ATTACK1
+	//
+	// light damage doesn't stop the spit
+	//=========================================================
+	DEFINE_SCHEDULE
+	(
+		SCHED_SQUID_RANGE_ATTACK1,
+
+		"	Tasks"
+		"		TASK_STOP_MOVING				0"
+		"		TASK_FACE_IDEAL					0"
+		"		TASK_RANGE_ATTACK1				0"
+		"		TASK_SET_ACTIVITY				ACTIVITY:ACT_IDLE"
+		"	"
+		"	Interrupts"
+		"		COND_NEW_ENEMY"
+		"		COND_ENEMY_DEAD"
+		"		COND_HEAVY_DAMAGE"
+		"		COND_ENEMY_OCCLUDED"
 	)
 
 AI_END_CUSTOM_NPC()

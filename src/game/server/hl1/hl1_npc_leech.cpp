@@ -6,28 +6,8 @@
 //
 //=============================================================================//
 #include	"cbase.h"
-#include	"ai_default.h"
-#include	"ai_task.h"
-#include	"ai_schedule.h"
-#include	"ai_node.h"
-#include	"ai_hull.h"
-#include	"ai_hint.h"
-#include	"ai_memory.h"
-#include	"ai_route.h"
-#include	"ai_motor.h"
-#include	"soundent.h"
-#include	"game.h"
 #include	"npcevent.h"
-#include	"entitylist.h"
-#include	"activitylist.h"
-#include	"animation.h"
-#include	"basecombatweapon.h"
-#include	"IEffects.h"
-#include	"vstdlib/random.h"
-#include	"engine/IEngineSound.h"
-#include	"ammodef.h"
 #include	"hl1_ai_basenpc.h"
-#include	"ai_senses.h"
 
 // Animation events
 #define LEECH_AE_ATTACK		1
@@ -183,10 +163,10 @@ void CNPC_Leech::Spawn( void )
 	SetViewOffset( vec3_origin );
 
 	m_flTurning = 0;
-	m_fPathBlocked = FALSE;
+	m_fPathBlocked = false;
 	SetActivity( ACT_SWIM );
 	SetState( NPC_STATE_IDLE );
-	m_stateTime = gpGlobals->curtime + random->RandomFloat( 1, 5 );
+	m_stateTime = gpGlobals->curtime + RandomFloat( 1, 5 );
 
 	SetRenderColor( 255, 255, 255, 255 );
 
@@ -276,7 +256,7 @@ void CNPC_Leech::HandleAnimEvent( animevent_t *pEvent )
 	case LEECH_AE_ATTACK:
 		AttackSound();
 		
-		if ( pEnemy != NULL )
+		if ( pEnemy )
 		{
 			Vector dir, face;
 	
@@ -334,10 +314,10 @@ void CNPC_Leech::AlertSound( void )
 
 void CNPC_Leech::SwitchLeechState( void )
 {
-	m_stateTime = gpGlobals->curtime + random->RandomFloat( 3, 6 );
+	m_stateTime = gpGlobals->curtime + RandomFloat( 3, 6 );
 	if ( m_NPCState == NPC_STATE_COMBAT )
 	{
-		SetEnemy ( NULL );
+		SetEnemy ( nullptr );
 		SetState( NPC_STATE_IDLE );
 		// We may be up against the player, so redo the side checks
 		m_sideTime = 0;
@@ -346,11 +326,11 @@ void CNPC_Leech::SwitchLeechState( void )
 	{
 		GetSenses()->Look( GetSenses()->GetDistLook() );
 		CBaseEntity *pEnemy = BestEnemy();
-		if ( pEnemy && pEnemy->GetWaterLevel() != 0 )
+		if ( pEnemy && pEnemy->GetWaterLevel() != 0 && FVisible( pEnemy ) )
 		{
 			SetEnemy ( pEnemy );
 			SetState( NPC_STATE_COMBAT );
-			m_stateTime = gpGlobals->curtime + random->RandomFloat( 18, 25 );
+			m_stateTime = gpGlobals->curtime + RandomFloat( 18, 25 );
 			AlertSound();
 		}
 	}
@@ -381,8 +361,8 @@ void CNPC_Leech::RecalculateWaterlevel( void )
 	float newBottom = m_bottom * 0.8 + m_top * 0.2;
 	m_top = m_bottom * 0.2 + m_top * 0.8;
 	m_bottom = newBottom;
-	m_height = random->RandomFloat( m_bottom, m_top );
-	m_waterTime = gpGlobals->curtime + random->RandomFloat( 5, 7 );
+	m_height = RandomFloat( m_bottom, m_top );
+	m_waterTime = gpGlobals->curtime + RandomFloat( 5, 7 );
 }
 
 void CNPC_Leech::SwimThink( void )
@@ -430,7 +410,7 @@ void CNPC_Leech::SwimThink( void )
 				m_height = m_top;
 			Vector location = pTarget->GetLocalOrigin() - GetLocalOrigin();
 			location.z += (pTarget->GetViewOffset().z);
-			if ( location.Length() < 80 )
+			if ( location.Length() < 40 )
 				SetCondition( COND_CAN_MELEE_ATTACK1 );
 			// Turn towards target ent
 			targetYaw = UTIL_VecToYaw( location );
@@ -452,13 +432,13 @@ void CNPC_Leech::SwimThink( void )
 	default:
 		if ( m_zTime < gpGlobals->curtime )
 		{
-			float newHeight = random->RandomFloat( m_bottom, m_top );
+			float newHeight = RandomFloat( m_bottom, m_top );
 			m_height = 0.5 * m_height + 0.5 * newHeight;
-			m_zTime = gpGlobals->curtime + random->RandomFloat( 1, 4 );
+			m_zTime = gpGlobals->curtime + RandomFloat( 1, 4 );
 		}
-		if ( random->RandomInt( 0, 100 ) < 10 )
-			targetYaw = random->RandomInt( -30, 30 );
-		pTarget = NULL;
+		if ( RandomInt( 0, 100 ) < 10 )
+			targetYaw = RandomInt( -30, 30 );
+		pTarget = nullptr;
 		// oldorigin test
 		if ( ( GetLocalOrigin() - m_oldOrigin ).Length() < 1 )
 		{
@@ -476,7 +456,7 @@ void CNPC_Leech::SwimThink( void )
 
 	Vector vForward, vRight;
 
-	AngleVectors( GetAbsAngles(), &vForward, &vRight, NULL );
+	AngleVectors( GetAbsAngles(), &vForward, &vRight, nullptr );
 
 	// is the way ahead clear?
 	if ( m_obstacle == 1.0 )
@@ -487,7 +467,7 @@ void CNPC_Leech::SwimThink( void )
 			m_flTurning = 0;
 		}
 
-		m_fPathBlocked = FALSE;
+		m_fPathBlocked = false;
 		m_flSpeed = UTIL_Approach( targetSpeed, m_flSpeed, LEECH_SWIM_ACCEL * LEECH_FRAMETIME );
 		SetAbsVelocity( vForward * m_flSpeed );
 
@@ -496,7 +476,7 @@ void CNPC_Leech::SwimThink( void )
 	{
 		m_obstacle = 1.0 / m_obstacle;
 		// IF we get this far in the function, the leader's path is blocked!
-		m_fPathBlocked = TRUE;
+		m_fPathBlocked = true;
 
 		if ( m_flTurning == 0 )// something in the way and leech is not already turning to avoid
 		{
@@ -513,7 +493,7 @@ void CNPC_Leech::SwimThink( void )
 
 			// turn left, right or random depending on clearance ratio
 			float delta = (flRightSide - flLeftSide);
-			if ( delta > 0.1 || (delta > -0.1 && random->RandomInt( 0,100 ) < 50 ) )
+			if ( delta > 0.1 || (delta > -0.1 && RandomInt( 0,100 ) < 50 ) )
 				m_flTurning = -LEECH_TURN_RATE;
 			else
 				m_flTurning = LEECH_TURN_RATE;
@@ -538,9 +518,7 @@ float CNPC_Leech::ObstacleDistance( CBaseEntity *pTarget )
 
 	// use VELOCITY, not angles, not all boids point the direction they are flying
 	//Vector vecDir = UTIL_VecToAngles( pev->velocity );
-	QAngle tmp = GetAbsAngles();
-	tmp.x = -tmp.x;
-	AngleVectors ( tmp, &vForward, &vRight, NULL );
+	AngleVectors( GetAbsAngles(), &vForward, &vRight, nullptr );
 
 	// check for obstacle ahead
 	vecTest = GetLocalOrigin() + vForward * LEECH_CHECK_DIST;
@@ -553,7 +531,7 @@ float CNPC_Leech::ObstacleDistance( CBaseEntity *pTarget )
 
 	if ( tr.fraction != 1.0 )
 	{
-		if ( (pTarget == NULL || tr.m_pEnt != pTarget ) )
+		if ( (!pTarget || tr.m_pEnt != pTarget ) )
 		{
 			return tr.fraction;
 		}
@@ -579,7 +557,7 @@ float CNPC_Leech::ObstacleDistance( CBaseEntity *pTarget )
 			return tr.fraction;
 
 		// Didn't hit either side, so stop testing for another 0.5 - 1 seconds
-		m_sideTime = gpGlobals->curtime + random->RandomFloat(0.5,1);
+		m_sideTime = gpGlobals->curtime + RandomFloat(0.5,1);
 	}
 
 	return 1.0;
@@ -619,11 +597,12 @@ void CNPC_Leech::UpdateMotion( void )
 	float targetPitch, delta;
 	delta = m_height - GetLocalOrigin().z;
 
-/*	if ( delta < -10 )
-		targetPitch = -30;
-	else if ( delta > 10 )
+	// positive pitch is nose down here, the other way around from GoldSrc models
+	if ( delta < -10 )
 		targetPitch = 30;
-	else*/
+	else if ( delta > 10 )
+		targetPitch = -30;
+	else
 		targetPitch = 0;
 
 	vAngles.x = UTIL_Approach( targetPitch, vAngles.x, 60 * LEECH_FRAMETIME );
@@ -645,12 +624,12 @@ void CNPC_Leech::UpdateMotion( void )
 		vAngles.z = 0;
 		vAngles.x = 0;
 
-		m_flPlaybackRate = random->RandomFloat( 0.8, 1.2 );
+		m_flPlaybackRate = RandomFloat( 0.8, 1.2 );
 	}
 	else if ( GetMoveType() == MOVETYPE_FLYGRAVITY )
 	{
 		SetMoveType( MOVETYPE_FLY );
-		SetGroundEntity( NULL );
+		SetGroundEntity( nullptr );
 
 	//  TODO
 		RecalculateWaterlevel();
@@ -670,7 +649,7 @@ void CNPC_Leech::UpdateMotion( void )
 
 	Vector vForward, vRight;
 
-	AngleVectors( vAngles, &vForward, &vRight, NULL );
+	AngleVectors( vAngles, &vForward, &vRight, nullptr );
 
 #if DEBUG_BEAMS
 	if ( m_fPathBlocked )
@@ -699,7 +678,10 @@ void CNPC_Leech::Event_Killed( const CTakeDamageInfo &info )
 	// tell owner ( if any ) that we're dead.This is mostly for MonsterMaker functionality.
 	CBaseEntity *pOwner = GetOwnerEntity();
 	if (pOwner)
+	{
 		pOwner->DeathNotice( this );
+		SetOwnerEntity( nullptr );// or removal reports the death again
+	}
 
 	// we don't chain to the base class, so do the death bookkeeping ourselves
 	m_lifeState = LIFE_DEAD;
@@ -719,8 +701,8 @@ void CNPC_Leech::Event_Killed( const CTakeDamageInfo &info )
 
 		SetAbsVelocity( vec3_origin );
 
-		if ( random->RandomInt( 0, 99 ) < 70 )
-			 qAngularVel.y = random->RandomInt( -720, 720 );
+		if ( RandomInt( 0, 99 ) < 70 )
+			 qAngularVel.y = RandomInt( -720, 720 );
 
 		SetAbsAngles( qAngles );
 		SetLocalAngularVelocity( qAngularVel );
@@ -728,7 +710,7 @@ void CNPC_Leech::Event_Killed( const CTakeDamageInfo &info )
 
 		
 		SetGravity ( 0.02 );
-		SetGroundEntity( NULL );
+		SetGroundEntity( nullptr );
 		SetActivity( ACT_DIESIMPLE );
 	}
 	else

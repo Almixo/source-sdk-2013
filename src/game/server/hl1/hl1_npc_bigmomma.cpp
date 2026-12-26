@@ -6,31 +6,9 @@
 //
 //=============================================================================//
 #include	"cbase.h"
-#include	"ai_default.h"
-#include	"ai_task.h"
-#include	"ai_schedule.h"
-#include	"ai_node.h"
-#include	"ai_hull.h"
-#include	"ai_hint.h"
-#include	"ai_memory.h"
-#include	"ai_route.h"
-#include	"ai_motor.h"
-#include	"soundent.h"
-#include	"game.h"
 #include	"npcevent.h"
-#include	"entitylist.h"
-#include	"activitylist.h"
-#include	"animation.h"
-#include	"basecombatweapon.h"
 #include	"IEffects.h"
-#include	"vstdlib/random.h"
-#include	"engine/IEngineSound.h"
-#include	"ammodef.h"
 #include	"hl1_ai_basenpc.h"
-#include	"ai_navigator.h"
-#include	"decals.h"
-#include	"effect_dispatch_data.h"
-#include	"te_effect_dispatch.h"
 #include	"Sprite.h"
 
 ConVar sk_bigmomma_health_factor( "sk_bigmomma_health_factor", "1" );
@@ -235,7 +213,7 @@ public:
 	int RangeAttack1Conditions( float flDot, float flDist );	// Mortar launch
 
 
-	BOOL CanLayCrab( void ) 
+	int CanLayCrab( void ) 
 	{ 
 		if ( m_crabTime < gpGlobals->curtime && m_crabCount < BIG_MAXCHILDREN )
 		{
@@ -271,7 +249,7 @@ public:
 			return STRING( pTarget->m_iszReachSequence );	// netname holds node sequence
 		}
 		
-		return NULL;
+		return nullptr;
 	}
 
 
@@ -283,7 +261,7 @@ public:
 		{
 			return STRING( pTarget->m_iszPreSequence );
 		}
-		return NULL;
+		return nullptr;
 	}
 
 	float GetNodeDelay( void )
@@ -488,7 +466,7 @@ float CNPC_BigMomma::MaxYawSpeed ( void )
 
 void CNPC_BigMomma::Activate( void )
 {
-	if ( GetTarget() == NULL )
+	if ( !GetTarget() )
 		 Remember( bits_MEMORY_ADVANCE_NODE );	// Start 'er up
 
 	BaseClass::Activate();
@@ -500,12 +478,12 @@ void CNPC_BigMomma::NodeStart( string_t iszNextNode )
 
 	const char *pTargetName = STRING( m_iszTarget );
 
-	CBaseEntity *pTarget = NULL;
+	CBaseEntity *pTarget = nullptr;
 
 	if ( pTargetName )
-		 pTarget = gEntList.FindEntityByName( NULL, pTargetName );
+		 pTarget = gEntList.FindEntityByName( nullptr, pTargetName );
 
-	if ( pTarget == NULL )
+	if ( !pTarget )
 	{
 		//Msg( "BM: Finished the path!!\n" );
 		m_bDoneWithPath = true;
@@ -553,10 +531,10 @@ void CNPC_BigMomma::TraceAttack( const CTakeDamageInfo &info, const Vector &vecD
 {
 	CTakeDamageInfo dmgInfo = info;
 
-	if ( ptr->hitbox <= 9  )
+	if ( ptr->hitgroup != 1 )
 	{
 		// didn't hit the sack?
-		if ( m_flDmgTime != gpGlobals->curtime || (random->RandomInt( 0, 10 ) < 1) )
+		if ( m_flDmgTime != gpGlobals->curtime || (RandomInt( 0, 10 ) < 1) )
 		{
 			g_pEffects->Ricochet( ptr->endpos, ptr->plane.normal );
 			m_flDmgTime = gpGlobals->curtime;
@@ -571,7 +549,7 @@ void CNPC_BigMomma::TraceAttack( const CTakeDamageInfo &info, const Vector &vecD
 
 		if ( gpGlobals->curtime > m_painSoundTime )
 		{
-			m_painSoundTime = gpGlobals->curtime + random->RandomInt(1, 3);
+			m_painSoundTime = gpGlobals->curtime + RandomInt(1, 3);
 			EmitSound( "BigMomma.Pain" );
 		}
 	}
@@ -666,7 +644,7 @@ void CNPC_BigMomma::StartTask( const Task_t *pTask )
 	case TASK_PLAY_NODE_PRESEQUENCE:
 	case TASK_PLAY_NODE_SEQUENCE:
 		{
-			const char *pSequence = NULL;
+			const char *pSequence = nullptr;
 			int	iSequence;
 
 			if ( pTask->iTask == TASK_PLAY_NODE_SEQUENCE )
@@ -773,7 +751,7 @@ void CNPC_BigMomma::RunTask( const Task_t *pTask )
 		{
 			float distance;
 
-			if ( GetTarget() == NULL )
+			if ( !GetTarget() )
 				TaskFail( FAIL_NO_TARGET );
 			else
 			{
@@ -797,7 +775,7 @@ void CNPC_BigMomma::RunTask( const Task_t *pTask )
 		break;
 
 	case TASK_WAIT_NODE:
-		if ( GetTarget() != NULL && (GetTarget()->GetSpawnFlags() & SF_INFOBM_WAIT) )
+		if ( GetTarget() && (GetTarget()->GetSpawnFlags() & SF_INFOBM_WAIT) )
 			return;
 
 		if ( gpGlobals->curtime > m_flWaitFinished )
@@ -850,7 +828,7 @@ void CNPC_BigMomma::HandleAnimEvent( animevent_t *pEvent )
 
 			CBaseEntity *pList[8];
 			int count = UTIL_EntitiesInBox( pList, 8, mins, maxs, FL_NPC | FL_CLIENT );
-			CBaseEntity *pHurt = NULL;
+			CBaseEntity *pHurt = nullptr;
 
 			for ( int i = 0; i < count && !pHurt; i++ )
 			{
@@ -888,7 +866,7 @@ void CNPC_BigMomma::HandleAnimEvent( animevent_t *pEvent )
 					break;
 				}
 
-				pHurt->SetGroundEntity( NULL );
+				pHurt->SetGroundEntity( nullptr );
 				EmitSound( filter, entindex(), "BigMomma.AttackHit" );
 			}
 		}
@@ -940,7 +918,7 @@ void CNPC_BigMomma::HandleAnimEvent( animevent_t *pEvent )
 			break;
 
 		case BIG_AE_JUMP_FORWARD:
-			SetGroundEntity( NULL );
+			SetGroundEntity( nullptr );
 			SetAbsOrigin(GetAbsOrigin() + Vector ( 0 , 0 , 1) );// take him off ground so engine doesn't instantly reset onground 
 			SetAbsVelocity(vecFwd * 200 + vecUp * 500 );
 			break;
@@ -1112,7 +1090,7 @@ int CNPC_BigMomma::RangeAttack1Conditions( float flDot, float flDist )
 			Vector startPos = GetAbsOrigin();
 			startPos.z += 180;
 
-			m_vTossDir = VecCheckSplatToss( this, startPos, pEnemy->BodyTarget( GetAbsOrigin() ), random->RandomFloat( 150, 500 ) );
+			m_vTossDir = VecCheckSplatToss( this, startPos, pEnemy->BodyTarget( GetAbsOrigin() ), RandomFloat( 150, 500 ) );
 
 			if ( m_vTossDir != vec3_origin )
 				return COND_CAN_RANGE_ATTACK1;
@@ -1211,15 +1189,18 @@ void CBMortar::Precache()
 
 void CBMortar::Touch( CBaseEntity *pOther )
 {
+	if ( pOther->IsSolidFlagSet( FSOLID_TRIGGER | FSOLID_VOLUME_CONTENTS ) )
+		return;// fly through triggers
+
 	trace_t tr;
 	int		iPitch;
 
 	// splat sound
-	iPitch = random->RandomFloat( 90, 110 );
+	iPitch = RandomFloat( 90, 110 );
 
 	EmitSound( "NPC_BigMomma.SpitTouch1" );
 
-	switch ( random->RandomInt( 0, 1 ) )
+	switch ( RandomInt( 0, 1 ) )
 	{
 	case 0:
 		EmitSound( "NPC_BigMomma.SpitHit1" );
@@ -1251,7 +1232,7 @@ void CBMortar::Touch( CBaseEntity *pOther )
 	if ( !pOwner )
 		pOwner = this;
 
-	RadiusDamage( CTakeDamageInfo( this, pOwner, sk_bigmomma_dmg_blast.GetFloat(), DMG_ACID ), GetAbsOrigin(), sk_bigmomma_radius_blast.GetFloat(), CLASS_NONE, NULL );
+	RadiusDamage( CTakeDamageInfo( this, pOwner, sk_bigmomma_dmg_blast.GetFloat(), DMG_ACID ), GetAbsOrigin(), sk_bigmomma_radius_blast.GetFloat(), CLASS_NONE, nullptr );
 		
 	UTIL_Remove( pSprite );
 	UTIL_Remove( this );

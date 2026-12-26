@@ -26,6 +26,9 @@
 // >> CHL1NPCTalker
 //=============================================================================
 
+// NPCs that look for "the player" want the closest one in multiplayer
+CBasePlayer *HL1_GetNearestPlayer( const Vector &vecOrigin );
+
 class CHL1BaseNPC : public CAI_BaseNPC
 {
 	DECLARE_CLASS( CHL1BaseNPC, CAI_BaseNPC );
@@ -51,6 +54,8 @@ public:
 	void	EjectShell( const Vector &vecOrigin, const Vector &vecVelocity, float rotation, int iType );
 
 	virtual int		SelectDeadSchedule();
+	virtual int		SelectSchedule( void );
+	virtual void	RunTask( const Task_t *pTask );
 };
 
 // base for the placed monster_*_dead corpses, so they can be gibbed

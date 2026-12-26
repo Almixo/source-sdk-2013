@@ -5,11 +5,8 @@
 //=============================================================================//
 
 #include "cbase.h"
-#include "entityapi.h"
-#include "entityoutput.h"
 #include "ai_basenpc.h"
 #include "hl1_monstermaker.h"
-#include "mapentities.h"
 
 
 BEGIN_DATADESC( CNPCMaker )
@@ -23,6 +20,7 @@ BEGIN_DATADESC( CNPCMaker )
 
 	DEFINE_FIELD( m_cLiveChildren,			FIELD_INTEGER ),
 	DEFINE_FIELD( m_flGround,				FIELD_FLOAT ),
+	DEFINE_FIELD( m_bDepleted,				FIELD_BOOLEAN ),
 
 	// Inputs
 	DEFINE_INPUTFUNC( FIELD_VOID, "Spawn",	InputSpawnNPC ),
@@ -35,6 +33,8 @@ BEGIN_DATADESC( CNPCMaker )
 
 	// Function Pointers
 	DEFINE_THINKFUNC( MakerThink ),
+	DEFINE_USEFUNC( ToggleUse ),
+	DEFINE_USEFUNC( CyclicUse ),
 
 END_DATADESC()
 
@@ -49,6 +49,7 @@ void CNPCMaker::Spawn( void )
 {
 	SetSolid( SOLID_NONE );
 	m_cLiveChildren		= 0;
+	m_bDepleted			= false;
 	Precache();
 
 	// If I can make an infinite number of NPC, force them to fade
@@ -57,8 +58,32 @@ void CNPCMaker::Spawn( void )
 		m_spawnflags |= SF_NPCMAKER_FADE;
 	}
 
+	const bool bNamed = GetEntityName() != NULL_STRING;
+	const bool bCyclic = bNamed && HasSpawnFlags( SF_NPCMAKER_CYCLIC );
+
+	if ( bNamed )
+	{
+		if ( bCyclic )
+		{
+			SetUse( &CNPCMaker::CyclicUse );
+		}
+		else
+		{
+			SetUse( &CNPCMaker::ToggleUse );
+		}
+	}
+
+	if ( HasSpawnFlags( SF_NPCMAKER_START_ON ) )
+	{
+		m_bDisabled = false;
+	}
+	else if ( bCyclic )
+	{
+		m_bDisabled = true;
+	}
+
 	//Start on?
-	if ( m_bDisabled == false )
+	if ( !m_bDisabled )
 	{
 		SetThink ( &CNPCMaker::MakerThink );
 		SetNextThink( gpGlobals->curtime + m_flSpawnFrequency );
@@ -69,6 +94,21 @@ void CNPCMaker::Spawn( void )
 		SetThink ( &CBaseEntity::SUB_DoNothing );
 	}
 	m_flGround = 0;
+}
+
+
+//-----------------------------------------------------------------------------
+// Purpose: Half-Life maps name the live limit differently
+//-----------------------------------------------------------------------------
+bool CNPCMaker::KeyValue( const char *szKeyName, const char *szValue )
+{
+	if ( FStrEq( szKeyName, "m_imaxlivechildren" ) )
+	{
+		m_iMaxLiveChildren = atoi( szValue );
+		return true;
+	}
+
+	return BaseClass::KeyValue( szKeyName, szValue );
 }
 
 
@@ -110,7 +150,7 @@ bool CNPCMaker::CanMakeNPC( void )
 		for ( int i = 0; i < count; i++ )
 		{
 			//Don't build on top of another entity
-			if ( pList[i] == NULL )
+			if ( !pList[i] )
 				continue;
 
 			//If one of the entities is solid, then we can't spawn now
@@ -129,11 +169,7 @@ bool CNPCMaker::CanMakeNPC( void )
 //-----------------------------------------------------------------------------
 bool CNPCMaker::IsDepleted()
 {
-	// a negative count ( -1 in HL1 maps ) never runs out
-	if ( (m_spawnflags & SF_NPCMAKER_INF_CHILD) || m_iMaxNumNPCs != 0 )
-		return false;
-
-	return true;
+	return m_bDepleted;
 }
 
 
@@ -142,7 +178,11 @@ bool CNPCMaker::IsDepleted()
 //-----------------------------------------------------------------------------
 void CNPCMaker::Toggle( void )
 {
-	if ( m_bDisabled )
+	if ( HasSpawnFlags( SF_NPCMAKER_CYCLIC ) )
+	{
+		MakeNPC();
+	}
+	else if ( m_bDisabled )
 	{
 		Enable();
 	}
@@ -175,6 +215,27 @@ void CNPCMaker::Disable( void )
 {
 	m_bDisabled = true;
 	SetThink ( NULL );
+}
+
+
+//-----------------------------------------------------------------------------
+// Purpose: Turns the spawner on and off when targeted
+//-----------------------------------------------------------------------------
+void CNPCMaker::ToggleUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
+{
+	if ( ( useType == USE_ON && !m_bDisabled ) || ( useType == USE_OFF && m_bDisabled ) )
+		return;
+
+	Toggle();
+}
+
+
+//-----------------------------------------------------------------------------
+// Purpose: Makes one NPC each time it is targeted
+//-----------------------------------------------------------------------------
+void CNPCMaker::CyclicUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
+{
+	MakeNPC();
 }
 
 
@@ -229,7 +290,7 @@ void CNPCMaker::Precache( void )
 //-----------------------------------------------------------------------------
 void CNPCMaker::MakeNPC( void )
 {
-	if (!CanMakeNPC())
+	if ( IsDepleted() || !CanMakeNPC() )
 	{
 		return;
 	}
@@ -270,8 +331,11 @@ void CNPCMaker::MakeNPC( void )
 	{
 		m_iMaxNumNPCs--;
 
-		if ( IsDepleted() )
+		// a negative count ( -1 in HL1 maps ) never runs out
+		if ( m_iMaxNumNPCs == 0 )
 		{
+			m_bDepleted = true;
+
 			// Disable this forever.  Don't kill it because it still gets death notices
 			SetThink( NULL );
 			SetUse( NULL );

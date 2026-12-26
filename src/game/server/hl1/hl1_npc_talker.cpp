@@ -7,23 +7,12 @@
 //=============================================================================//
 #include "cbase.h"
 #include "hl1_npc_talker.h"
+#include "hl1_ai_basenpc.h"
 #include "scripted.h"
-#include "soundent.h"
-#include "animation.h"
-#include "entitylist.h"
-#include "ai_navigator.h"
-#include "ai_motor.h"
-#include "player.h"
-#include "vstdlib/random.h"
-#include "engine/IEngineSound.h"
-#include "npcevent.h"
 #include "ai_interactions.h"
 #include "doors.h"
 
-#include "effect_dispatch_data.h"
 #include "te_effect_dispatch.h"
-#include "hl1_ai_basenpc.h"
-#include "SoundEmitterSystem/isoundemittersystembase.h"
 
 ConVar hl1_debug_sentence_volume( "hl1_debug_sentence_volume", "0" );
 ConVar hl1_fixup_sentence_sndlevel( "hl1_fixup_sentence_sndlevel", "1" );
@@ -34,6 +23,7 @@ BEGIN_DATADESC( CHL1NPCTalker )
 
 	DEFINE_ENTITYFUNC( Touch ),
 	DEFINE_FIELD( m_bInBarnacleMouth,	FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_bSaidWounded,		FIELD_BOOLEAN ),
 	DEFINE_USEFUNC( FollowerUse ),
 
 END_DATADESC()
@@ -60,10 +50,34 @@ void CHL1NPCTalker::RunTask( const Task_t *pTask )
 
 
 
+		case TASK_MOVE_TO_TARGET_RANGE:
+			RunMoveToTargetRange( pTask->flTaskData, ACT_WALK, ACT_RUN );
+			break;
+
+		case TASK_FACE_PLAYER:
+		{
+			CBaseEntity *pPlayer = GetPlayerToFace();
+			if ( !pPlayer )
+			{
+				TaskFail( FAIL_NO_PLAYER );
+				break;
+			}
+
+			GetMotor()->SetIdealYawToTargetAndUpdate( pPlayer->GetAbsOrigin(), AI_KEEP_YAW_SPEED );
+			SetTurnActivity();
+			IdleHeadTurn( pPlayer );
+
+			if ( IsWaitFinished() && GetMotor()->DeltaIdealYaw() < 10 )
+			{
+				TaskComplete();
+			}
+			break;
+		}
+
 		case TASK_TALKER_CLIENT_STARE:
 		case TASK_TALKER_LOOK_AT_CLIENT:
 		{
-			CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+			CBasePlayer *pPlayer = HL1_GetNearestPlayer( GetAbsOrigin() );
 			
 			// track head to the client for a while.
 			if ( m_NPCState == NPC_STATE_IDLE		&& 
@@ -117,7 +131,7 @@ void CHL1NPCTalker::RunTask( const Task_t *pTask )
 
 		case TASK_WAIT_FOR_MOVEMENT:
 		{
-			if ( GetExpresser()->IsSpeaking() && GetSpeechTarget() != NULL)
+			if ( GetExpresser()->IsSpeaking() && GetSpeechTarget())
 			{
 				// ALERT(at_console, "walking, talking\n");
 				IdleHeadTurn( GetSpeechTarget(), GetExpresser()->GetTimeSpeechComplete() - gpGlobals->curtime );
@@ -134,7 +148,7 @@ void CHL1NPCTalker::RunTask( const Task_t *pTask )
 
 		case TASK_TALKER_EYECONTACT:
 		{
-			if (!IsMoving() && GetExpresser()->IsSpeaking() && GetSpeechTarget() != NULL)
+			if (!IsMoving() && GetExpresser()->IsSpeaking() && GetSpeechTarget())
 			{
 				// ALERT( at_console, "waiting %f\n", m_flStopTalkTime - gpGlobals->time );
 				IdleHeadTurn( GetSpeechTarget(), GetExpresser()->GetTimeSpeechComplete() - gpGlobals->curtime );
@@ -149,17 +163,13 @@ void CHL1NPCTalker::RunTask( const Task_t *pTask )
 				
 		default:
 		{
-			if ( GetExpresser()->IsSpeaking() && GetSpeechTarget() != NULL)
+			if ( GetExpresser()->IsSpeaking() && GetSpeechTarget())
 			{
 				IdleHeadTurn( GetSpeechTarget(), GetExpresser()->GetTimeSpeechComplete() - gpGlobals->curtime );
 			}
 			else if ( GetEnemy() && m_NPCState == NPC_STATE_COMBAT )
 			{
 				IdleHeadTurn( GetEnemy() );
-			}
-			else if ( GetFollowTarget() )
-			{
-				IdleHeadTurn( GetFollowTarget() );
 			}
 
 			BaseClass::RunTask( pTask );
@@ -170,6 +180,24 @@ void CHL1NPCTalker::RunTask( const Task_t *pTask )
 
 void CHL1NPCTalker::Event_Killed( const CTakeDamageInfo &info )
 {
+	// as in Half-Life, friends who see a player kill one of them turn on players
+	CBaseEntity *pAttacker = info.GetAttacker();
+	if ( pAttacker && pAttacker->IsPlayer() && m_NPCState != NPC_STATE_PRONE )
+	{
+		for ( int i = 0; i < TLK_CFRIENDS; i++ )
+		{
+			CBaseEntity *pFriend = nullptr;
+			while ( ( pFriend = EnumFriends( pFriend, i, true ) ) )
+			{
+				CAI_BaseNPC *pNPC = pFriend->MyNPCPointer();
+				if ( pNPC && pNPC->IsAlive() )
+					pNPC->Remember( bits_MEMORY_PROVOKED );
+			}
+		}
+
+		LimitHL1Followers( pAttacker, 0 );
+	}
+
 	SetUse( NULL );	
 	BaseClass::Event_Killed( info );
 
@@ -268,6 +296,30 @@ void CHL1NPCTalker::StartTask( const Task_t *pTask )
 			GetNavigator()->SetMovementActivity( ACT_WALK );
 			break;
 		}
+		case TASK_MOVE_TO_TARGET_RANGE:
+		{
+			if ( !GetTarget() )
+			{
+				TaskFail( FAIL_NO_TARGET );
+			}
+			else if ( (GetTarget()->GetAbsOrigin() - GetAbsOrigin()).Length2D() < pTask->flTaskData )
+			{
+				TaskComplete();
+			}
+			else if ( !MoveToFollowTarget( ACT_WALK, pTask->flTaskData ) )
+			{
+				TaskFail( FAIL_NO_ROUTE );
+			}
+			break;
+		}
+		case TASK_FACE_PLAYER:
+			SetWait( pTask->flTaskData );
+			break;
+		case TASK_HL1TALKER_CANT_FOLLOW:
+			StopFollowing( false );
+			Speak( TLK_STOP );
+			TaskComplete();
+			break;
 		case TASK_TALKER_SPEAK:
 			// ask question or make statement
 			FIdleSpeak();
@@ -286,13 +338,13 @@ void CHL1NPCTalker::StartTask( const Task_t *pTask )
 int CHL1NPCTalker::FIdleSpeak ( void )
 { 
 	if (!IsOkToSpeak())
-		return FALSE;
+		return false;
 
 	// player we're following is alive and wounded?
 	CBaseEntity *pLeader = GetFollowTarget();
 	if ( pLeader && pLeader->IsPlayer() && pLeader->IsAlive() )
 	{
-		AIConcept_t concept = NULL;
+		AIConcept_t concept = nullptr;
 
 		if ( pLeader->GetHealth() <= pLeader->GetMaxHealth() / 8 && !GetExpresser()->SpokeConcept( TLK_PLHURT3 ) )
 		{
@@ -311,7 +363,7 @@ int CHL1NPCTalker::FIdleSpeak ( void )
 		{
 			SetSpeechTarget( pLeader );
 			if ( Speak( concept ) )
-				return TRUE;
+				return true;
 		}
 	}
 
@@ -319,7 +371,7 @@ int CHL1NPCTalker::FIdleSpeak ( void )
 	// try to talk to any standing or sitting scientists nearby
 	CBaseEntity *pentFriend = FindNearestFriend( false );
 	CHL1NPCTalker *pentTalker = dynamic_cast<CHL1NPCTalker *>( pentFriend );
-	if (pentTalker && random->RandomInt(0,1) )
+	if (pentTalker && RandomInt(0,1) )
 	{
 		Speak( TLK_QUESTION );
 		SetSpeechTarget( pentFriend );
@@ -328,25 +380,25 @@ int CHL1NPCTalker::FIdleSpeak ( void )
 		pentTalker->SetAnswerQuestion( this );
 		pentTalker->GetExpresser()->BlockSpeechUntil( GetExpresser()->GetTimeSpeechComplete() );
 
-		GetExpresser()->BlockSpeechUntil( gpGlobals->curtime + random->RandomFloat(4.8, 5.2) );
+		GetExpresser()->BlockSpeechUntil( gpGlobals->curtime + RandomFloat(4.8, 5.2) );
 
 		//DevMsg( "Asking some question!\n" );
-		return TRUE;
+		return true;
 	}
-	else if ( random->RandomInt(0,1)) 	// otherwise, play an idle statement
+	else if ( RandomInt(0,1)) 	// otherwise, play an idle statement
 	{
 		//DevMsg( "Making idle statement!\n" );
 
 		Speak( TLK_IDLE );
 		// set global min delay for next conversation
-		GetExpresser()->BlockSpeechUntil( gpGlobals->curtime + random->RandomFloat(4.8, 5.2) );
-		return TRUE;
+		GetExpresser()->BlockSpeechUntil( gpGlobals->curtime + RandomFloat(4.8, 5.2) );
+		return true;
 	}
 
 	// never spoke
 	GetExpresser()->BlockSpeechUntil( 0 );
 	m_flNextIdleSpeechTime = gpGlobals->curtime + 3;
-	return FALSE;
+	return false;
 }
 
 
@@ -423,7 +475,107 @@ bool CHL1NPCTalker::IsValidSpeechTarget( int flags, CBaseEntity *pEntity )
 		return BaseClass::IsValidSpeechTarget( flags, pEntity );
 }
 
+//-----------------------------------------------------------------------------
+// Purpose: Returns the player being followed, if any. As in Half-Life this is
+//			simply the target entity, when that is a player.
+//-----------------------------------------------------------------------------
+CBaseEntity *CHL1NPCTalker::GetFollowTarget( void )
+{
+	CBaseEntity *pTarget = GetTarget();
 
+	if ( pTarget && pTarget->IsPlayer() )
+		return pTarget;
+
+	return nullptr;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Stop following a leader who has died, he may respawn before the
+//			schedule is selected again
+//-----------------------------------------------------------------------------
+void CHL1NPCTalker::PrescheduleThink( void )
+{
+	BaseClass::PrescheduleThink();
+
+	CBaseEntity *pLeader = GetFollowTarget();
+	if ( pLeader && !pLeader->IsAlive() )
+	{
+		StopFollowing( true );
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Build a path to the target entity
+//-----------------------------------------------------------------------------
+bool CHL1NPCTalker::MoveToFollowTarget( Activity activity, float flRange )
+{
+	AI_NavGoal_t goal( GetTarget()->GetAbsOrigin(), activity );
+	goal.pTarget = GetTarget();
+
+	return GetNavigator()->SetGoal( goal );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Half-Life's TASK_MOVE_TO_TARGET_RANGE, walking when close and
+//			running when far behind
+//-----------------------------------------------------------------------------
+void CHL1NPCTalker::RunMoveToTargetRange( float flRange, Activity walkActivity, Activity runActivity )
+{
+	CBaseEntity *pTarget = GetTarget();
+
+	if ( !pTarget )
+	{
+		TaskFail( FAIL_NO_TARGET );
+		return;
+	}
+
+	if ( GetNavigator()->GetGoalType() == GOALTYPE_NONE )
+	{
+		TaskComplete();
+		return;
+	}
+
+	Vector vecGoal = GetNavigator()->GetGoalPos();
+	float flDistance = ( vecGoal - GetAbsOrigin() ).Length2D();
+
+	// Re-evaluate when you think you're finished, or the target has moved too far
+	if ( GetNavigator()->GetNavType() != NAV_JUMP &&
+		 ( flDistance < flRange || ( vecGoal - pTarget->GetAbsOrigin() ).Length() > flRange * 0.5 ) )
+	{
+		flDistance = ( pTarget->GetAbsOrigin() - GetAbsOrigin() ).Length2D();
+		GetNavigator()->UpdateGoalPos( pTarget->GetAbsOrigin() );
+	}
+
+	// overlap the range to prevent oscillation
+	if ( flDistance < flRange )
+	{
+		TaskComplete();
+		GetNavigator()->StopMoving();
+	}
+	else if ( flDistance < 190 && GetNavigator()->GetMovementActivity() != walkActivity )
+	{
+		GetNavigator()->SetMovementActivity( walkActivity );
+	}
+	else if ( flDistance >= 270 && GetNavigator()->GetMovementActivity() != runActivity )
+	{
+		GetNavigator()->SetMovementActivity( runActivity );
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Who TASK_FACE_PLAYER turns to
+//-----------------------------------------------------------------------------
+CBaseEntity *CHL1NPCTalker::GetPlayerToFace( void )
+{
+	if ( GetFollowTarget() )
+		return GetFollowTarget();
+
+	return HL1_GetNearestPlayer( GetAbsOrigin() );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
 int CHL1NPCTalker::SelectSchedule ( void )
 {
 	switch( m_NPCState )
@@ -441,11 +593,40 @@ int CHL1NPCTalker::SelectSchedule ( void )
 		}
 	}
 
+	// complain once about being wounded, as Half-Life does
+	if ( !m_bSaidWounded && m_NPCState == NPC_STATE_IDLE && m_iHealth <= m_iMaxHealth * 0.75f )
+	{
+		GetExpresser()->ClearSpokeConcept( TLK_WOUND );
+		m_bSaidWounded = Speak( TLK_WOUND );
+	}
+
 	// CAI_PlayerAlly plays the pain sound on every new schedule while a wounded ally
 	// has not spoken TLK_WOUND. HL1 talkers only cry out when they are actually hit.
 	if ( !SpokeConcept( TLK_WOUND ) )
 	{
-		SetSpokeConcept( TLK_WOUND, NULL, false );
+		SetSpokeConcept( TLK_WOUND, nullptr, false );
+	}
+
+	if ( m_NPCState == NPC_STATE_IDLE || m_NPCState == NPC_STATE_ALERT )
+	{
+		if ( GetFollowTarget() )
+		{
+			if ( !GetEnemy() )
+			{
+				if ( HasCondition( COND_LIGHT_DAMAGE ) || HasCondition( COND_HEAVY_DAMAGE ) )
+					return SCHED_SMALL_FLINCH;
+
+				if ( HasCondition( COND_PLAYER_PUSHING ) )
+					return SCHED_HL1TALKER_FOLLOW_MOVE_AWAY;
+
+				return SCHED_TARGET_FACE;
+			}
+		}
+		else if ( HasCondition( COND_PLAYER_PUSHING ) )
+		{
+			// Player wants me to move
+			return SCHED_HL1TALKER_MOVE_AWAY;
+		}
 	}
 
 	return BaseClass::SelectSchedule();
@@ -453,6 +634,11 @@ int CHL1NPCTalker::SelectSchedule ( void )
 
 void CHL1NPCTalker::Precache()
 {
+	// the base talker looks for HL2 classnames
+	m_szFriends[0] = "monster_scientist";
+	m_szFriends[1] = "monster_sitting_scientist";
+	m_szFriends[2] = "monster_barney";
+
 	BaseClass::Precache();
 
 	PrecacheScriptSound( "Barney.Close" );
@@ -475,7 +661,7 @@ bool CHL1NPCTalker::HandleInteraction(int interactionType, void *data, CBaseComb
 
 		CSoundParameters params;
 
-		if ( GetParametersForSound( "Barney.Close", params, NULL ) )
+		if ( GetParametersForSound( "Barney.Close", params, nullptr ) )
 		{
 			EmitSound_t ep( params );
 			ep.m_nPitch = GetExpresser()->GetVoicePitch();
@@ -492,7 +678,7 @@ bool CHL1NPCTalker::HandleInteraction(int interactionType, void *data, CBaseComb
 	{
 		if ( GetFlags() & FL_ONGROUND )
 		{
-			SetGroundEntity( NULL );
+			SetGroundEntity( nullptr );
 		}
 		
 		if ( GetState() == NPC_STATE_SCRIPT )
@@ -513,8 +699,23 @@ bool CHL1NPCTalker::HandleInteraction(int interactionType, void *data, CBaseComb
 	return false;
 }
 
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
 void CHL1NPCTalker::StartFollowing(	CBaseEntity *pLeader )
 {
+	if ( m_hCine )
+	{
+		m_hCine->CancelScript();
+	}
+
+	if ( GetEnemy() )
+	{
+		SetIdealState( NPC_STATE_ALERT );
+	}
+
+	SetTarget( pLeader );
+
 	if ( !HasSpawnFlags( SF_NPC_GAG ) )
 	{
 		if ( m_iszUse != NULL_STRING )
@@ -529,7 +730,27 @@ void CHL1NPCTalker::StartFollowing(	CBaseEntity *pLeader )
 		SetSpeechTarget( pLeader );
 	}
 
-	BaseClass::StartFollowing( pLeader );
+	// Don't say hi after you've started following
+	GetExpresser()->SetSpokeConcept( TLK_HELLO, nullptr );
+	ClearCondition( COND_PLAYER_PUSHING );
+	ClearSchedule( "Started following" );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+bool CHL1NPCTalker::CanFollow( void )
+{
+	if ( m_NPCState == NPC_STATE_SCRIPT )
+	{
+		if ( !m_hCine || !m_hCine->CanInterrupt() )
+			return false;
+	}
+
+	if ( !IsAlive() )
+		return false;
+
+	return !GetFollowTarget();
 }
 
 int CHL1NPCTalker::PlayScriptedSentence( const char *pszSentence, float delay, float volume, soundlevel_t soundlevel, bool bConcurrent, CBaseEntity *pListener )
@@ -569,29 +790,54 @@ void CHL1NPCTalker::Touch( CBaseEntity *pOther )
 		 return;
 
 	BaseClass::Touch(pOther);
+
+	// face whoever is pushing, TASK_MOVE_AWAY_PATH backs away from the ideal yaw
+	if ( pOther->IsPlayer() && HasCondition( COND_PLAYER_PUSHING ) )
+	{
+		GetMotor()->SetIdealYawToTarget( pOther->GetAbsOrigin() );
+	}
 }
 
-void CHL1NPCTalker::StopFollowing( void )
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void CHL1NPCTalker::StopFollowing( bool bClearSchedule )
 {
-	// only say goodbye if we were actually following someone
-	if ( GetFollowTarget() && !(m_afMemory & bits_MEMORY_PROVOKED) )
-	{
-		if ( !HasSpawnFlags( SF_NPC_GAG ) )
-		{
-			if ( m_iszUnUse != NULL_STRING )
-			{
-				PlaySentence( STRING( m_iszUnUse ), 0.0f );
-			}
-			else
-			{
-				Speak( TLK_STOPFOLLOW );
-			}
+	CBaseEntity *pLeader = GetFollowTarget();
+	if ( !pLeader )
+		return;
 
-			SetSpeechTarget( GetFollowTarget() );
+	if ( !HasMemory( bits_MEMORY_PROVOKED ) && !HasSpawnFlags( SF_NPC_GAG ) )
+	{
+		if ( m_iszUnUse != NULL_STRING )
+		{
+			PlaySentence( STRING( m_iszUnUse ), 0.0f );
 		}
+		else
+		{
+			Speak( TLK_STOPFOLLOW );
+		}
+
+		SetSpeechTarget( pLeader );
 	}
 
-	BaseClass::StopFollowing();
+	// Stop him from walking toward the player
+	if ( GetNavigator()->GetGoalTarget() == pLeader )
+	{
+		GetNavigator()->StopMoving();
+	}
+
+	SetTarget( nullptr );
+
+	if ( bClearSchedule )
+	{
+		ClearSchedule( "Stopped following" );
+	}
+
+	if ( GetEnemy() )
+	{
+		SetIdealState( NPC_STATE_COMBAT );
+	}
 }
 
 void CHL1NPCTalker::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator )
@@ -601,37 +847,46 @@ void CHL1NPCTalker::TraceAttack( const CTakeDamageInfo &info, const Vector &vecD
 	CAI_BaseNPC::TraceAttack( info, vecDir, ptr, pAccumulator );
 }
 
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
 void CHL1NPCTalker::FollowerUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
 {
 	// Don't allow use during a scripted_sentence
 	if ( GetUseTime() > gpGlobals->curtime )
 		return;
 
-	if ( m_hCine && !m_hCine->CanInterrupt() )
-		 return;
-
-	if ( pCaller != NULL && pCaller->IsPlayer() )
+	if ( pCaller && pCaller->IsPlayer() )
 	{
 		// Pre-disaster followers can't be used
 		if ( m_spawnflags & SF_NPC_PREDISASTER )
 		{
 			SetSpeechTarget( pCaller );
 			DeclineFollowing();
-			return;
+		}
+		else if ( CanFollow() )
+		{
+			// keep at most one existing follower before this one joins
+			LimitHL1Followers( pCaller, 1 );
+
+			if ( HasMemory( bits_MEMORY_PROVOKED ) )
+			{
+				DevMsg( "I'm not following you, you evil person!\n" );
+			}
+			else
+			{
+				StartFollowing( pCaller );
+			}
+		}
+		else
+		{
+			StopFollowing( true );
 		}
 	}
-
-	// As in GoldSrc, keep at most one existing follower before this one joins
-	if ( pCaller != NULL && pCaller->IsPlayer() && !GetFollowTarget() && IsInterruptable() && !HasMemory( bits_MEMORY_PROVOKED ) )
-	{
-		LimitHL1Followers( pCaller, 1 );
-	}
-
-	BaseClass::FollowerUse( pActivator, pCaller, useType, value );
 }
 
 //=========================================================
-// LimitFollowers is compiled out of the base FollowerUse
+// The base LimitFollowers searches by HL2 class names
 //=========================================================
 void CHL1NPCTalker::LimitHL1Followers( CBaseEntity *pPlayer, int maxFollowers )
 {
@@ -651,14 +906,32 @@ void CHL1NPCTalker::LimitHL1Followers( CBaseEntity *pPlayer, int maxFollowers )
 	}
 }
 
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
 int CHL1NPCTalker::TranslateSchedule( int scheduleType )
 {
+	switch( scheduleType )
+	{
+	case SCHED_TARGET_FACE:
+		// speak during 'use', rolled once per think as Source can pick several schedules in one
+		if ( gpGlobals->curtime >= m_flNextUseSpeakRoll )
+		{
+			m_flNextUseSpeakRoll = gpGlobals->curtime + 0.1f;
+
+			if ( RandomInt( 0, 99 ) < 2 )
+				return SCHED_HL1TALKER_IDLE_SPEAK_WAIT;
+		}
+
+		return SCHED_IDLE_STAND;
+	}
+
 	return BaseClass::TranslateSchedule( scheduleType );
 }
 
 float CHL1NPCTalker::PickLookTarget( bool bExcludePlayers, float minTime, float maxTime )
 {
-	return random->RandomFloat( 5.0f, 10.0f );
+	return RandomFloat( 5.0f, 10.0f );
 }
 
 void CHL1NPCTalker::IdleHeadTurn( CBaseEntity *pTarget, float flDuration, float flImportance )
@@ -674,7 +947,7 @@ void CHL1NPCTalker::IdleHeadTurn( CBaseEntity *pTarget, float flDuration, float 
 	// Fill in a duration if we haven't specified one
 	if ( flDuration == 0.0f )
 	{
-		 flDuration = random->RandomFloat( 2.0, 4.0 );
+		 flDuration = RandomFloat( 2.0, 4.0 );
 	}
 
 	// Add a look target
@@ -769,22 +1042,54 @@ int CHL1NPCTalker::SelectDeadSchedule()
 AI_BEGIN_CUSTOM_NPC( monster_hl1talker, CHL1NPCTalker )
 
 	DECLARE_TASK( TASK_HL1TALKER_FOLLOW_WALK_PATH_FOR_UNITS )
+	DECLARE_TASK( TASK_HL1TALKER_CANT_FOLLOW )
 
 	//=========================================================
-	// > SCHED_HL1TALKER_MOVE_AWAY_FOLLOW
+	// > SCHED_HL1TALKER_FOLLOW_MOVE_AWAY
 	//=========================================================
 	DEFINE_SCHEDULE 
 	(
 		SCHED_HL1TALKER_FOLLOW_MOVE_AWAY,
 
 		"	Tasks"
-		"		 TASK_SET_FAIL_SCHEDULE					SCHEDULE:SCHED_TARGET_FACE"
-		"		 TASK_STORE_LASTPOSITION				0"
-		"		 TASK_MOVE_AWAY_PATH					100"
+		"		 TASK_SET_FAIL_SCHEDULE						SCHEDULE:SCHED_TARGET_FACE"
+		"		 TASK_STORE_LASTPOSITION					0"
+		"		 TASK_MOVE_AWAY_PATH						100"
 		"		 TASK_HL1TALKER_FOLLOW_WALK_PATH_FOR_UNITS	100"
-		"		 TASK_STOP_MOVING						0"
-		"		 TASK_FACE_PLAYER						0"
-		"		 TASK_SET_ACTIVITY						ACT_IDLE"
+		"		 TASK_STOP_MOVING							0"
+		"		 TASK_SET_SCHEDULE							SCHEDULE:SCHED_TARGET_FACE"
+		""
+		"	Interrupts"
+	)
+
+	//=========================================================
+	// > SCHED_HL1TALKER_MOVE_AWAY
+	//=========================================================
+	DEFINE_SCHEDULE 
+	(
+		SCHED_HL1TALKER_MOVE_AWAY,
+
+		"	Tasks"
+		"		 TASK_SET_FAIL_SCHEDULE						SCHEDULE:SCHED_HL1TALKER_MOVE_AWAY_FAIL"
+		"		 TASK_STORE_LASTPOSITION					0"
+		"		 TASK_MOVE_AWAY_PATH						100"
+		"		 TASK_HL1TALKER_FOLLOW_WALK_PATH_FOR_UNITS	100"
+		"		 TASK_STOP_MOVING							0"
+		"		 TASK_FACE_PLAYER							0.5"
+		""
+		"	Interrupts"
+	)
+
+	//=========================================================
+	// > SCHED_HL1TALKER_MOVE_AWAY_FAIL
+	//=========================================================
+	DEFINE_SCHEDULE 
+	(
+		SCHED_HL1TALKER_MOVE_AWAY_FAIL,
+
+		"	Tasks"
+		"		TASK_STOP_MOVING			0"
+		"		TASK_FACE_PLAYER			0.5"
 		""
 		"	Interrupts"
 	)
@@ -797,14 +1102,16 @@ AI_BEGIN_CUSTOM_NPC( monster_hl1talker, CHL1NPCTalker )
 		SCHED_HL1TALKER_IDLE_SPEAK_WAIT,
 
 		"	Tasks"
-		"		TASK_SET_ACTIVITY			ACTIVITY:ACT_IDLE"	// Stop and talk
-		"		TASK_FACE_PLAYER			0"
+		"		TASK_SET_ACTIVITY			ACTIVITY:ACT_SIGNAL3"	// Stop and talk
+		"		TASK_TALKER_SPEAK			0"
+		"		TASK_TALKER_EYECONTACT		0"
+		"		TASK_WAIT					2"
 		""
 		"	Interrupts"
 		"		COND_NEW_ENEMY"
+		"		COND_PLAYER_PUSHING"
 		"		COND_LIGHT_DAMAGE"
 		"		COND_HEAVY_DAMAGE"
-		"		COND_HEAR_DANGER"
 	)
 
 	//=========================================================

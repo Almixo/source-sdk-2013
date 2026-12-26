@@ -10,24 +10,10 @@
 //=========================================================
 
 #include	"cbase.h"
-#include	"ai_default.h"
-#include	"ai_task.h"
-#include	"ai_schedule.h"
-#include	"ai_node.h"
-#include	"ai_hull.h"
-#include	"ai_hint.h"
-#include	"ai_memory.h"
-#include	"ai_route.h"
-#include	"ai_motor.h"
-#include	"soundent.h"
-#include	"game.h"
 #include	"npcevent.h"
-#include	"entitylist.h"
-#include	"activitylist.h"
-#include	"animation.h"
 #include	"IEffects.h"
-#include	"vstdlib/random.h"
 #include "ai_baseactor.h"
+#include "hl1_ai_basenpc.h"
 
 //=========================================================
 // Monster's Anim Events Go Here
@@ -113,7 +99,7 @@ void CNPC_GMan::HandleAnimEvent( animevent_t *pEvent )
 //=========================================================
 int CNPC_GMan::GetSoundInterests ( void )
 {
-	return	NULL;
+	return	0;
 }
 
 //=========================================================
@@ -162,10 +148,7 @@ void CNPC_GMan::StartTask( const Task_t *pTask )
 	switch( pTask->iTask )
 	{
 	case TASK_WAIT:
-		if (m_hPlayer == NULL)
-		{
-			m_hPlayer = gEntList.FindEntityByClassname( NULL, "player" );
-		}
+		m_hPlayer = HL1_GetNearestPlayer( GetAbsOrigin() );
 		break;
 	}
 
@@ -178,12 +161,12 @@ void CNPC_GMan::RunTask( const Task_t *pTask )
 	{
 	case TASK_WAIT:
 		// look at who I'm talking to
-		if (m_flTalkTime > gpGlobals->curtime && m_hTalkTarget != NULL)
+		if (m_flTalkTime > gpGlobals->curtime && m_hTalkTarget)
 		{
 			AddLookTarget( m_hTalkTarget->GetAbsOrigin(), 1.0, 2.0 );
 		}
 		// look at player, but only if playing a "safe" idle animation
-		else if (m_hPlayer != NULL && (GetSequence() == 0 || IsInC5A1()) )
+		else if (m_hPlayer && (GetSequence() == 0 || IsInC5A1()) )
 		{
 			 AddLookTarget( m_hPlayer->EyePosition(), 1.0, 3.0 );
 		}
@@ -191,7 +174,7 @@ void CNPC_GMan::RunTask( const Task_t *pTask )
 		{
 			// Just center the head forward.
 			Vector forward;
-			GetVectors( &forward, NULL, NULL );
+			GetVectors( &forward, nullptr, nullptr );
 
 			AddLookTarget( GetAbsOrigin() + forward * 12.0f, 1.0, 1.0 );
 			SetBoneController( 0, 0 );
@@ -219,7 +202,7 @@ int CNPC_GMan::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 	if ( inputInfo.GetDamage() >= 20 )
 		 SetCondition( COND_HEAVY_DAMAGE );
 	
-	return TRUE;
+	return true;
 }
 
 

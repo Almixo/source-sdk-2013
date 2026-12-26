@@ -5,26 +5,8 @@
 // $NoKeywords: $
 //=============================================================================//
 #include "cbase.h"
-#include "beam_shared.h"
-#include	"ai_default.h"
-#include	"ai_task.h"
-#include	"ai_schedule.h"
-#include	"ai_node.h"
-#include	"ai_hull.h"
-#include	"ai_hint.h"
-#include	"ai_memory.h"
 #include	"ai_route.h"
-#include	"ai_motor.h"
-#include "activitylist.h"
-#include "game.h"
 #include "npcevent.h"
-#include "player.h"
-#include "entitylist.h"
-#include "soundenvelope.h"
-#include "shake.h"
-#include "ndebugoverlay.h"
-#include "vstdlib/random.h"
-#include "engine/IEngineSound.h"
 #include "hl1_npc_ichthyosaur.h"
 
 ConVar sk_ichthyosaur_health ( "sk_ichthyosaur_health", "0" );
@@ -266,7 +248,7 @@ int CNPC_Ichthyosaur::TranslateSchedule( int scheduleType )
 		if ( m_flLastAttackSound < gpGlobals->curtime )
 		{
 			AttackSound();
-			m_flLastAttackSound = gpGlobals->curtime + random->RandomFloat( 2.0f, 4.0f );
+			m_flLastAttackSound = gpGlobals->curtime + RandomFloat( 2.0f, 4.0f );
 		}
 
 		break;
@@ -353,7 +335,7 @@ void CNPC_Ichthyosaur::MoveExecute_Alive(float flInterval)
 	// If we're attacking, accelerate to max speed
 	if (m_bOnAttack && m_flFlyingSpeed < m_flMaxSpeed)
 	{
-		m_flFlyingSpeed = MIN( m_flMaxSpeed, m_flFlyingSpeed+40 );
+		m_flFlyingSpeed = Min( m_flMaxSpeed, m_flFlyingSpeed+40 );
 	}
 
 	if (m_flFlyingSpeed < 180)
@@ -502,6 +484,14 @@ void CNPC_Ichthyosaur::MoveExecute_Alive(float flInterval)
 
 	SetAbsAngles( angAbsAngles );
 
+	// WalkMove never calls Touch, so look for running into our prey ourselves
+	trace_t tr;
+	UTIL_TraceEntity( this, GetAbsOrigin(), GetAbsOrigin() + m_SaveVelocity * flInterval, MASK_NPCSOLID, &tr );
+	if ( tr.m_pEnt )
+	{
+		BiteTouch( tr.m_pEnt );
+	}
+
 	//Move along the current velocity vector
 	if ( WalkMove( m_SaveVelocity * flInterval, MASK_NPCSOLID ) == false )
 	{
@@ -577,7 +567,7 @@ void CNPC_Ichthyosaur::RunTask(const Task_t *pTask )
 	{
 	case TASK_ICHTHYOSAUR_CIRCLE_ENEMY:
 
-		if (GetEnemy() == NULL )
+		if (!GetEnemy() )
 		{
 			TaskComplete( );
 		}
@@ -707,15 +697,15 @@ void CNPC_Ichthyosaur::RunTask(const Task_t *pTask )
 //-----------------------------------------------------------------------------
 int CNPC_Ichthyosaur::MeleeAttack1Conditions( float flDot, float flDist )
 {
-	// Enemy must be submerged with us
-	if ( GetEnemy() && GetEnemy()->GetWaterLevel() != GetWaterLevel() )
+	// Enemy must be in the water, though their head needn't be under it
+	if ( GetEnemy() && GetEnemy()->GetWaterLevel() == WL_NotInWater )
 		return COND_NONE;
 
 	Vector	predictedDir	= ( (GetEnemy()->GetAbsOrigin()+(GetEnemy()->GetSmoothedVelocity())) - GetAbsOrigin() );	
 	float	flPredictedDist = VectorNormalize( predictedDir );
 	
 	Vector	vBodyDir;
-	GetVectors( &vBodyDir, NULL, NULL );
+	GetVectors( &vBodyDir, nullptr, nullptr );
 
 	float	flPredictedDot	= DotProduct( predictedDir, vBodyDir );
 
@@ -735,7 +725,7 @@ int CNPC_Ichthyosaur::RangeAttack1Conditions( float flDot, float flDist )
 {
 	CBaseEntity *pEnemy = GetEnemy();
 	
-	if( pEnemy && pEnemy->GetWaterLevel() != GetWaterLevel() )
+	if( pEnemy && pEnemy->GetWaterLevel() == WL_NotInWater )
 	{
 		return COND_NONE;
 	}
@@ -767,10 +757,10 @@ void CNPC_Ichthyosaur::BiteTouch( CBaseEntity *pOther )
 //=========================================================
 void CNPC_Ichthyosaur::HandleAnimEvent( animevent_t *pEvent )
 {
-	int bDidAttack = FALSE;
+	int bDidAttack = false;
 	Vector vForward, vRight;
 	QAngle angles = GetAbsAngles();
-	AngleVectors( angles, &vForward, &vRight, NULL );
+	AngleVectors( angles, &vForward, &vRight, nullptr );
 
 	switch( pEvent->event )
 	{
@@ -779,7 +769,7 @@ void CNPC_Ichthyosaur::HandleAnimEvent( animevent_t *pEvent )
 		{
 			CBaseEntity* hEnemy = GetEnemy();
 
-			if (hEnemy != NULL && FVisible( hEnemy ))
+			if (hEnemy && FVisible( hEnemy ))
 			{
 				CBaseEntity *pHurt = GetEnemy();
 
@@ -815,7 +805,7 @@ void CNPC_Ichthyosaur::HandleAnimEvent( animevent_t *pEvent )
 			// Do our bite sound
 			BiteSound();
 
-			bDidAttack = TRUE;
+			bDidAttack = true;
 		}
 		break;
 	default:
@@ -847,7 +837,7 @@ void CNPC_Ichthyosaur::NPCThink ( void )
 		m_nSkin = EYE_CLOSED;
 		if (m_flBlink + 0.2 < gpGlobals->curtime)
 		{
-			m_flBlink = gpGlobals->curtime + random->RandomFloat( 3, 4 );
+			m_flBlink = gpGlobals->curtime + RandomFloat( 3, 4 );
 			if (m_bOnAttack)
 				m_nSkin = EYE_MAD;
 			else
@@ -893,7 +883,7 @@ Vector CNPC_Ichthyosaur::DoProbe( const Vector &Probe )
 	//NDebugOverlay::Line( tr.startpos, tr.endpos, 255.0f*(1.0f-tr.fraction), 255.0f * tr.fraction, 0.0f, true, 0.05f );
 	//NOTENOTE: Debug end
 
-	if (bBumpedSomething && (GetEnemy() == NULL || !tr.m_pEnt || tr.m_pEnt->entindex() != GetEnemy()->entindex()))
+	if (bBumpedSomething && (!GetEnemy() || !tr.m_pEnt || tr.m_pEnt->entindex() != GetEnemy()->entindex()))
 	{
 		Vector ProbeDir = Probe - GetAbsOrigin();
 
@@ -1017,7 +1007,7 @@ void CNPC_Ichthyosaur::GatherEnemyConditions( CBaseEntity *pEnemy )
 
 	if ( HasCondition( COND_ENEMY_UNREACHABLE ) == false )
 	{
-		if( pEnemy == NULL || pEnemy->GetWaterLevel() != GetWaterLevel() )
+		if( !pEnemy || pEnemy->GetWaterLevel() == WL_NotInWater )
 		{
 			SetCondition( COND_ENEMY_UNREACHABLE );
 		}

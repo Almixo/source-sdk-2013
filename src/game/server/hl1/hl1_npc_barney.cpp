@@ -167,7 +167,7 @@ Class_T	CNPC_Barney::Classify ( void )
 //=========================================================
 void CNPC_Barney::AlertSound( void )
 {
-	if ( GetEnemy() != NULL )
+	if ( GetEnemy() )
 	{
 		if ( IsOkToSpeak() )
 		{
@@ -240,7 +240,7 @@ bool CNPC_Barney::CheckRangeAttack1 ( float flDot, float flDist )
 
 			UTIL_TraceLine( shootOrigin, shootTarget, MASK_SOLID, this, COLLISION_GROUP_NONE, &tr );
 
-			if ( tr.fraction == 1.0 || (tr.m_pEnt != NULL && tr.m_pEnt == pEnemy) )
+			if ( tr.fraction == 1.0 || (tr.m_pEnt && tr.m_pEnt == pEnemy) )
 				m_fLastAttackCheck = true;
 			else
 				m_fLastAttackCheck = false;
@@ -259,7 +259,7 @@ bool CNPC_Barney::CheckRangeAttack1 ( float flDot, float flDist )
 //------------------------------------------------------------------------------
 int CNPC_Barney::RangeAttack1Conditions( float flDot, float flDist )
 {
-	if (GetEnemy() == NULL)
+	if (!GetEnemy())
 	{
 		return( COND_NONE );
 	}
@@ -335,7 +335,7 @@ int CNPC_Barney::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 	{
 		// This is a heurstic to determine if the player intended to harm me
 		// If I have an enemy, we can't establish intent (may just be crossfire)
-		if ( GetEnemy() == NULL )
+		if ( !GetEnemy() )
 		{
 			// If the player was facing directly at me, or I'm already suspicious, get mad
 			if ( HasMemory( bits_MEMORY_SUSPICIOUS ) || IsFacing( inputInfo.GetAttacker(), GetAbsOrigin() ) )
@@ -375,7 +375,7 @@ void CNPC_Barney::PainSound( const CTakeDamageInfo &info )
 	CPASAttenuationFilter filter( this );
 
 	CSoundParameters params;
-	if ( GetParametersForSound( "Barney.Pain", params, NULL ) )
+	if ( GetParametersForSound( "Barney.Pain", params, nullptr ) )
 	{
 		params.pitch = GetExpresser()->GetVoicePitch();
 
@@ -393,7 +393,7 @@ void CNPC_Barney::DeathSound( const CTakeDamageInfo &info )
 	CPASAttenuationFilter filter( this );
 
 	CSoundParameters params;
-	if ( GetParametersForSound( "Barney.Die", params, NULL ) )
+	if ( GetParametersForSound( "Barney.Die", params, nullptr ) )
 	{
 		params.pitch = GetExpresser()->GetVoicePitch();
 
@@ -440,7 +440,7 @@ void CNPC_Barney::Event_Killed( const CTakeDamageInfo &info )
 		// drop the gun!
 		Vector vecGunPos;
 		QAngle angGunAngles;
-		CBaseEntity *pGun = NULL;
+		CBaseEntity *pGun = nullptr;
 
 		SetBodygroup( 1, BARNEY_BODY_GUNGONE);
 
@@ -458,7 +458,7 @@ void CNPC_Barney::RunTask( const Task_t *pTask )
 	switch ( pTask->iTask )
 	{
 	case TASK_RANGE_ATTACK1:
-		if (GetEnemy() != NULL && (GetEnemy()->IsPlayer()))
+		if (GetEnemy() && (GetEnemy()->IsPlayer()))
 		{
 			m_flPlaybackRate = 1.5;
 		}
@@ -511,7 +511,7 @@ int CNPC_Barney::TranslateSchedule( int scheduleType )
 	switch( scheduleType )
 	{
 	case SCHED_ARM_WEAPON:
-		if ( GetEnemy() != NULL )
+		if ( GetEnemy() )
 		{
 			// face enemy, then draw.
 			return SCHED_BARNEY_ENEMY_DRAW;
@@ -584,32 +584,22 @@ int CNPC_Barney::SelectSchedule( void )
 	if ( m_NPCState == NPC_STATE_PRONE )
 		return BaseClass::SelectSchedule();
 
-	if ( m_NPCState == NPC_STATE_COMBAT || GetEnemy() != NULL )
+	// grenades come before anything else, drawing the gun included
+	if ( HasCondition( COND_HEAR_DANGER ) )
+	{
+		CSound *pSound = GetBestSound();
+
+		if ( pSound && pSound->IsSoundType( SOUND_DANGER ) )
+			return SCHED_TAKE_COVER_FROM_BEST_SOUND;
+	}
+
+	if ( m_NPCState == NPC_STATE_COMBAT || GetEnemy() )
 	{
 		// Priority action!
 		if (!m_fGunDrawn )
 			return SCHED_ARM_WEAPON;
 	}
 
-	if ( GetFollowTarget() == NULL )
-	{
-		if ( HasCondition( COND_PLAYER_PUSHING ) && !(GetSpawnFlags() & SF_NPC_PREDISASTER ) )	// Player wants me to move
-			return SCHED_HL1TALKER_FOLLOW_MOVE_AWAY;
-	}
-
-	if ( BehaviorSelectSchedule() )
-		return BaseClass::SelectSchedule();
-
-	if ( HasCondition( COND_HEAR_DANGER ) )
-	{
-		CSound *pSound;
-		pSound = GetBestSound();
-
-		ASSERT( pSound != NULL );
-
-		if ( pSound && pSound->IsSoundType( SOUND_DANGER ) )
-			return SCHED_TAKE_COVER_FROM_BEST_SOUND;
-	}
 	if ( HasCondition( COND_ENEMY_DEAD ) && IsOkToSpeak() )
 	{
 		Speak( BA_KILL );
@@ -655,21 +645,6 @@ int CNPC_Barney::SelectSchedule( void )
 			return SCHED_SMALL_FLINCH;
 		}
 
-		if ( GetEnemy() == NULL && GetFollowTarget() )
-		{
-			if ( !GetFollowTarget()->IsAlive() )
-			{
-				// UNDONE: Comment about the recently dead player here?
-				StopFollowing();
-				break;
-			}
-			else
-			{
-
-				return SCHED_TARGET_FACE;
-			}
-		}
-
 		// try to say something about smells
 		TrySmellTalk();
 		break;
@@ -707,8 +682,6 @@ AI_BEGIN_CUSTOM_NPC( monster_barney, CNPC_Barney )
 		SCHED_BARNEY_FOLLOW,
 	
 		"	Tasks"
-//		"		TASK_SET_FAIL_SCHEDULE			SCHEDULE:SCHED_BARNEY_STOP_FOLLOWING"
-		"		TASK_GET_PATH_TO_TARGET			0"
 		"		TASK_MOVE_TO_TARGET_RANGE		128"
 		"		TASK_SET_SCHEDULE				SCHEDULE:SCHED_TARGET_FACE"
 		"	"
@@ -749,7 +722,7 @@ AI_BEGIN_CUSTOM_NPC( monster_barney, CNPC_Barney )
 		"		TASK_SET_SCHEDULE			SCHEDULE:SCHED_BARNEY_FOLLOW"
 		"	"
 		"	Interrupts"
-		"		COND_GIVE_WAY"
+		"		COND_PLAYER_PUSHING"
 		"		COND_NEW_ENEMY"
 		"		COND_LIGHT_DAMAGE"
 		"		COND_HEAVY_DAMAGE"
@@ -776,7 +749,9 @@ AI_BEGIN_CUSTOM_NPC( monster_barney, CNPC_Barney )
 		"		COND_HEAVY_DAMAGE"
 		"		COND_PROVOKED"
 		"		COND_HEAR_COMBAT"
+		"		COND_HEAR_DANGER"
 		"		COND_SMELL"
+		"		COND_PLAYER_PUSHING"
 	)
 		
 AI_END_CUSTOM_NPC()

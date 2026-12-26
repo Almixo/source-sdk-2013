@@ -119,6 +119,7 @@ private:
 
 	int		m_iLastGrenadeCondition;
 	bool	m_fStanding;
+	bool	m_bEnemyEluded;// set on the leader once the squad has lost sight of its enemy
 	bool	m_fFirstEncounter;// only put on the handsign show in the squad's first encounter.
 	int		m_iClipSize;
 

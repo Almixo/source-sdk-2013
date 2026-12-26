@@ -38,6 +38,7 @@ public:
 
 	void	Heal( void );
 	bool	CanHeal( void );
+	bool	IsHatedOrDisliked( CBaseEntity *pEnemy );
 
 	int		TranslateSchedule( int scheduleType );
 	void	HandleAnimEvent( animevent_t *pEvent );
@@ -58,7 +59,6 @@ public:
 	void	Scream( void );
 	
 	Activity GetStoppedActivity( void );
-	Activity NPC_TranslateActivity( Activity newActivity );
 
 	void PainSound( const CTakeDamageInfo &info );
 	void DeathSound( const CTakeDamageInfo &info );

@@ -9,18 +9,8 @@
 //=============================================================================//
 
 #include "cbase.h"
-#include "game.h"
-#include "ai_default.h"
-#include "ai_schedule.h"
-#include "ai_hull.h"
-#include "ai_route.h"
 #include "npcevent.h"
 #include "hl1_npc_zombie.h"
-#include "gib.h"
-//#include "AI_Interactions.h"
-#include "ndebugoverlay.h"
-#include "vstdlib/random.h"
-#include "engine/IEngineSound.h"
 
 ConVar	sk_zombie_health( "sk_zombie_health","50");
 ConVar  sk_zombie_dmg_one_slash( "sk_zombie_dmg_one_slash", "20" );
@@ -112,7 +102,7 @@ void CNPC_Zombie::HandleAnimEvent( animevent_t *pEvent )
 				{
 					pHurt->ViewPunch( QAngle( 5, 0, -18 ) );
 					
-					GetVectors( &v_forward, &v_right, NULL );
+					GetVectors( &v_forward, &v_right, nullptr );
 
 					pHurt->SetAbsVelocity( pHurt->GetAbsVelocity() - v_right * 100 );
 				}
@@ -122,7 +112,7 @@ void CNPC_Zombie::HandleAnimEvent( animevent_t *pEvent )
 			else // Play a random attack miss sound
 				EmitSound( filter, entindex(), "Zombie.AttackMiss" );
 
-			if ( random->RandomInt( 0, 1 ) )
+			if ( RandomInt( 0, 1 ) )
 				 AttackSound();
 		}
 		break;
@@ -145,7 +135,7 @@ void CNPC_Zombie::HandleAnimEvent( animevent_t *pEvent )
 				{
 					pHurt->ViewPunch( QAngle ( 5, 0, 18 ) );
 					
-					GetVectors( &v_forward, &v_right, NULL );
+					GetVectors( &v_forward, &v_right, nullptr );
 
 					pHurt->SetAbsVelocity( pHurt->GetAbsVelocity() + v_right * 100 );
 				}
@@ -156,7 +146,7 @@ void CNPC_Zombie::HandleAnimEvent( animevent_t *pEvent )
 				EmitSound( filter2, entindex(), "Zombie.AttackMiss" );
 			}
 
-			if ( random->RandomInt( 0,1 ) ) 
+			if ( RandomInt( 0,1 ) ) 
 				 AttackSound();
 		}
 		break;
@@ -179,7 +169,7 @@ void CNPC_Zombie::HandleAnimEvent( animevent_t *pEvent )
 				{
 					pHurt->ViewPunch( QAngle ( 5, 0, 0 ) );
 					
-					GetVectors( &v_forward, &v_right, NULL );
+					GetVectors( &v_forward, &v_right, nullptr );
 					pHurt->SetAbsVelocity( pHurt->GetAbsVelocity() - v_forward * 100 );
 				}
 				EmitSound( filter3, entindex(), "Zombie.AttackHit" );
@@ -187,7 +177,7 @@ void CNPC_Zombie::HandleAnimEvent( animevent_t *pEvent )
 			else
 				EmitSound( filter3, entindex(),"Zombie.AttackMiss" );
 
-			if ( random->RandomInt( 0,1 ) )
+			if ( RandomInt( 0,1 ) )
 				 AttackSound();
 		}
 		break;
@@ -245,7 +235,7 @@ int CNPC_Zombie::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 
 void CNPC_Zombie::PainSound( const CTakeDamageInfo &info )
 {
-	if ( random->RandomInt(0,5) < 2)
+	if ( RandomInt(0,5) < 2)
 	{
 		EmitSound( "Zombie.Pain" );
 	}
@@ -268,6 +258,18 @@ void CNPC_Zombie::AttackSound( void )
 	EmitSound( "Zombie.Attack" );
 }
 
+//-----------------------------------------------------------------------------
+// Purpose: Source only fully flinches from heavy damage. The zombie needs its
+//			small flinch, so it can then shrug off damage and finish a swing.
+//-----------------------------------------------------------------------------
+int CNPC_Zombie::SelectSchedule( void )
+{
+	if ( m_NPCState == NPC_STATE_COMBAT && HasCondition( COND_LIGHT_DAMAGE ) && !HasMemory( bits_MEMORY_FLINCHED ) )
+		return SCHED_SMALL_FLINCH;
+
+	return BaseClass::SelectSchedule();
+}
+
 int CNPC_Zombie::MeleeAttack1Conditions ( float flDot, float flDist )
 {
 	if ( flDist > 64)
@@ -278,7 +280,7 @@ int CNPC_Zombie::MeleeAttack1Conditions ( float flDot, float flDist )
 	{
 		return 0;
 	}
-	else if (GetEnemy() == NULL)
+	else if (!GetEnemy())
 	{
 		return 0;
 	}

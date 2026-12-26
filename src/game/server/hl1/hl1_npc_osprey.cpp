@@ -6,34 +6,14 @@
 //
 //=============================================================================//
 #include	"cbase.h"
-#include	"beam_shared.h"
-#include	"ai_default.h"
-#include	"ai_task.h"
-#include	"ai_schedule.h"
-#include	"ai_node.h"
-#include	"ai_hull.h"
-#include	"ai_hint.h"
-#include	"ai_memory.h"
-#include	"ai_route.h"
-#include	"ai_motor.h"
-#include	"ai_senses.h"
 #include	"hl1_npc_hgrunt.h"
-#include	"soundent.h"
-#include	"game.h"
-#include	"npcevent.h"
-#include	"entitylist.h"
-#include	"activitylist.h"
-#include	"animation.h"
-#include	"engine/IEngineSound.h"
-#include	"ammodef.h"
-#include	"basecombatweapon.h"
-#include	"hl1_basegrenade.h"
 #include	"soundenvelope.h"
 #include	"hl1_CBaseHelicopter.h"
-#include	"IEffects.h"
 #include	"smoke_trail.h"
+#include	"hl1_ai_basenpc.h"
 
 extern short	g_sModelIndexFireball;
+extern short	g_sModelIndexSmoke;
 
 typedef struct 
 {
@@ -84,6 +64,7 @@ public:
 	void CommandUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );	
 */
 	void TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator );
+	void ShowDamage( void );
 
 	float m_startTime;
 
@@ -197,7 +178,7 @@ void CNPC_Osprey::Spawn( void )
 
 	SetSequence( 0 );
 	ResetSequenceInfo( );
-	SetCycle( random->RandomFloat( 0.0f, 1.0f ) );
+	SetCycle( RandomFloat( 0.0f, 1.0f ) );
 
 //	InitBoneControllers();
 
@@ -219,8 +200,8 @@ void CNPC_Osprey::Spawn( void )
 	m_iRotorAngle = -1;
 	SetBoneController( 0, m_iRotorAngle );
 	
-	m_hLeftSmoke = NULL;
-	m_hRightSmoke = NULL;
+	m_hLeftSmoke = nullptr;
+	m_hRightSmoke = nullptr;
 }
 
 
@@ -255,13 +236,15 @@ void CNPC_Osprey::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir
 		if( m_flRightHealth <= 0 )
 			return;
 		else
-			m_flRightHealth -= flDamage;	
+			m_flRightHealth -= flDamage;
+
+		m_iDoRightSmokePuff = 3 + flDamage / 5.0f;
 		
 		if( m_flRightHealth <= 0 )
 		{
-			Assert( m_hRightSmoke == NULL );
+			Assert( m_hRightSmoke == nullptr );
 
-			if ( (m_hRightSmoke = SmokeTrail::CreateSmokeTrail()) != NULL )
+			if ( (m_hRightSmoke = SmokeTrail::CreateSmokeTrail()) )
 			{
 				m_hRightSmoke->m_Opacity = 1.0f;
 				m_hRightSmoke->m_SpawnRate = 60;
@@ -288,12 +271,14 @@ void CNPC_Osprey::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir
 		else
 			m_flLeftHealth -= flDamage;
 
+		m_iDoLeftSmokePuff = 3 + flDamage / 5.0f;
+
 		if( m_flLeftHealth <= 0 )
 		{
 			//create smoke trail
-			Assert( m_hLeftSmoke == NULL );
+			Assert( m_hLeftSmoke == nullptr );
 
-			if ( (m_hLeftSmoke = SmokeTrail::CreateSmokeTrail()) != NULL )
+			if ( (m_hLeftSmoke = SmokeTrail::CreateSmokeTrail()) )
 			{
 				m_hLeftSmoke->m_Opacity = 1.0f;
 				m_hLeftSmoke->m_SpawnRate = 60;
@@ -344,10 +329,10 @@ void CNPC_Osprey::InitializeRotorSound( void )
 
 void CNPC_Osprey::FindAllThink( void )
 {
-	CBaseEntity *pEntity = NULL;
+	CBaseEntity *pEntity = nullptr;
 
 	m_iUnits = 0;
-	while ( ( pEntity = gEntList.FindEntityByClassname( pEntity, "monster_human_grunt" ) ) != NULL)
+	while ( ( pEntity = gEntList.FindEntityByClassname( pEntity, "monster_human_grunt" ) ))
 	{
 		if ( m_iUnits >= MAX_CARRY )
 			 break;
@@ -407,16 +392,16 @@ bool CNPC_Osprey::HasDead( )
 {
 	for (int i = 0; i < m_iUnits; i++)
 	{
-		if (m_hGrunt[i] == NULL || !m_hGrunt[i]->IsAlive())
+		if (!m_hGrunt[i] || !m_hGrunt[i]->IsAlive())
 		{
-			return TRUE;
+			return true;
 		}
 		else
 		{
 			m_vecOrigin[i] = m_hGrunt[i]->GetAbsOrigin();  // send them to where they died
 		}
 	}
-	return FALSE;
+	return false;
 }
 
 void CNPC_Osprey::HoverThink( void )
@@ -426,7 +411,7 @@ void CNPC_Osprey::HoverThink( void )
 	{
 		CBaseEntity *pRepel = (CBaseEntity*)m_hRepel[i];
 
-		if ( pRepel != NULL && pRepel->m_iHealth > 0 && pRepel->GetMoveType() == MOVETYPE_FLYGRAVITY )
+		if ( pRepel && pRepel->m_iHealth > 0 && pRepel->GetMoveType() == MOVETYPE_FLYGRAVITY )
 		{
 			break;
 		}
@@ -451,13 +436,13 @@ CAI_BaseNPC *CNPC_Osprey::MakeGrunt( Vector vecSrc )
 	UTIL_TraceLine( vecSrc, vecSrc + Vector( 0, 0, -4096.0), MASK_NPCSOLID,  this, COLLISION_GROUP_NONE, &tr);
 	
 	if ( tr.m_pEnt && tr.m_pEnt->GetSolid() != SOLID_BSP) 
-		return NULL;
+		return nullptr;
 
 	for (int i = 0; i < m_iUnits; i++)
 	{
-		if (m_hGrunt[i] == NULL || !m_hGrunt[i]->IsAlive())
+		if (!m_hGrunt[i] || !m_hGrunt[i]->IsAlive())
 		{
-			if (m_hGrunt[i] != NULL && m_hGrunt[i]->m_nRenderMode == kRenderNormal)
+			if (m_hGrunt[i] && m_hGrunt[i]->m_nRenderMode == kRenderNormal)
 			{
 				m_hGrunt[i]->SUB_StartFadeOut( );
 			}
@@ -466,10 +451,10 @@ CAI_BaseNPC *CNPC_Osprey::MakeGrunt( Vector vecSrc )
 			pGrunt->SetMoveType( MOVETYPE_FLYGRAVITY );
 			pGrunt->SetGravity( 0.0001 );
 
-			Vector spd = Vector( 0, 0, random->RandomFloat( -196, -128 ) );
+			Vector spd = Vector( 0, 0, RandomFloat( -196, -128 ) );
 			pGrunt->SetLocalVelocity( spd );
 			pGrunt->SetActivity( ACT_GLIDE );
-			pGrunt->SetGroundEntity( NULL );
+			pGrunt->SetGroundEntity( nullptr );
 
 			pGrunt->SetOwnerEntity(this);
 
@@ -489,7 +474,7 @@ CAI_BaseNPC *CNPC_Osprey::MakeGrunt( Vector vecSrc )
 		}
 	}
 	// ALERT( at_console, "none dead\n");
-	return NULL;
+	return nullptr;
 }
 
 void CNPC_Osprey::Flight( void )
@@ -574,13 +559,13 @@ void CNPC_Osprey::DyingThink( void )
 		else
 		{
 			pos = GetAbsOrigin();
-			pos.x += random->RandomFloat( -150, 150 );
-			pos.y += random->RandomFloat( -150, 150 );
-			pos.z += random->RandomFloat( -150, -50 );
+			pos.x += RandomFloat( -150, 150 );
+			pos.y += RandomFloat( -150, 150 );
+			pos.z += RandomFloat( -150, -50 );
 		}
 
 		te->Explosion( filter, 0.0,	&pos, g_sModelIndexFireball, 10, 15, TE_EXPLFLAG_NONE, 100, 0 );
-		m_flNextCrashExplosion = gpGlobals->curtime + random->RandomFloat( 0.4, 0.7 );
+		m_flNextCrashExplosion = gpGlobals->curtime + RandomFloat( 0.4, 0.7 );
 
 		Vector vecSize = Vector( 500, 500, 60 );
 
@@ -640,13 +625,13 @@ void CNPC_Osprey::CrashExplode( void )
 	if( m_hLeftSmoke )
 	{
 		m_hLeftSmoke->SetLifetime(0.1f);
-		m_hLeftSmoke = NULL;
+		m_hLeftSmoke = nullptr;
 	}
 
 	if( m_hRightSmoke )
 	{
 		m_hRightSmoke->SetLifetime(0.1f);
-		m_hRightSmoke = NULL;
+		m_hRightSmoke = nullptr;
 	}
 
 	BaseClass::CrashExplode();
@@ -733,7 +718,7 @@ void CBaseHelicopter::Spawn( void )
 	m_fHelicopterFlags &= ~BITS_HELICOPTER_MISSILE_ON;
 	m_fHelicopterFlags &= ~BITS_HELICOPTER_GUN_ON;
 
-	m_pRotorSound = NULL;
+	m_pRotorSound = nullptr;
 
 	SetCycle( 0 );
 	ResetSequenceInfo();
@@ -814,7 +799,7 @@ void CBaseHelicopter::Hunt( void )
 
 	if( HasCondition( COND_ENEMY_DEAD ) )
 	{
-		SetEnemy( NULL );
+		SetEnemy( nullptr );
 	}
 
 	// Look for my best enemy. If I change enemies, 
@@ -849,7 +834,7 @@ void CBaseHelicopter::Hunt( void )
 	else
 	{
 		// If we're dead or dying, forget our enemy and don't look for new ones(sjb)
-		SetEnemy( NULL );
+		SetEnemy( nullptr );
 	}
 
 	if ( 1 )
@@ -906,9 +891,9 @@ void CBaseHelicopter::Hunt( void )
 	}
 
 	// Finally, forget dead enemies.
-	if( GetEnemy() != NULL && !GetEnemy()->IsAlive() )
+	if( GetEnemy() && !GetEnemy()->IsAlive() )
 	{
-		SetEnemy( NULL );
+		SetEnemy( nullptr );
 	}
 }
 
@@ -922,9 +907,9 @@ void CBaseHelicopter::Hunt( void )
 void CBaseHelicopter::FlyPathCorners( void )
 {
 
-	if ( GetGoalEnt() == NULL && m_target != NULL_STRING )// this monster has a target
+	if ( !GetGoalEnt() && m_target != NULL_STRING )// this monster has a target
 	{
-		SetGoalEnt( gEntList.FindEntityByName( NULL, m_target ) );
+		SetGoalEnt( gEntList.FindEntityByName( nullptr, m_target ) );
 		if (GetGoalEnt())
 		{
 			m_vecDesiredPosition = GetGoalEnt()->GetLocalOrigin();
@@ -948,7 +933,7 @@ void CBaseHelicopter::FlyPathCorners( void )
 
 			OnReachedTarget( GetGoalEnt() );
 
-			SetGoalEnt( gEntList.FindEntityByName( NULL, GetGoalEnt()->m_target ) );
+			SetGoalEnt( gEntList.FindEntityByName( nullptr, GetGoalEnt()->m_target ) );
 
 			if (GetGoalEnt())
 			{
@@ -985,13 +970,16 @@ void CBaseHelicopter::UpdatePlayerDopplerShift( )
 		// Sound startup.
 		InitializeRotorSound();
 	}
+	else if ( g_pGameRules->IsMultiplayer() )
+	{
+		// everyone hears the same sound, so a shift worked out for one player would be wrong for the rest
+		UpdateRotorSoundPitch( 100 );
+	}
 	else
 	{
-		CBaseEntity *pPlayer = NULL;
+		CBaseEntity *pPlayer = nullptr;
 
-		// UNDONE: this needs to send different sounds to every player for multiplayer.	
-		// FIXME: this isn't the correct way to find a player!!!
-		pPlayer = gEntList.FindEntityByName( NULL, "!player" );
+		pPlayer = HL1_GetNearestPlayer( GetAbsOrigin() );
 		if (pPlayer)
 		{
 			Vector dir = pPlayer->GetLocalOrigin() - GetLocalOrigin();
@@ -1028,7 +1016,7 @@ void CBaseHelicopter::Flight( void )
 	if( GetFlags() & FL_ONGROUND )
 	{
 		//This would be really bad.
-		SetGroundEntity( NULL );
+		SetGroundEntity( nullptr );
 	}
 
 	// Generic speed up
@@ -1071,7 +1059,7 @@ void CBaseHelicopter::Flight( void )
 	angVel.y *= ( 0.98 ); // why?! (sjb)
 
 	// estimate where I'll be in two seconds
-	AngleVectors( GetLocalAngles() + angVel, NULL, NULL, &up );
+	AngleVectors( GetLocalAngles() + angVel, nullptr, nullptr, &up );
 	Vector vecEst = GetAbsOrigin() + GetAbsVelocity() * 2.0 + up * m_flForce * 20 - Vector( 0, 0, 384 * 2 );
 
 	// add immediate force
@@ -1302,14 +1290,14 @@ void CBaseHelicopter::CrashExplode( void )
 	{
 		Vector pos = GetAbsOrigin();
 
-		pos.x += random->RandomFloat( -150, 150 );
-		pos.y += random->RandomFloat( -150, 150 );
-		pos.z += random->RandomFloat( -150, -50 );
-		te->Explosion( filter, MIN( 0.99, i * 0.2 ),	&pos, g_sModelIndexFireball,	10, 15, TE_EXPLFLAG_NONE, 100, 0 );
+		pos.x += RandomFloat( -150, 150 );
+		pos.y += RandomFloat( -150, 150 );
+		pos.z += RandomFloat( -150, -50 );
+		te->Explosion( filter, Min( 0.99, i * 0.2 ),	&pos, g_sModelIndexFireball,	10, 15, TE_EXPLFLAG_NONE, 100, 0 );
 	}
 
 	EmitSound( "weapons/mortarhit.wav" );
-	RadiusDamage( CTakeDamageInfo( this, this, 300, DMG_BLAST ), GetAbsOrigin(), 750, CLASS_NONE, NULL );
+	RadiusDamage( CTakeDamageInfo( this, this, 300, DMG_BLAST ), GetAbsOrigin(), 750, CLASS_NONE, nullptr );
 
 	UTIL_Remove( this );
 }
@@ -1361,7 +1349,7 @@ int CBaseHelicopter::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 void CBaseHelicopter::DrawDebugGeometryOverlays(void) 
 {
-	if (m_pfnThink!= NULL)
+	if (m_pfnThink)
 	{
 		// ------------------------------
 		// Draw route if requested
@@ -1468,7 +1456,7 @@ void CBaseHelicopter::StopLoopingSounds()
 {
 	CSoundEnvelopeController &controller = CSoundEnvelopeController::GetController();
 	controller.SoundDestroy( m_pRotorSound );
-	m_pRotorSound = NULL;
+	m_pRotorSound = nullptr;
 
 	BaseClass::StopLoopingSounds();
 }
@@ -1488,7 +1476,7 @@ void CBaseHelicopter::ChangePathCorner( const char *pszName )
 
 	if (GetGoalEnt())
 	{
-		SetGoalEnt( gEntList.FindEntityByName( NULL, pszName ) );
+		SetGoalEnt( gEntList.FindEntityByName( nullptr, pszName ) );
 
 		// I don't think we need to do this. The FLIGHT() code will do it for us (sjb)
 		if (GetGoalEnt())
@@ -1568,7 +1556,7 @@ bool CBaseHelicopter::ChooseEnemy( void )
 
 	pNewEnemy = BestEnemy();
 
-	if( ( pNewEnemy != GetEnemy() ) && pNewEnemy != NULL )
+	if( ( pNewEnemy != GetEnemy() ) && pNewEnemy )
 	{
 		//New enemy! Clear the timers and set conditions.
 		SetEnemy( pNewEnemy );
@@ -1612,3 +1600,34 @@ bool CBaseHelicopter::HasReachedTarget( void )
 		return( flDist < 512 );
 }
 
+
+//-----------------------------------------------------------------------------
+// Purpose: Puffs of smoke from a damaged engine
+//-----------------------------------------------------------------------------
+void CNPC_Osprey::ShowDamage( void )
+{
+	Vector vecRight;
+	GetVectors( nullptr, &vecRight, nullptr );
+
+	if ( m_iDoLeftSmokePuff > 0 || RandomInt( 0, 99 ) > m_flLeftHealth )
+	{
+		Vector vecPos = GetAbsOrigin() - vecRight * 340;
+
+		CPVSFilter filter( vecPos );
+		te->Smoke( filter, 0.0, &vecPos, g_sModelIndexSmoke, RandomFloat( 2.0f, 2.9f ), 12 );
+
+		if ( m_iDoLeftSmokePuff > 0 )
+			m_iDoLeftSmokePuff--;
+	}
+
+	if ( m_iDoRightSmokePuff > 0 || RandomInt( 0, 99 ) > m_flRightHealth )
+	{
+		Vector vecPos = GetAbsOrigin() + vecRight * 340;
+
+		CPVSFilter filter( vecPos );
+		te->Smoke( filter, 0.0, &vecPos, g_sModelIndexSmoke, RandomFloat( 2.0f, 2.9f ), 12 );
+
+		if ( m_iDoRightSmokePuff > 0 )
+			m_iDoRightSmokePuff--;
+	}
+}

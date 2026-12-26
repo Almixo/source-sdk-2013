@@ -6,26 +6,9 @@
 //
 //=============================================================================//
 #include	"cbase.h"
-#include	"ai_default.h"
-#include	"ai_task.h"
-#include	"ai_schedule.h"
-#include	"ai_node.h"
-#include	"ai_hull.h"
-#include	"ai_hint.h"
-#include	"ai_memory.h"
 #include	"ai_route.h"
-#include	"ai_motor.h"
 #include	"ai_senses.h"
-#include	"soundent.h"
-#include	"game.h"
-#include	"npcevent.h"
-#include	"entitylist.h"
-#include	"activitylist.h"
-#include	"animation.h"
-#include	"basecombatweapon.h"
 #include	"IEffects.h"
-#include	"vstdlib/random.h"
-#include	"engine/IEngineSound.h"
 #include	"ammodef.h"
 #include	"Sprite.h"
 
@@ -276,7 +259,7 @@ void CNPC_BaseTurret::TraceAttack( const CTakeDamageInfo &info, const Vector &ve
 	if ( ptr->hitgroup == 10 )	
 	{
 		// hit armor
-		if ( m_flDamageTime != gpGlobals->curtime || (random->RandomInt(0,10) < 1) )
+		if ( m_flDamageTime != gpGlobals->curtime || (RandomInt(0,10) < 1) )
 		{
 			g_pEffects->Ricochet( ptr->endpos, ptr->plane.normal );
 			m_flDamageTime = gpGlobals->curtime;
@@ -498,9 +481,9 @@ void CNPC_BaseTurret::ActiveThink(void)
 	SetNextThink( gpGlobals->curtime + 0.1 );
 	StudioFrameAdvance( );
 
-	if ( (!m_iOn) || (GetEnemy() == NULL) )
+	if ( (!m_iOn) || (!GetEnemy()) )
 	{
-		SetEnemy( NULL );
+		SetEnemy( nullptr );
 		m_flLastSight = gpGlobals->curtime + m_flMaxWait;
 		SetThink(&CNPC_BaseTurret::SearchThink);
 		return;
@@ -517,7 +500,7 @@ void CNPC_BaseTurret::ActiveThink(void)
 		{
 			if (gpGlobals->curtime > m_flLastSight)
 			{	
-				SetEnemy( NULL );
+				SetEnemy( nullptr );
 				m_flLastSight = gpGlobals->curtime + m_flMaxWait;
 				SetThink(&CNPC_BaseTurret::SearchThink);
 				return;
@@ -552,7 +535,7 @@ void CNPC_BaseTurret::ActiveThink(void)
 			// Should we look for a new target?
 			if (gpGlobals->curtime > m_flLastSight)
 			{
-				SetEnemy( NULL );
+				SetEnemy( nullptr );
 				m_flLastSight = gpGlobals->curtime + m_flMaxWait;
 				SetThink(&CNPC_BaseTurret::SearchThink);
 				return;
@@ -570,9 +553,9 @@ void CNPC_BaseTurret::ActiveThink(void)
 
 	// Is the Gun looking at the target
 	if ( DotProduct( vecDirToEnemyEyes, forward ) <= 0.866 ) // 30 degree slop
-		fAttack = FALSE;
+		fAttack = false;
 	else
-		fAttack = TRUE;
+		fAttack = true;
 
 	//forward
 	//NDebugOverlay::Line(vecMuzzle, vecMid + ( forward ), 255,0,0, false, 0.1);
@@ -593,10 +576,11 @@ void CNPC_BaseTurret::ActiveThink(void)
 	//move the gun
 	if (m_fBeserk)
 	{
-		if (random->RandomInt(0,9) == 0)
+		if (RandomInt(0,9) == 0)
 		{
-			m_vecGoalAngles.y = random->RandomFloat(0,360);
-			m_vecGoalAngles.x = random->RandomFloat(0,90) - 90 * m_iOrientation;
+			m_vecGoalAngles.y = RandomFloat(0,360);
+			// positive pitch is down here: aim up from the floor, down from the ceiling
+			m_vecGoalAngles.x = 90 * m_iOrientation - RandomFloat(0,90);
 
 			CTakeDamageInfo info;
 			info.SetAttacker(this);
@@ -629,17 +613,17 @@ void CNPC_BaseTurret::ActiveThink(void)
 
 		if (m_iOrientation == TURRET_ORIENTATION_FLOOR)
 		{
-			if (vecAnglesToEnemy.x > 90)
-				vecAnglesToEnemy.x = 90;
-			else if (vecAnglesToEnemy.x < m_iMinPitch)
-				vecAnglesToEnemy.x = m_iMinPitch;
-		}
-		else
-		{
 			if (vecAnglesToEnemy.x < -90)
 				vecAnglesToEnemy.x = -90;
 			else if (vecAnglesToEnemy.x > -m_iMinPitch)
 				vecAnglesToEnemy.x = -m_iMinPitch;
+		}
+		else
+		{
+			if (vecAnglesToEnemy.x > 90)
+				vecAnglesToEnemy.x = 90;
+			else if (vecAnglesToEnemy.x < m_iMinPitch)
+				vecAnglesToEnemy.x = m_iMinPitch;
 		}
 
 		//DevMsg( 1, "->[%.2f]\n", vec.x);
@@ -674,25 +658,25 @@ void CNPC_BaseTurret::SearchThink(void)
 	CBaseEntity *pEnemy = GetEnemy();
 
 	// If we have a target and we're still healthy
-	if (pEnemy != NULL)
+	if (pEnemy)
 	{
 		if (!pEnemy->IsAlive() )
-			pEnemy = NULL;// Dead enemy forces a search for new one
+			pEnemy = nullptr;// Dead enemy forces a search for new one
 	}
 
 
 	// Acquire Target
-	if (pEnemy == NULL)
+	if (!pEnemy)
 	{
 		GetSenses()->Look(TURRET_RANGE);
 		pEnemy = BestEnemy();
 
-		if ( pEnemy && !FVisible( pEnemy ) )
-			 pEnemy = NULL;
+		if ( pEnemy && ( !FVisible( pEnemy ) || GetAbsOrigin().DistTo( pEnemy->GetAbsOrigin() ) > TURRET_RANGE ) )
+			 pEnemy = nullptr;
 	}
 
 	// If we've found a target, spin up the barrel and start to attack
-	if (pEnemy != NULL)
+	if (pEnemy)
 	{
 		m_flLastSight = 0;
 		m_flSpinUpTime = 0;
@@ -737,26 +721,26 @@ void CNPC_BaseTurret::AutoSearchThink(void)
 
 	CBaseEntity *pEnemy = GetEnemy();
 
-	if (pEnemy != NULL)
+	if (pEnemy)
 	{
 		if (!pEnemy->IsAlive() )
 		{
-			pEnemy = NULL;	
+			pEnemy = nullptr;	
 		}
 	}
 
 	// Acquire Target
 
-	if (pEnemy == NULL)
+	if (!pEnemy)
 	{
 		GetSenses()->Look( TURRET_RANGE );
 		pEnemy = BestEnemy();
 
-		if ( pEnemy && !FVisible( pEnemy ) )
-			 pEnemy = NULL;
+		if ( pEnemy && ( !FVisible( pEnemy ) || GetAbsOrigin().DistTo( pEnemy->GetAbsOrigin() ) > TURRET_RANGE ) )
+			 pEnemy = nullptr;
 	}
 
-	if (pEnemy != NULL)
+	if (pEnemy)
 	{
 		SetThink(&CNPC_BaseTurret::Deploy);
 		EmitSound( "Turret.Alert" );
@@ -795,7 +779,7 @@ void CNPC_BaseTurret::TurretDeath(void)
 
 	EyeOff( );
 
-	if (m_flDamageTime + random->RandomFloat( 0, 2 ) > gpGlobals->curtime)
+	if (m_flDamageTime + RandomFloat( 0, 2 ) > gpGlobals->curtime)
 	{
 		// lots of smoke
 		Vector pos;
@@ -809,7 +793,7 @@ void CNPC_BaseTurret::TurretDeath(void)
 			10 );
 	}
 	
-	if (m_flDamageTime + random->RandomFloat( 0, 5 ) > gpGlobals->curtime)
+	if (m_flDamageTime + RandomFloat( 0, 5 ) > gpGlobals->curtime)
 	{
 		Vector vecSrc;
 		CollisionProp()->RandomPointInBounds( vec3_origin, Vector( 1, 1, 1 ), &vecSrc );
@@ -1047,9 +1031,9 @@ void CNPC_BaseTurret::TurretUse( CBaseEntity *pActivator, CBaseEntity *pCaller, 
 
 	if (m_iOn)
 	{
-		SetEnemy( NULL );
+		SetEnemy( nullptr );
 		SetNextThink( gpGlobals->curtime + 0.1 );
-		m_iAutoStart = FALSE;// switching off a turret disables autostart
+		m_iAutoStart = false;// switching off a turret disables autostart
 		//!!!! this should spin down first!!BUGBUG
 		SetThink(&CNPC_BaseTurret::Retire);
 	}
@@ -1060,7 +1044,7 @@ void CNPC_BaseTurret::TurretUse( CBaseEntity *pActivator, CBaseEntity *pCaller, 
 		// if the turret is flagged as an autoactivate turret, re-enable it's ability open self.
 		if ( m_spawnflags & SF_MONSTER_TURRET_AUTOACTIVATE )
 		{
-			m_iAutoStart = TRUE;
+			m_iAutoStart = true;
 		}
 		
 		SetThink(&CNPC_BaseTurret::Deploy);
@@ -1071,9 +1055,9 @@ void CNPC_BaseTurret::InputDeactivate( inputdata_t &inputdata )
 {
 	if( m_iOn && m_lifeState == LIFE_ALIVE )
 	{
-		SetEnemy( NULL );
+		SetEnemy( nullptr );
 		SetNextThink( gpGlobals->curtime + 0.1 );
-		m_iAutoStart = FALSE;// switching off a turret disables autostart
+		m_iAutoStart = false;// switching off a turret disables autostart
 		//!!!! this should spin down first!!BUGBUG
 		SetThink(&CNPC_BaseTurret::Retire);
 	}
@@ -1088,7 +1072,7 @@ void CNPC_BaseTurret::InputActivate( inputdata_t &inputdata )
 		// if the turret is flagged as an autoactivate turret, re-enable it's ability open self.
 		if ( m_spawnflags & SF_MONSTER_TURRET_AUTOACTIVATE )
 		{
-			m_iAutoStart = TRUE;
+			m_iAutoStart = true;
 		}
 		
 		SetThink(&CNPC_BaseTurret::Deploy);
@@ -1120,7 +1104,7 @@ void CNPC_BaseTurret::EyeOff(void)
 	{
 		if (m_eyeBrightness > 0)
 		{
-			m_eyeBrightness = MAX( 0, m_eyeBrightness - 30 );
+			m_eyeBrightness = Max( 0, m_eyeBrightness - 30 );
 			m_pEyeGlow->SetBrightness( m_eyeBrightness );
 		}
 	}
@@ -1194,12 +1178,12 @@ void CNPC_Turret::Spawn()
 
 	m_iRetractHeight = 16;
 	m_iDeployHeight = 32;
-	m_iMinPitch	= -90;
+	m_iMinPitch	= -15;
 	UTIL_SetSize(this, Vector(-32, -32, -m_iRetractHeight), Vector(32, 32, m_iRetractHeight));
 	
 	SetThink(&CNPC_BaseTurret::Initialize);	
 
-	m_pEyeGlow = CSprite::SpriteCreate( TURRET_GLOW_SPRITE, GetAbsOrigin(), FALSE );
+	m_pEyeGlow = CSprite::SpriteCreate( TURRET_GLOW_SPRITE, GetAbsOrigin(), false );
 	m_pEyeGlow->SetTransparency( kRenderGlow, 255, 0, 0, 0, kRenderFxNoDissipation );
 	m_pEyeGlow->SetAttachment( this, 2 );
 
@@ -1302,7 +1286,7 @@ void CNPC_MiniTurret::Spawn()
 	CNPC_BaseTurret::Spawn( );
 	m_iRetractHeight = 16;
 	m_iDeployHeight = 32;
-	m_iMinPitch	= -90;
+	m_iMinPitch	= -15;
 	UTIL_SetSize(this, Vector(-16, -16, -m_iRetractHeight), Vector(16, 16, m_iRetractHeight));
 
 	SetThink(&CNPC_MiniTurret::Initialize);	
@@ -1435,12 +1419,13 @@ int CNPC_Sentry::OnTakeDamage_Alive(const CTakeDamageInfo &info)
 		SetNextThink( gpGlobals->curtime + 0.1 );
 	}
 
-	m_iHealth -= info.GetDamage();
+	m_iHealth -= RoundFloatToInt( info.GetDamage() );
 	if (m_iHealth <= 0)
 	{
 		m_iHealth = 0;
 		m_takedamage = DAMAGE_NO;
 		m_flDamageTime = gpGlobals->curtime;
+		AddSolidFlags( FSOLID_NOT_SOLID );// the wreck doesn't block anything
 
 		SetUse(NULL);
 		SetThink(&CNPC_BaseTurret::TurretDeath);		//should be SentryDeath ?

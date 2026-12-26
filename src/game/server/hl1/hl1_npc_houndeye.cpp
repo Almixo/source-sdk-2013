@@ -6,23 +6,10 @@
 //=============================================================================//
 
 #include "cbase.h"
-#include "game.h"
-#include "ai_default.h"
-#include "ai_schedule.h"
-#include "ai_hull.h"
-#include "ai_navigator.h"
-#include "ai_route.h"
 #include "ai_squad.h"
-#include "ai_squadslot.h"
 #include "ai_hint.h"
 #include "npcevent.h"
-#include "animation.h"
 #include "hl1_npc_houndeye.h"
-#include "gib.h"
-#include "soundent.h"
-#include "ndebugoverlay.h"
-#include "vstdlib/random.h"
-#include "engine/IEngineSound.h"
 #include "movevars_shared.h"
 
 // houndeye does 20 points of damage spread over a sphere 384 units in diameter, and each additional 
@@ -143,7 +130,9 @@ enum
 
 enum HoundEyeSquadSlots
 {	
-	SQUAD_SLOTS_HOUND_ATTACK = LAST_SHARED_SQUADSLOT,
+	SQUAD_SLOT_HOUND_ATTACK1 = LAST_SHARED_SQUADSLOT,
+	SQUAD_SLOT_HOUND_ATTACK2,
+	SQUAD_SLOT_HOUND_ATTACK3,
 };
 
 
@@ -169,8 +158,8 @@ void CNPC_Houndeye::Spawn()
 	m_iHealth			= sk_houndeye_health.GetFloat();
 	m_flFieldOfView		= 0.5;// indicates the width of this monster's forward view cone ( as a dotproduct result )
 	m_NPCState			= NPC_STATE_NONE;
-	m_fAsleep			= FALSE; // everyone spawns awake
-	m_fDontBlink		= FALSE;
+	m_fAsleep			= false; // everyone spawns awake
+	m_fDontBlink		= false;
 	
 	CapabilitiesClear();
 
@@ -362,9 +351,9 @@ void CNPC_Houndeye::HandleAnimEvent( animevent_t *pEvent )
 			{
 				float flGravity = GetCurrentGravity();
 				Vector v_forward;
-				GetVectors( &v_forward, NULL, NULL );
+				GetVectors( &v_forward, nullptr, nullptr );
 
-				SetGroundEntity( NULL );
+				SetGroundEntity( nullptr );
 
 				Vector vecVel = v_forward * -200;
 				vecVel.z += ( 0.6 * flGravity ) * 0.5;
@@ -453,9 +442,9 @@ void CNPC_Houndeye::SonicAttack ( void )
 		0												//speed
 		);
 	
-	CBaseEntity *pEntity = NULL;
+	CBaseEntity *pEntity = nullptr;
 	// iterate on all entities in the vicinity.
-	while ((pEntity = gEntList.FindEntityInSphere( pEntity, GetAbsOrigin(), HOUNDEYE_MAX_ATTACK_RADIUS )) != NULL)
+	while ((pEntity = gEntList.FindEntityInSphere( pEntity, GetAbsOrigin(), HOUNDEYE_MAX_ATTACK_RADIUS )))
 	{
 		if ( pEntity->m_takedamage  != DAMAGE_NO )
 		{
@@ -620,7 +609,7 @@ void CNPC_Houndeye::SetActivity ( Activity NewActivity )
 	if ( NewActivity == GetActivity() )
 		return;
 
-	if ( m_NPCState == NPC_STATE_COMBAT && NewActivity == ACT_IDLE && random->RandomInt( 0, 1 ) )
+	if ( m_NPCState == NPC_STATE_COMBAT && NewActivity == ACT_IDLE && RandomInt( 0, 1 ) )
 	{
 		// play pissed idle.
 		iSequence = LookupSequence( "madidle" );
@@ -653,26 +642,26 @@ void CNPC_Houndeye::StartTask ( const Task_t *pTask )
 	{
 	case TASK_HOUND_FALL_ASLEEP:
 		{
-			m_fAsleep = TRUE; // signal that hound is lying down (must stand again before doing anything else!)
+			m_fAsleep = true; // signal that hound is lying down (must stand again before doing anything else!)
 			TaskComplete();
 			break;
 		}
 	case TASK_HOUND_WAKE_UP:
 		{
-			m_fAsleep = FALSE; // signal that hound is standing again
+			m_fAsleep = false; // signal that hound is standing again
 			TaskComplete();
 			break;
 		}
 	case TASK_HOUND_OPEN_EYE:
 		{
-			m_fDontBlink = FALSE; // turn blinking back on and that code will automatically open the eye
+			m_fDontBlink = false; // turn blinking back on and that code will automatically open the eye
 			TaskComplete();
 			break;
 		}
 	case TASK_HOUND_CLOSE_EYE:
 		{
 			m_nSkin = 0;
-			m_fDontBlink = TRUE; // tell blink code to leave the eye alone.
+			m_fDontBlink = true; // tell blink code to leave the eye alone.
 			break;
 		}
 	case TASK_HOUND_THREAT_DISPLAY:
@@ -756,7 +745,7 @@ void CNPC_Houndeye::PrescheduleThink ( void )
 	BaseClass::PrescheduleThink();
 	
 	// if the hound is mad and is running, make hunt noises.
-	if ( m_NPCState == NPC_STATE_COMBAT && GetActivity() == ACT_RUN && random->RandomFloat( 0, 1 ) < 0.2 )
+	if ( m_NPCState == NPC_STATE_COMBAT && GetActivity() == ACT_RUN && RandomFloat( 0, 1 ) < 0.2 )
 	{
 		WarnSound();
 	}
@@ -764,7 +753,7 @@ void CNPC_Houndeye::PrescheduleThink ( void )
 	// at random, initiate a blink if not already blinking or sleeping
 	if ( !m_fDontBlink )
 	{
-		if ( ( m_nSkin == 0 ) && random->RandomInt(0,0x7F) == 0 )
+		if ( ( m_nSkin == 0 ) && RandomInt(0,0x7F) == 0 )
 		{// start blinking!
 			m_nSkin = HOUNDEYE_EYE_FRAMES - 1;
 		}
@@ -804,7 +793,7 @@ int CNPC_Houndeye::TranslateSchedule( int scheduleType )
 			CSound *pWakeSound;
 
 			pWakeSound = GetBestSound();
-			ASSERT( pWakeSound != NULL );
+			ASSERT( pWakeSound != nullptr );
 			if ( pWakeSound )
 			{
 				GetMotor()->SetIdealYawToTarget ( pWakeSound->GetSoundOrigin() );
@@ -835,7 +824,7 @@ int CNPC_Houndeye::TranslateSchedule( int scheduleType )
 	case SCHED_IDLE_STAND:
 		{
 			// we may want to sleep instead of stand!
-			if ( m_pSquad && !m_pSquad->IsLeader( this ) && !m_fAsleep && random->RandomInt( 0,29 ) < 1 )
+			if ( m_pSquad && !m_pSquad->IsLeader( this ) && !m_fAsleep && RandomInt( 0,29 ) < 1 )
 			{
 				return SCHED_HOUND_SLEEP;
 			}
@@ -892,11 +881,11 @@ int CNPC_Houndeye::SelectSchedule( void )
 
 			if ( HasCondition( COND_LIGHT_DAMAGE ) || HasCondition( COND_HEAVY_DAMAGE ) )
 			{
-				if ( random->RandomFloat( 0 , 1 ) <= 0.4 )
+				if ( RandomFloat( 0 , 1 ) <= 0.4 )
 				{
 					trace_t trace;
 					Vector v_forward;
-					GetVectors( &v_forward, NULL, NULL );
+					GetVectors( &v_forward, nullptr, nullptr );
 					UTIL_TraceEntity( this, GetAbsOrigin(), GetAbsOrigin() + v_forward * -128, MASK_SOLID, &trace );
 					
 					if ( trace.fraction == 1.0 )
@@ -911,9 +900,11 @@ int CNPC_Houndeye::SelectSchedule( void )
 
 			if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
 			{
-			// don't constraint attacks based on squad slots, just let em all go for it
-//				if ( OccupyStrategySlot ( SQUAD_SLOTS_HOUND_ATTACK ) )
-				return SCHED_RANGE_ATTACK1;
+				// only three of the pack attack at once
+				if ( OccupyStrategySlotRange( SQUAD_SLOT_HOUND_ATTACK1, SQUAD_SLOT_HOUND_ATTACK3 ) )
+					return SCHED_RANGE_ATTACK1;
+
+				return SCHED_HOUND_AGITATED;
 			}
 			break;
 		}
@@ -952,7 +943,7 @@ int CNPC_Houndeye::SquadRecruit( int searchRadius, int maxMembers )
 	// I am my own leader
 	squadCount = 1;
 
-	CBaseEntity *pEntity = NULL;
+	CBaseEntity *pEntity = nullptr;
 
 	if ( m_SquadName != NULL_STRING )
 	{
@@ -989,7 +980,7 @@ int CNPC_Houndeye::SquadRecruit( int searchRadius, int maxMembers )
 		// Must be pooled, the buffer goes away when we return
 		m_SquadName = AllocPooledString( szSquadName );
 
-		while ( ( pEntity = gEntList.FindEntityInSphere( pEntity, GetAbsOrigin(), searchRadius ) ) != NULL && squadCount < maxMembers )
+		while ( ( pEntity = gEntList.FindEntityInSphere( pEntity, GetAbsOrigin(), searchRadius ) ) && squadCount < maxMembers )
 		{
 			if ( !FClassnameIs ( pEntity, "monster_houndeye" ) )
 				continue;
@@ -1081,6 +1072,10 @@ AI_BEGIN_CUSTOM_NPC( monster_houndeye, CNPC_Houndeye )
 	DECLARE_TASK ( TASK_HOUND_WAKE_UP )
 	DECLARE_TASK ( TASK_HOUND_HOP_BACK )
 
+	DECLARE_SQUADSLOT( SQUAD_SLOT_HOUND_ATTACK1 )
+	DECLARE_SQUADSLOT( SQUAD_SLOT_HOUND_ATTACK2 )
+	DECLARE_SQUADSLOT( SQUAD_SLOT_HOUND_ATTACK3 )
+
 	//=========================================================
 	// > SCHED_HOUND_RANGEATTACK
 	//=========================================================
@@ -1109,6 +1104,7 @@ AI_BEGIN_CUSTOM_NPC( monster_houndeye, CNPC_Houndeye )
 		"	"
 		"	Interrupts"
 		"		COND_NEW_ENEMY"
+		"		COND_LIGHT_DAMAGE"
 		"		COND_HEAVY_DAMAGE"
 	)
 
@@ -1141,6 +1137,8 @@ AI_BEGIN_CUSTOM_NPC( monster_houndeye, CNPC_Houndeye )
 		"		TASK_SET_SCHEDULE			SCHEDULE:SCHED_HOUND_AGITATED"
 		"	"
 		"	Interrupts"
+		"		COND_LIGHT_DAMAGE"
+		"		COND_HEAVY_DAMAGE"
 	)
 
 	//=========================================================

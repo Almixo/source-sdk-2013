@@ -6,40 +6,131 @@
 //
 //=============================================================================//
 #include	"cbase.h"
-#include	"ai_default.h"
-#include	"ai_task.h"
-#include	"ai_schedule.h"
-#include	"ai_node.h"
-#include	"ai_hull.h"
-#include	"ai_hint.h"
-#include	"ai_memory.h"
 #include	"ai_route.h"
-#include	"ai_motor.h"
-#include	"soundent.h"
-#include	"game.h"
-#include	"npcevent.h"
-#include	"entitylist.h"
-#include	"activitylist.h"
-#include	"hl1_basegrenade.h"
-#include	"animation.h"
 #include	"IEffects.h"
-#include	"vstdlib/random.h"
-#include	"engine/IEngineSound.h"
 #include	"ammodef.h"
 #include	"soundenvelope.h"
 #include	"hl1_CBaseHelicopter.h"
-#include	"ndebugoverlay.h"
 #include	"smoke_trail.h"
+#include	"basegrenade_shared.h"
 #include	"beam_shared.h"
-#include	"grenade_homer.h"
-
-#define	 HOMER_TRAIL0_LIFE		0.1
-#define	 HOMER_TRAIL1_LIFE		0.2
-#define	 HOMER_TRAIL2_LIFE		3.0//	1.0
 
 #define  SF_NOTRANSITION 128
 
 extern short g_sModelIndexFireball;
+extern short g_sModelIndexSmoke;
+
+#define APACHE_ROCKET_MODEL		"models/weapons/w_missile.mdl"
+
+//-----------------------------------------------------------------------------
+// Purpose: Half-Life's unguided apache rocket, it leaves slowly and speeds up
+//-----------------------------------------------------------------------------
+class CApacheRocket : public CBaseGrenade
+{
+	DECLARE_CLASS( CApacheRocket, CBaseGrenade );
+public:
+	DECLARE_DATADESC();
+
+	void Spawn( void );
+	void Precache( void );
+	void IgniteThink( void );
+	void AccelerateThink( void );
+	void UpdateOnRemove( void );
+
+private:
+	Vector	m_vecForward;
+	CHandle<SmokeTrail>	m_hTrail;
+};
+
+LINK_ENTITY_TO_CLASS( apache_rocket, CApacheRocket );
+
+BEGIN_DATADESC( CApacheRocket )
+	DEFINE_FIELD( m_vecForward, FIELD_VECTOR ),
+	DEFINE_FIELD( m_hTrail, FIELD_EHANDLE ),
+	DEFINE_THINKFUNC( IgniteThink ),
+	DEFINE_THINKFUNC( AccelerateThink ),
+END_DATADESC()
+
+void CApacheRocket::Precache( void )
+{
+	PrecacheModel( APACHE_ROCKET_MODEL );
+	PrecacheScriptSound( "Apache.RPG" );
+}
+
+void CApacheRocket::Spawn( void )
+{
+	Precache();
+
+	SetMoveType( MOVETYPE_FLY );
+	SetSolid( SOLID_BBOX );
+	SetModel( APACHE_ROCKET_MODEL );
+	UTIL_SetSize( this, vec3_origin, vec3_origin );
+
+	AngleVectors( GetAbsAngles(), &m_vecForward );
+	SetAbsVelocity( m_vecForward * 100 );
+
+	m_takedamage = DAMAGE_NO;
+
+	SetTouch( &CApacheRocket::ExplodeTouch );
+	SetThink( &CApacheRocket::IgniteThink );
+	SetNextThink( gpGlobals->curtime + 0.1f );
+}
+
+void CApacheRocket::IgniteThink( void )
+{
+	EmitSound( "Apache.RPG" );
+
+	m_hTrail = SmokeTrail::CreateSmokeTrail();
+	if ( m_hTrail )
+	{
+		m_hTrail->m_Opacity = 0.5f;
+		m_hTrail->m_SpawnRate = 100;
+		m_hTrail->m_ParticleLifetime = 0.5f;
+		m_hTrail->m_StartColor.Init( 0.65f, 0.65f, 0.65f );
+		m_hTrail->m_EndColor.Init( 0.0f, 0.0f, 0.0f );
+		m_hTrail->m_StartSize = 8;
+		m_hTrail->m_EndSize = 32;
+		m_hTrail->m_SpawnRadius = 4;
+		m_hTrail->m_MinSpeed = 2;
+		m_hTrail->m_MaxSpeed = 16;
+		m_hTrail->SetLifetime( 1e6 );
+		m_hTrail->FollowEntity( this );
+	}
+
+	SetThink( &CApacheRocket::AccelerateThink );
+	SetNextThink( gpGlobals->curtime + 0.1f );
+}
+
+void CApacheRocket::AccelerateThink( void )
+{
+	if ( !IsInWorld() )
+	{
+		UTIL_Remove( this );
+		return;
+	}
+
+	if ( GetAbsVelocity().Length() < 1800 )
+	{
+		SetAbsVelocity( GetAbsVelocity() + m_vecForward * 200 );
+	}
+
+	SetNextThink( gpGlobals->curtime + 0.1f );
+}
+
+void CApacheRocket::UpdateOnRemove( void )
+{
+	// the sound loops, so it has to be stopped
+	StopSound( "Apache.RPG" );
+
+	// let the smoke that is already out fade away
+	if ( m_hTrail )
+	{
+		m_hTrail->SetLifetime( 0.1f );
+		m_hTrail = nullptr;
+	}
+
+	BaseClass::UpdateOnRemove();
+}
 
 class CNPC_Apache : public CBaseHelicopter
 {
@@ -63,6 +154,8 @@ public:
 	int  OnTakeDamage_Alive( const CTakeDamageInfo &info );
 	void FireRocket( void );
 	void DyingThink( void );
+	void ShowDamage( void );
+	int	m_iDoSmokePuff;
 
 	int  ObjectCaps( void );
 	
@@ -148,6 +241,7 @@ BEGIN_DATADESC( CNPC_Apache )
 //	DEFINE_FIELD( m_iBodyGibs, FIELD_INTEGER ),
 	DEFINE_FIELD( m_pBeam, FIELD_CLASSPTR ),
 	DEFINE_FIELD( m_hSmoke, FIELD_EHANDLE ),
+	DEFINE_FIELD( m_iDoSmokePuff, FIELD_INTEGER ),
 END_DATADESC()
 
 ConVar	sk_apache_health( "sk_apache_health","100");
@@ -192,7 +286,8 @@ void CNPC_Apache::Spawn( void )
 	//CollisionProp()->SetSurroundingBoundsType( USE_SPECIFIED_BOUNDS, &s_vecSurroundingMins, &s_vecSurroundingMaxs );
 	//AddSolidFlags( FSOLID_CUSTOMRAYTEST | FSOLID_CUSTOMBOXTEST );
 
-	m_hSmoke = NULL;
+	m_hSmoke = nullptr;
+	m_iDoSmokePuff = 0;
 }
 
 LINK_ENTITY_TO_CLASS ( monster_apache, CNPC_Apache );
@@ -218,8 +313,7 @@ void CNPC_Apache::Precache( void )
 
 	// Rockets
 	UTIL_PrecacheOther( "grenade_homer" );
-	PrecacheScriptSound( "Apache.RPG" );
-	PrecacheModel( "models/weapons/w_missile.mdl" );
+	UTIL_PrecacheOther( "apache_rocket" );
 
 	BaseClass::Precache();
 }
@@ -288,7 +382,7 @@ void CNPC_Apache::Flight( void )
 
 			OnReachedTarget( GetGoalEnt() );
 
-			SetGoalEnt( gEntList.FindEntityByName( NULL, GetGoalEnt()->m_target ) );
+			SetGoalEnt( gEntList.FindEntityByName( nullptr, GetGoalEnt()->m_target ) );
 
 			if (GetGoalEnt())
 			{
@@ -486,13 +580,13 @@ bool CNPC_Apache::FireGun( )
 	angles.x = AngleNormalize(angles.x);	
 
 	if (angles.x > m_angGun.x)
-		m_angGun.x = MIN( angles.x, m_angGun.x + 12 );
+		m_angGun.x = Min( angles.x, m_angGun.x + 12 );
 	if (angles.x < m_angGun.x)
-		m_angGun.x = MAX( angles.x, m_angGun.x - 12 );
+		m_angGun.x = Max( angles.x, m_angGun.x - 12 );
 	if (angles.y > m_angGun.y)
-		m_angGun.y = MIN( angles.y, m_angGun.y + 12 );
+		m_angGun.y = Min( angles.y, m_angGun.y + 12 );
 	if (angles.y < m_angGun.y)
-		m_angGun.y = MAX( angles.y, m_angGun.y - 12 );
+		m_angGun.y = Max( angles.y, m_angGun.y - 12 );
 
 	// hacks - shouldn't be hardcoded, oh well.
 	// limit it so it doesn't pop if you try to set it to the max value
@@ -597,7 +691,7 @@ void CNPC_Apache::AimRocketGun( void )
 	{
 		if (m_flLastSeen + 60 > gpGlobals->curtime)
 		{
-			if (GetEnemy() != NULL)
+			if (GetEnemy())
 			{
 				// make sure it's a good shot
 				if (DotProduct( vTargetDir, vecEst) > 0.965)
@@ -625,28 +719,18 @@ void CNPC_Apache::AimRocketGun( void )
 	}
 }
 
-#define MISSILE_HOMING_STRENGTH		0.3
-#define MISSILE_HOMING_DELAY		5.0
-#define MISSILE_HOMING_RAMP_UP		0.5
-#define MISSILE_HOMING_DURATION		1.0
-#define MISSILE_HOMING_RAMP_DOWN	0.5
-
 void CNPC_Apache::LaunchRocket( Vector &viewDir, int damage, int radius, Vector vecLaunchPoint )
 {
+	QAngle angDir;
+	VectorAngles( viewDir, angDir );
 
-	CGrenadeHomer *pGrenade = CGrenadeHomer::CreateGrenadeHomer( 
-		MAKE_STRING("models/weapons/w_missile.mdl"), 
-		MAKE_STRING( "Apache.RPG" ), 
-		vecLaunchPoint, vec3_angle, edict() );
-	pGrenade->Spawn( );
-	pGrenade->SetHoming(MISSILE_HOMING_STRENGTH, MISSILE_HOMING_DELAY,
-						MISSILE_HOMING_RAMP_UP,	MISSILE_HOMING_DURATION,
-						MISSILE_HOMING_RAMP_DOWN);
-	pGrenade->SetDamage( damage );
-	pGrenade->m_DmgRadius = radius;
+	CApacheRocket *pRocket = static_cast<CApacheRocket *>( CBaseEntity::Create( "apache_rocket", vecLaunchPoint, angDir, this ) );
+	if ( !pRocket )
+		return;
 
-	pGrenade->Launch( this, GetEnemy(), viewDir * 1500, 500, 0, HOMER_SMOKE_TRAIL_ON );
-
+	pRocket->SetThrower( this );
+	pRocket->SetDamage( damage );
+	pRocket->SetDamageRadius( radius );
 }
 
 
@@ -671,9 +755,9 @@ void CNPC_Apache::DyingThink( void )
 		Vector pos;
 
 		pos = GetAbsOrigin();
-		pos.x += random->RandomFloat( -150, 150 );
-		pos.y += random->RandomFloat( -150, 150 );
-		pos.z += random->RandomFloat( -150, -50 );
+		pos.x += RandomFloat( -150, 150 );
+		pos.y += RandomFloat( -150, 150 );
+		pos.z += RandomFloat( -150, -50 );
 
 		te->Explosion( pasFilter, 0.0,	&pos, g_sModelIndexFireball, 10, 15, TE_EXPLFLAG_NONE, 100, 0 );
 		
@@ -683,7 +767,7 @@ void CNPC_Apache::DyingThink( void )
 		te->BreakModel( pvsFilter, 0.0, GetAbsOrigin(), vec3_angle, vecSize, vec3_origin, 
 			m_nDebrisModel, 100, 0, 2.5, BREAK_METAL );
 
-		m_flNextCrashExplosion = gpGlobals->curtime + random->RandomFloat( 0.3, 0.5 );
+		m_flNextCrashExplosion = gpGlobals->curtime + RandomFloat( 0.3, 0.5 );
 	}
 
 	QAngle angVel = GetLocalAngularVelocity();
@@ -693,13 +777,10 @@ void CNPC_Apache::DyingThink( void )
 		SetLocalAngularVelocity( angVel );
 	}
 
-	Vector vecImpulse( 0, 0, -38.4 );	// gravity - 32ft/sec
-	ApplyAbsVelocityImpulse( vecImpulse );
-
 	if( m_hSmoke )
 	{
 		m_hSmoke->SetLifetime(0.1f);
-		m_hSmoke = NULL;
+		m_hSmoke = nullptr;
 	}
 
 }
@@ -735,10 +816,11 @@ void CNPC_Apache::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir
 	if (info.GetDamage() > 50 || ptr->hitgroup == 1 || ptr->hitgroup == 2 )
 	{
 		AddMultiDamage( dmgInfo, this );
+		m_iDoSmokePuff = 3 + info.GetDamage() / 5.0f;
 
 		if ( info.GetDamage() > 50 )
 		{
-			if ( m_hSmoke == NULL && (m_hSmoke = SmokeTrail::CreateSmokeTrail()) != NULL )
+			if ( !m_hSmoke && (m_hSmoke = SmokeTrail::CreateSmokeTrail()) )
 			{
 				m_hSmoke->m_Opacity = 1.0f;
 				m_hSmoke->m_SpawnRate = 60;
@@ -765,7 +847,7 @@ void CNPC_Apache::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir
 
 	if ( m_iHealth < 10 )
 	{
-		if ( m_hSmoke == NULL && (m_hSmoke = SmokeTrail::CreateSmokeTrail()) != NULL )
+		if ( !m_hSmoke && (m_hSmoke = SmokeTrail::CreateSmokeTrail()) )
 		{
 			m_hSmoke->m_Opacity = 1.0f;
 			m_hSmoke->m_SpawnRate = 60;
@@ -783,4 +865,22 @@ void CNPC_Apache::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir
 
 		}
 	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Puffs of smoke after a hit, and more often the worse off it is
+//-----------------------------------------------------------------------------
+void CNPC_Apache::ShowDamage( void )
+{
+	if ( m_iDoSmokePuff > 0 || RandomInt( 0, 99 ) > m_iHealth )
+	{
+		Vector vecPos = GetAbsOrigin();
+		vecPos.z -= 32;
+
+		CPVSFilter filter( vecPos );
+		te->Smoke( filter, 0.0, &vecPos, g_sModelIndexSmoke, RandomFloat( 2.0f, 2.9f ), 12 );
+	}
+
+	if ( m_iDoSmokePuff > 0 )
+		m_iDoSmokePuff--;
 }

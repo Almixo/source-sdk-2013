@@ -13,28 +13,8 @@
 //=============================================================================//
 
 #include	"cbase.h"
-#include	"ai_default.h"
-#include	"ai_task.h"
-#include	"ai_schedule.h"
-#include	"ai_node.h"
-#include	"ai_hull.h"
-#include	"ai_hint.h"
-#include	"ai_memory.h"
-#include	"ai_route.h"
-#include	"ai_motor.h"
 #include	"ai_squadslot.h"
-#include	"soundent.h"
-#include	"game.h"
 #include	"npcevent.h"
-#include	"entitylist.h"
-#include	"activitylist.h"
-#include	"animation.h"
-#include	"basecombatweapon.h"
-#include	"IEffects.h"
-#include	"vstdlib/random.h"
-#include	"engine/IEngineSound.h"
-#include	"ammodef.h"
-#include    "te.h"
 #include "hl1_ai_basenpc.h"
 
 ConVar sk_agrunt_health( "sk_agrunt_health", "0" );
@@ -150,6 +130,7 @@ public:
 	float	m_flNextSpeakTime;
 	float	m_flNextWordTime;
 	float   m_flDamageTime;
+	Vector	m_vecEnemyCorpse;// where to do the victory dance
 };
 
 LINK_ENTITY_TO_CLASS( monster_alien_grunt, CNPC_AlienGrunt );
@@ -161,6 +142,7 @@ BEGIN_DATADESC( CNPC_AlienGrunt )
 	DEFINE_FIELD( m_flNextSpeakTime, FIELD_TIME ),
 	DEFINE_FIELD( m_flNextWordTime, FIELD_TIME ),
 	DEFINE_FIELD( m_flDamageTime, FIELD_TIME ),
+	DEFINE_FIELD( m_vecEnemyCorpse, FIELD_POSITION_VECTOR ),
 	DEFINE_KEYFIELD( m_SquadName, FIELD_STRING, "netname" ),
 END_DATADESC()
 
@@ -209,7 +191,7 @@ void CNPC_AlienGrunt::Spawn()
 
 	m_HackedGunPos		= Vector( 24, 64, 48 );
 
-	m_flNextSpeakTime	= m_flNextWordTime = gpGlobals->curtime + 10 + random->RandomInt( 0, 10 );
+	m_flNextSpeakTime	= m_flNextWordTime = gpGlobals->curtime + 10 + RandomInt( 0, 10 );
 
 	SetHullType(HULL_WIDE_HUMAN);
 	SetHullSizeNormal();	
@@ -328,7 +310,7 @@ void CNPC_AlienGrunt::HandleAnimEvent( animevent_t *pEvent )
 		
 			CPVSFilter filter( GetAbsOrigin() );
 			te->Sprite( filter, 0.0,
-				&vecArmPos, iAgruntMuzzleFlash, random->RandomFloat( 0.4, 0.8 ), 128 );
+				&vecArmPos, iAgruntMuzzleFlash, RandomFloat( 0.4, 0.8 ), 128 );
 
 			CBaseEntity *pHornet = CBaseEntity::Create( "hornet", vecArmPos, angDir, this );
 
@@ -378,7 +360,7 @@ void CNPC_AlienGrunt::HandleAnimEvent( animevent_t *pEvent )
 					 pHurt->ViewPunch( QAngle( 8, -25, 0) );
 
 				Vector vRight;
-				AngleVectors( GetAbsAngles(), NULL, &vRight, NULL );
+				AngleVectors( GetAbsAngles(), nullptr, &vRight, nullptr );
 
 				// OK to use gpGlobals without calling MakeVectors, cause CheckTraceHullAttack called it above.
 				if ( pHurt->IsPlayer() )
@@ -422,7 +404,7 @@ void CNPC_AlienGrunt::HandleAnimEvent( animevent_t *pEvent )
 				{
 					// this is a player. Knock him around.
 					Vector vRight;
-					AngleVectors( GetAbsAngles(), NULL, &vRight, NULL );
+					AngleVectors( GetAbsAngles(), nullptr, &vRight, nullptr );
 					pHurt->SetAbsVelocity( pHurt->GetAbsVelocity() + vRight * -250 );
 				}
 
@@ -503,7 +485,7 @@ bool CNPC_AlienGrunt::ShouldSpeak( void )
 	if ( m_flNextSpeakTime > gpGlobals->curtime )
 	{
 		// my time to talk is still in the future.
-		return FALSE;
+		return false;
 	}
 
 	if ( m_spawnflags & SF_NPC_GAG )
@@ -515,11 +497,11 @@ bool CNPC_AlienGrunt::ShouldSpeak( void )
 			// into the future a bit, so we don't talk immediately after 
 			// going into combat
 			m_flNextSpeakTime = gpGlobals->curtime + 3;
-			return FALSE;
+			return false;
 		}
 	}
 
-	return TRUE;
+	return true;
 }
 
 //=========================================================
@@ -537,14 +519,14 @@ void CNPC_AlienGrunt::PrescheduleThink ( void )
 			EmitSound( "AlienGrunt.Idle" );
 
 			// is this word our last?
-			if ( random->RandomInt( 1, 10 ) <= 1 )
+			if ( RandomInt( 1, 10 ) <= 1 )
 			{
 				// stop talking.
 				StopTalking();
 			}
 			else
 			{
-				m_flNextWordTime = gpGlobals->curtime + random->RandomFloat( 0.5, 1 );
+				m_flNextWordTime = gpGlobals->curtime + RandomFloat( 0.5, 1 );
 			}
 		}
 	}
@@ -589,7 +571,7 @@ int CNPC_AlienGrunt::MeleeAttack1Conditions ( float flDot, float flDist )
 	if ( flDot < 0.6 )
 		 return COND_NONE;
 
-	if ( HasCondition ( COND_SEE_ENEMY ) && GetEnemy() != NULL )
+	if ( HasCondition ( COND_SEE_ENEMY ) && GetEnemy() )
 		 return COND_CAN_MELEE_ATTACK1;
 
 	return COND_NONE;
@@ -635,7 +617,7 @@ int CNPC_AlienGrunt::RangeAttack1Conditions ( float flDot, float flDist )
 		
 		if ( tr.fraction == 1.0 || tr.m_pEnt == GetEnemy() )
 		{
-			m_flNextHornetAttackCheck = gpGlobals->curtime + random->RandomFloat( 2, 5 );
+			m_flNextHornetAttackCheck = gpGlobals->curtime + RandomFloat( 2, 5 );
 			m_fCanHornetAttack = true;
 			
 			return COND_CAN_RANGE_ATTACK1;
@@ -652,7 +634,7 @@ int CNPC_AlienGrunt::RangeAttack1Conditions ( float flDot, float flDist )
 //=========================================================
 void CNPC_AlienGrunt::StopTalking( void )
 {
-	m_flNextWordTime = m_flNextSpeakTime = gpGlobals->curtime + 10 + random->RandomInt(0, 10);
+	m_flNextWordTime = m_flNextSpeakTime = gpGlobals->curtime + 10 + RandomInt(0, 10);
 }
 
 
@@ -671,9 +653,7 @@ void CNPC_AlienGrunt::StartTask ( const Task_t *pTask )
 		{
 			Vector forward;
 			AngleVectors( GetAbsAngles(), &forward );
-			Vector flEnemyLKP = GetEnemyLKP();
-
-			if ( GetNavigator()->SetGoal( flEnemyLKP - forward * 50, AIN_CLEAR_TARGET) )
+			if ( GetNavigator()->SetGoal( m_vecEnemyCorpse - forward * 50, AIN_CLEAR_TARGET) )
 			{
 				TaskComplete();
 			}
@@ -696,22 +676,22 @@ void CNPC_AlienGrunt::StartTask ( const Task_t *pTask )
 			Vector		vecCenter, vForward, vRight, vecEnemyLKP;
 			QAngle		angTmp;
 			trace_t		tr;
-			BOOL		fSkip;
+			bool		fSkip;
 
-			fSkip = FALSE;
+			fSkip = false;
 			vecCenter = WorldSpaceCenter();
 			vecEnemyLKP = GetEnemyLKP();
 
 			// directions relative to the enemy, without turning (or tilting) the grunt itself
 			VectorAngles( vecEnemyLKP - GetAbsOrigin(), angTmp );
 			angTmp.x = 0;
-			AngleVectors( angTmp, &vForward, &vRight, NULL );
+			AngleVectors( angTmp, &vForward, &vRight, nullptr );
 
 			UTIL_TraceLine( WorldSpaceCenter() + vForward * 128, vecEnemyLKP, MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr);
 			if ( tr.fraction == 1.0 )
 			{
 				GetMotor()->SetIdealYawToTargetAndUpdate ( GetAbsOrigin() + vRight * 128 );
-				fSkip = TRUE;
+				fSkip = true;
 				TaskComplete();
 			}
 			
@@ -721,7 +701,7 @@ void CNPC_AlienGrunt::StartTask ( const Task_t *pTask )
 				if ( tr.fraction == 1.0 )
 				{
 					GetMotor()->SetIdealYawToTargetAndUpdate ( GetAbsOrigin() - vRight * 128 );
-					fSkip = TRUE;
+					fSkip = true;
 					TaskComplete();
 				}
 			}
@@ -732,7 +712,7 @@ void CNPC_AlienGrunt::StartTask ( const Task_t *pTask )
 				if ( tr.fraction == 1.0 )
 				{
 					GetMotor()->SetIdealYawToTargetAndUpdate ( GetAbsOrigin() + vRight * 256 );
-					fSkip = TRUE;
+					fSkip = true;
 					TaskComplete();
 				}
 			}
@@ -743,7 +723,7 @@ void CNPC_AlienGrunt::StartTask ( const Task_t *pTask )
 				if ( tr.fraction == 1.0 )
 				{
 					GetMotor()->SetIdealYawToTargetAndUpdate ( GetAbsOrigin() - vRight * 256 );
-					fSkip = TRUE;
+					fSkip = true;
 					TaskComplete();
 				}
 			}
@@ -810,8 +790,19 @@ int CNPC_AlienGrunt::SelectSchedule( void )
 			// dead enemy
 			if ( HasCondition( COND_ENEMY_DEAD ) )
 			{
-				// call base class, all code to handle dead enemies is centralized there.
-				return BaseClass::SelectSchedule();
+				m_vecEnemyCorpse = GetEnemy() ? GetEnemy()->GetAbsOrigin() : GetAbsOrigin();
+				SetEnemy( nullptr );
+
+				if ( ChooseEnemy() )
+				{
+					ClearCondition( COND_ENEMY_DEAD );
+					return SelectSchedule();
+				}
+
+				// nobody else to fight, go and celebrate over the body
+				ClearCondition( COND_ENEMY_DEAD );
+				SetState( NPC_STATE_ALERT );
+				return SCHED_VICTORY_DANCE;
 			}
 
 			if ( HasCondition( COND_NEW_ENEMY) )
@@ -858,13 +849,8 @@ int CNPC_AlienGrunt::TranslateSchedule( int scheduleType )
 		break;
 	
 	case SCHED_RANGE_ATTACK1:
-		if ( HasCondition( COND_SEE_ENEMY ) )
-		{
-			return SCHED_AGRUNT_RANGE_ATTACK;
-		}
-		// attack an unseen enemy
-		return SCHED_AGRUNT_HIDDEN_RANGE_ATTACK;
-		break;
+		// as in Half-Life, hornets find an unseen enemy on their own
+		return SCHED_AGRUNT_RANGE_ATTACK;
 
 	case SCHED_STANDOFF:
 		return SCHED_AGRUNT_STANDOFF;
@@ -876,7 +862,7 @@ int CNPC_AlienGrunt::TranslateSchedule( int scheduleType )
 	case SCHED_FAIL:
 		// no fail schedule specified, so pick a good generic one.
 		{
-			if ( GetEnemy() != NULL )
+			if ( GetEnemy() )
 			{
 				// I have an enemy
 				// !!!LATER - what if this enemy is really far away and i'm chasing him?
@@ -902,20 +888,20 @@ void CNPC_AlienGrunt::TraceAttack( const CTakeDamageInfo &info, const Vector &ve
 	if ( ptr->hitgroup == 10 && (ainfo.GetDamageType() & (DMG_BULLET | DMG_SLASH | DMG_CLUB)))
 	{
 		// hit armor
-		if ( m_flDamageTime != gpGlobals->curtime || (random->RandomInt(0,10) < 1) )
+		if ( m_flDamageTime != gpGlobals->curtime || (RandomInt(0,10) < 1) )
 		{
 			CPVSFilter filter( ptr->endpos );
 			te->ArmorRicochet( filter, 0.0, &ptr->endpos, &ptr->plane.normal );
 			m_flDamageTime = gpGlobals->curtime;
 		}
 
-		if ( random->RandomInt( 0, 1 ) == 0 )
+		if ( RandomInt( 0, 1 ) == 0 )
 		{
 			Vector vecTracerDir = vecDir;
 
-			vecTracerDir.x += random->RandomFloat( -0.3, 0.3 );
-			vecTracerDir.y += random->RandomFloat( -0.3, 0.3 );
-			vecTracerDir.z += random->RandomFloat( -0.3, 0.3 );
+			vecTracerDir.x += RandomFloat( -0.3, 0.3 );
+			vecTracerDir.y += RandomFloat( -0.3, 0.3 );
+			vecTracerDir.z += RandomFloat( -0.3, 0.3 );
 
 			vecTracerDir = vecTracerDir * -512;
 
@@ -1088,7 +1074,7 @@ AI_BEGIN_CUSTOM_NPC( monster_alien_grunt, CNPC_AlienGrunt )
 			"	TASK_AGRUNT_GET_PATH_TO_ENEMY_CORPSE		0"
 			"	TASK_WALK_PATH								0"
 			"	TASK_WAIT_FOR_MOVEMENT						0"
-			"	TASK_FACE_ENEMY								0"
+			"	TASK_FACE_IDEAL								0"
 			"	TASK_PLAY_SEQUENCE							ACTIVITY:ACT_CROUCH"
 			"	TASK_PLAY_SEQUENCE							ACTIVITY:ACT_VICTORY_DANCE"
 			"	TASK_PLAY_SEQUENCE							ACTIVITY:ACT_VICTORY_DANCE"

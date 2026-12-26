@@ -6,33 +6,12 @@
 //
 //=============================================================================//
 #include	"cbase.h"
-#include	"ai_default.h"
-#include	"ai_task.h"
-#include	"ai_schedule.h"
-#include	"ai_node.h"
-#include	"ai_hull.h"
-#include	"ai_hint.h"
-#include	"ai_memory.h"
 #include	"ai_route.h"
-#include	"ai_motor.h"
-#include	"soundent.h"
-#include	"game.h"
 #include	"npcevent.h"
-#include	"entitylist.h"
-#include	"activitylist.h"
-#include	"animation.h"
-#include	"basecombatweapon.h"
-#include	"IEffects.h"
-#include	"vstdlib/random.h"
-#include	"engine/IEngineSound.h"
-#include	"ammodef.h"
-#include	"Sprite.h"
 #include	"hl1_ai_basenpc.h"
-#include	"ai_senses.h"
 #include	"Sprite.h"
 #include	"beam_shared.h"
 #include	"logicrelay.h"
-#include	"ai_navigator.h"
 
 
 #define N_SCALE		15
@@ -58,9 +37,9 @@ static void NihilanthTrigger( CBaseEntity *pTarget, CBaseEntity *pActivator )
 
 static void NihilanthFireTargets( const char *pszName, CBaseEntity *pActivator )
 {
-	CBaseEntity *pTarget = NULL;
+	CBaseEntity *pTarget = nullptr;
 
-	while ( ( pTarget = gEntList.FindEntityByName( pTarget, pszName ) ) != NULL )
+	while ( ( pTarget = gEntList.FindEntityByName( pTarget, pszName ) ) )
 	{
 		NihilanthTrigger( pTarget, pActivator );
 	}
@@ -383,7 +362,7 @@ void CNPC_Nihilanth::PainSound( const CTakeDamageInfo &info )
 	if (m_flNextPainSound > gpGlobals->curtime)
 		return;
 	
-	m_flNextPainSound = gpGlobals->curtime + random->RandomFloat( 2, 5 );
+	m_flNextPainSound = gpGlobals->curtime + RandomFloat( 2, 5 );
 
 	if ( m_iHealth > sk_nihilanth_health.GetFloat() / 2 )
 	{
@@ -436,7 +415,7 @@ void CNPC_Nihilanth::TraceAttack( const CTakeDamageInfo &info, const Vector &vec
 	if (m_irritation == 3)
 		m_irritation = 2;
 
-	if (m_irritation == 2 && ptr->hitgroup == 0 && info.GetDamage() > 2)
+	if (m_irritation == 2 && ptr->hitgroup == 2 && info.GetDamage() > 2)
 		m_irritation = 3;
 
 	if (m_irritation != 3)
@@ -459,7 +438,7 @@ bool CNPC_Nihilanth::EmitSphere( void )
 
 	for (int i = 0; i < N_SPHERES; i++)
 	{
-		if (m_hSphere[i] != NULL)
+		if (m_hSphere[i])
 		{
 			m_iActiveSpheres++;
 		}
@@ -501,13 +480,13 @@ void CNPC_Nihilanth::StartupThink( void )
 
 	CBaseEntity *pEntity;
 
-	pEntity = gEntList.FindEntityByName( NULL, "n_min" );
+	pEntity = gEntList.FindEntityByName( nullptr, "n_min" );
 	if (pEntity)
 		m_flMinZ = pEntity->GetAbsOrigin().z;
 	else
 		m_flMinZ = -4096;
 
-	pEntity = gEntList.FindEntityByName( NULL, "n_max" );
+	pEntity = gEntList.FindEntityByName( nullptr, "n_max" );
 	if (pEntity)
 		m_flMaxZ = pEntity->GetAbsOrigin().z;
 	else
@@ -521,7 +500,7 @@ void CNPC_Nihilanth::StartupThink( void )
 		EmitSphere();
 	}
 
-	m_hRecharger = NULL;
+	m_hRecharger = nullptr;
 
 	SetUse( NULL );
 	SetThink( &CNPC_Nihilanth::HuntThink);
@@ -539,20 +518,20 @@ void CNPC_Nihilanth::InputTurnBabyOn( inputdata_t &inputdata )
 
 void CNPC_Nihilanth::InputTurnBabyOff( inputdata_t &inputdata )
 {
-	CBaseEntity *pTouch = gEntList.FindEntityByName( NULL, m_szDeadTouch );
+	CBaseEntity *pTouch = gEntList.FindEntityByName( nullptr, m_szDeadTouch );
 	
 	if ( !pTouch )
 		return;
 
-	if ( GetEnemy() != NULL )
+	if ( GetEnemy() )
 	{
 		pTouch->Touch( GetEnemy() );
 	}
 	else
 	{
 		// with notarget there's no enemy, the ending still has to happen
-		CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
-		if ( pPlayer && pPlayer->IsAlive() )
+		CBasePlayer *pPlayer = HL1_GetNearestPlayer( GetAbsOrigin() );
+		if ( pPlayer )
 		{
 			pTouch->Touch( pPlayer );
 		}
@@ -563,16 +542,16 @@ bool CNPC_Nihilanth::AbsorbSphere( void )
 {
 	for (int i = 0; i < N_SPHERES; i++)
 	{
-		if (m_hSphere[i] != NULL)
+		if (m_hSphere[i])
 		{
 			CNihilanthHVR *pSphere = (CNihilanthHVR *)m_hSphere[i].Get();
 			pSphere->AbsorbInit();
-			m_hSphere[i] = NULL;
+			m_hSphere[i] = nullptr;
 			m_iActiveSpheres--;
-			return TRUE;
+			return true;
 		}
 	}
-	return FALSE;
+	return false;
 }
 
 void CNPC_Nihilanth::HuntThink( void )
@@ -612,7 +591,7 @@ void CNPC_Nihilanth::HuntThink( void )
 	}
 
 	// look for current enemy	
-	if ( GetEnemy() != NULL && m_hRecharger == NULL)
+	if ( GetEnemy() && !m_hRecharger)
 	{
 		if (FVisible( GetEnemy() ))
 		{
@@ -630,7 +609,7 @@ void CNPC_Nihilanth::HuntThink( void )
 		}
 		else
 		{
-			m_flAdj = MIN( m_flAdj + 10, 1000 );
+			m_flAdj = Min( m_flAdj + 10, 1000.0f );
 		}
 	}
 
@@ -724,7 +703,7 @@ void CNPC_Nihilanth::NextActivity( )
 
 	if (m_irritation >= 2)
 	{
-		if (m_pBall == NULL)
+		if (!m_pBall)
 		{
 			m_pBall = CSprite::SpriteCreate( "sprites/tele1.vmt", GetAbsOrigin(), true );
 			if (m_pBall)
@@ -750,17 +729,17 @@ void CNPC_Nihilanth::NextActivity( )
 	}
 	
 
-	if (( m_iHealth < sk_nihilanth_health.GetFloat() / 2 || m_iActiveSpheres < N_SPHERES / 2) && m_hRecharger == NULL && m_iLevel <= 9)
+	if (( m_iHealth < sk_nihilanth_health.GetFloat() / 2 || m_iActiveSpheres < N_SPHERES / 2) && !m_hRecharger && m_iLevel <= 9)
 	{
 		char szName[64];
 
-		CBaseEntity *pEnt = NULL;
-		CBaseEntity *pRecharger = NULL;
+		CBaseEntity *pEnt = nullptr;
+		CBaseEntity *pRecharger = nullptr;
 		float flDist = 8192;
 
 		Q_snprintf(szName, sizeof( szName ), "%s%d", m_szRechargerTarget, m_iLevel );
 
-		while ((pEnt = gEntList.FindEntityByName( pEnt, szName )) != NULL )
+		while ((pEnt = gEntList.FindEntityByName( pEnt, szName )) )
 		{
 			float flLocal = (pEnt->GetAbsOrigin() - GetAbsOrigin() ).Length();
 
@@ -777,7 +756,6 @@ void CNPC_Nihilanth::NextActivity( )
 			m_posDesired = Vector( GetAbsOrigin().x, GetAbsOrigin().y, pRecharger->GetAbsOrigin().z );
 			m_vecDesired = pRecharger->GetAbsOrigin() - m_posDesired;
 
-			VectorNormalize( m_vecDesired );
 
 			m_vecDesired.z = 0;
 			
@@ -785,8 +763,7 @@ void CNPC_Nihilanth::NextActivity( )
 		}
 		else
 		{
-			m_hRecharger = NULL;
-			Msg( "nihilanth can't find %s\n", szName );
+			DevMsg( "nihilanth can't find %s\n", szName );
 
 			m_iLevel++;
 
@@ -798,7 +775,7 @@ void CNPC_Nihilanth::NextActivity( )
 	float flDist = ( m_posDesired - GetAbsOrigin() ).Length();
 	float flDot = DotProduct( m_vecDesired, vForward );
 
-	if (m_hRecharger != NULL)
+	if (m_hRecharger)
 	{
 		// at we at power up yet?
 		if (flDist < 128.0)
@@ -823,23 +800,23 @@ void CNPC_Nihilanth::NextActivity( )
 		return;
 	}
 
-	if (GetEnemy() != NULL && !GetEnemy()->IsAlive())
+	if (GetEnemy() && !GetEnemy()->IsAlive())
 	{
-		SetEnemy( NULL );
+		SetEnemy( nullptr );
 	}
 
 	if (m_flLastSeen + 15 < gpGlobals->curtime)
 	{
-		SetEnemy( NULL );
+		SetEnemy( nullptr );
 	}
 
-	if ( GetEnemy() == NULL)
+	if ( !GetEnemy())
 	{
 		GetSenses()->Look( 4096 );
 		SetEnemy( BestEnemy() );
 	}
 
-	if ( GetEnemy() != NULL && m_irritation != 0)
+	if ( GetEnemy() && m_irritation != 0)
 	{
 		if (m_flLastSeen + 5 > gpGlobals->curtime && flDist < 256 && flDot > 0)
 		{
@@ -849,7 +826,7 @@ void CNPC_Nihilanth::NextActivity( )
 			}
 			else 
 			{
-				if ( random->RandomInt(0, 1 ) == 0)
+				if ( RandomInt(0, 1 ) == 0)
 				{
 					SetSequence( LookupSequence( "attack1" ) ); // zap
 				}
@@ -858,12 +835,12 @@ void CNPC_Nihilanth::NextActivity( )
 					char szText[64];
 
 					Q_snprintf( szText, sizeof( szText ), "%s%d", m_szTeleportTouch, m_iTeleport );
-					CBaseEntity *pTouch = gEntList.FindEntityByName( NULL, szText );
+					CBaseEntity *pTouch = gEntList.FindEntityByName( nullptr, szText );
 
 					Q_snprintf( szText, sizeof( szText ), "%s%d", m_szTeleportUse, m_iTeleport );
-					CBaseEntity *pTrigger = gEntList.FindEntityByName( NULL, szText );
+					CBaseEntity *pTrigger = gEntList.FindEntityByName( nullptr, szText );
 
-					if (pTrigger != NULL || pTouch != NULL)
+					if (pTrigger || pTouch)
 					{
 						SetSequence( LookupSequence( "attack2" ) ); // teleport
 					}
@@ -887,17 +864,17 @@ void CNPC_Nihilanth::MakeFriend( Vector vecStart )
 
 	for (i = 0; i < 3; i++)
 	{
-		if (m_hFriend[i] != NULL && !m_hFriend[i]->IsAlive())
+		if (m_hFriend[i] && !m_hFriend[i]->IsAlive())
 		{
 			if ( m_nRenderMode == kRenderNormal) // don't do it if they are already fading
 				m_hFriend[i]->MyNPCPointer()->CorpseFade();
 
-			m_hFriend[i] = NULL;
+			m_hFriend[i] = nullptr;
 		}
 
-		if (m_hFriend[i] == NULL)
+		if (!m_hFriend[i])
 		{
-			if ( random->RandomInt( 0, 1 ) == 0)
+			if ( RandomInt( 0, 1 ) == 0)
 			{
 				int iNode = GetNavigator()->GetNetwork()->NearestNodeToPoint( vecStart );
 				CAI_Node *pNode = GetNavigator()->GetNetwork()->GetNode( iNode );
@@ -929,7 +906,7 @@ void CNPC_Nihilanth::MakeFriend( Vector vecStart )
 						m_hFriend[i] = Create("monster_alien_slave", vNodeOrigin, GetAbsAngles() );
 				}
 			}
-			if (m_hFriend[i] != NULL)
+			if (m_hFriend[i])
 			{
 				CPASAttenuationFilter filter( this );
 				EmitSound( filter, m_hFriend[i]->entindex(), "Nihilanth.FriendBeam" ); 
@@ -949,10 +926,10 @@ void CNPC_Nihilanth::ShootBalls( void )
 		
 		while (m_flShootTime < m_flShootEnd && m_flShootTime < gpGlobals->curtime)
 		{
-			if ( GetEnemy() != NULL)
+			if ( GetEnemy())
 			{
 				Vector vecSrc, vecDir;
-				CNihilanthHVR *pEntity = NULL;
+				CNihilanthHVR *pEntity = nullptr;
 
 				GetAttachment( 3, vecHand, vecAngle );
 				vecSrc = vecHand + GetAbsVelocity() * (m_flShootTime - gpGlobals->curtime);
@@ -1062,7 +1039,7 @@ void CNPC_Nihilanth::DyingThink( void )
 	{
 		QAngle qAngularVel = GetLocalAngularVelocity();
 
-		qAngularVel.y += random->RandomFloat( -100, 100 );
+		qAngularVel.y += RandomFloat( -100, 100 );
 	
 		if ( qAngularVel.y < -100)
 			 qAngularVel.y = -100;
@@ -1077,12 +1054,12 @@ void CNPC_Nihilanth::DyingThink( void )
 	{
 		if (m_pBall->GetBrightness() > 0)
 		{
-			m_pBall->SetBrightness( MAX( 0, m_pBall->GetBrightness() - 7 ), 0 );
+			m_pBall->SetBrightness( Max( 0, m_pBall->GetBrightness() - 7 ), 0 );
 		}
 		else
 		{
 			UTIL_Remove( m_pBall );
-			m_pBall = NULL;
+			m_pBall = nullptr;
 		}
 	}
 
@@ -1092,13 +1069,13 @@ void CNPC_Nihilanth::DyingThink( void )
 
 	AngleVectors( GetAbsAngles(), &vForward, &vRight, &vUp );
 
-	int iAttachment = random->RandomInt( 1, 4 );
+	int iAttachment = RandomInt( 1, 4 );
 
 	do {
-		vecDir = Vector( random->RandomFloat( -1, 1 ), random->RandomFloat( -1, 1 ), random->RandomFloat( -1, 1 ) );
+		vecDir = Vector( RandomFloat( -1, 1 ), RandomFloat( -1, 1 ), RandomFloat( -1, 1 ) );
 	} while (DotProduct( vecDir, vecDir) > 1.0);
 
-	switch( random->RandomInt( 1, 4 ))
+	switch( RandomInt( 1, 4 ))
 	{
 	case 1: // head
 		vecDir.z = fabs( vecDir.z ) * 0.5;
@@ -1130,7 +1107,7 @@ void CNPC_Nihilanth::DyingThink( void )
 
 	CBeam *pBeam = CBeam::BeamCreate( "sprites/laserbeam.vmt", 16 );
 
-	if ( pBeam == NULL )
+	if ( !pBeam )
 		 return;
 
 	pBeam->PointEntInit( tr.endpos, this );
@@ -1148,7 +1125,7 @@ void CNPC_Nihilanth::DyingThink( void )
 	pEntity->SetAbsOrigin( vecSrc );
 	pEntity->SetAbsAngles( GetAbsAngles() );
 	pEntity->SetOwnerEntity( this );
-	pEntity->SetAbsVelocity( Vector ( random->RandomFloat( -0.7, 0.7 ), random->RandomFloat( -0.7, 0.7 ), 1.0 ) * 600.0 );
+	pEntity->SetAbsVelocity( Vector ( RandomFloat( -0.7, 0.7 ), RandomFloat( -0.7, 0.7 ), 1.0 ) * 600.0 );
 	pEntity->Spawn();
 
 	pEntity->GreenBallInit();
@@ -1164,13 +1141,13 @@ void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent )
 	case 1:	// shoot 
 		break;
 	case 2:	// zen
-		if ( GetEnemy() != NULL)
+		if ( GetEnemy())
 		{
 			Vector vOrigin;
 			QAngle vAngle;
 			CPASAttenuationFilter filter( this );
 		
-			if ( random->RandomInt(0,4) == 0)
+			if ( RandomInt(0,4) == 0)
 				EmitSound( filter, entindex(), "Nihilanth.Attack" ); 
 			
 			EmitSound( filter, entindex(), "Nihilanth.BallAttack" ); 
@@ -1189,17 +1166,17 @@ void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent )
 		}
 		break;
 	case 3:	// prayer
-		if (GetEnemy() != NULL)
+		if (GetEnemy())
 		{
 			char szText[32];
 
 			Q_snprintf( szText, sizeof( szText ), "%s%d", m_szTeleportTouch, m_iTeleport );
-			CBaseEntity *pTouch = gEntList.FindEntityByName( NULL, szText );
+			CBaseEntity *pTouch = gEntList.FindEntityByName( nullptr, szText );
 
 			Q_snprintf( szText, sizeof( szText ), "%s%d", m_szTeleportUse, m_iTeleport );
-			CBaseEntity *pTrigger = gEntList.FindEntityByName( NULL, szText );
+			CBaseEntity *pTrigger = gEntList.FindEntityByName( nullptr, szText );
 
-			if (pTrigger != NULL || pTouch != NULL)
+			if (pTrigger || pTouch)
 			{
 				EmitSound( "Nihilanth.Attack" ); 
 
@@ -1248,11 +1225,11 @@ void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent )
 		break;
 	case 4:	// get a sphere
 		{
-			if (m_hRecharger != NULL)
+			if (m_hRecharger)
 			{
 				if (!EmitSphere( ))
 				{
-					m_hRecharger = NULL;
+					m_hRecharger = nullptr;
 				}
 			}
 		}
@@ -1263,7 +1240,7 @@ void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent )
 		}
 		break;
 	case 6:
-		if ( GetEnemy() != NULL)
+		if ( GetEnemy())
 		{
 			Vector vecSrc;
 			QAngle vecAngles;
@@ -1366,7 +1343,7 @@ void CNihilanthHVR::HoverThink( void  )
 {
 	SetNextThink( gpGlobals->curtime + 0.1 );
 
-	if ( GetTarget() != NULL )
+	if ( GetTarget() )
 	{
 		CircleTarget( GetTarget()->GetAbsOrigin() + Vector( 0, 0, 16 * N_SCALE ) );
 	}
@@ -1379,6 +1356,9 @@ void CNihilanthHVR::HoverThink( void  )
 
 void CNihilanthHVR::BounceTouch( CBaseEntity *pOther )
 {
+	if ( pOther->IsSolidFlagSet( FSOLID_TRIGGER | FSOLID_VOLUME_CONTENTS ) )
+		return;// fly through triggers
+
 	Vector vecDir = m_vecIdeal;
 
 	VectorNormalize( vecDir );
@@ -1438,7 +1418,7 @@ bool CNihilanthHVR::CircleTarget( Vector vecTarget )
 		fClose = true;
 	}
 
-	m_vecIdeal = m_vecIdeal + Vector( random->RandomFloat( -2, 2 ), random->RandomFloat( -2, 2 ), random->RandomFloat( -2, 2 ));
+	m_vecIdeal = m_vecIdeal + Vector( RandomFloat( -2, 2 ), RandomFloat( -2, 2 ), RandomFloat( -2, 2 ));
 	
 	float flIdealZ = m_vecIdeal.z;
 	
@@ -1494,7 +1474,7 @@ void CNihilanthHVR::ZapThink( void  )
 	SetNextThink( gpGlobals->curtime + 0.05 );
 
 	// check world boundaries
-	if ( GetEnemy() == NULL ||  GetAbsOrigin().x < -4096 || GetAbsOrigin().x > 4096 || GetAbsOrigin().y < -4096 || GetAbsOrigin().y > 4096 || GetAbsOrigin().z < -4096 || GetAbsOrigin().z > 4096)
+	if ( !GetEnemy() ||  GetAbsOrigin().x < -4096 || GetAbsOrigin().x > 4096 || GetAbsOrigin().y < -4096 || GetAbsOrigin().y > 4096 || GetAbsOrigin().z < -4096 || GetAbsOrigin().z > 4096)
 	{
 		SetTouch( NULL );
 		UTIL_Remove( GetSprite() );
@@ -1515,7 +1495,7 @@ void CNihilanthHVR::ZapThink( void  )
 
 		CBaseEntity *pEntity = tr.m_pEnt;
 
-		if (pEntity != NULL && pEntity->m_takedamage )
+		if (pEntity && pEntity->m_takedamage )
 		{
 			ClearMultiDamage( );
 			CTakeDamageInfo info( this, this, sk_nihilanth_zap.GetFloat(), DMG_SHOCK );
@@ -1526,7 +1506,7 @@ void CNihilanthHVR::ZapThink( void  )
 
 		CBeam *pBeam = CBeam::BeamCreate( "sprites/laserbeam.vmt", 2.0f );
 
-		if ( pBeam == NULL )
+		if ( !pBeam )
 			 return;
 
 		pBeam->PointEntInit( tr.endpos, this );
@@ -1536,7 +1516,7 @@ void CNihilanthHVR::ZapThink( void  )
 		pBeam->SetScrollRate( 10 );
 		pBeam->LiveForTime( 0.1 );
 
-		UTIL_EmitAmbientSound( GetSoundSourceIndex(), tr.endpos, "Controller.ElectroSound", 0.5, SNDLVL_NORM, 0, random->RandomInt( 140, 160 ) );
+		UTIL_EmitAmbientSound( GetSoundSourceIndex(), tr.endpos, "Controller.ElectroSound", 0.5, SNDLVL_NORM, 0, RandomInt( 140, 160 ) );
 
 		SetTouch( NULL );
 		if ( GetSprite() )
@@ -1544,6 +1524,9 @@ void CNihilanthHVR::ZapThink( void  )
 			GetSprite()->SetThink( &CBaseEntity::SUB_Remove );
 			GetSprite()->SetNextThink( gpGlobals->curtime + 0.2 );
 		}
+
+		// one zap per ball
+		UTIL_Remove( this );
 		return;
 	}
 
@@ -1554,9 +1537,12 @@ void CNihilanthHVR::ZapThink( void  )
 
 void CNihilanthHVR::ZapTouch( CBaseEntity *pOther )
 {
-	UTIL_EmitAmbientSound( GetSoundSourceIndex(), GetAbsOrigin(), "Controller.ElectroSound", 1.0, SNDLVL_NORM, 0, random->RandomInt( 90, 95 ) );
+	if ( pOther->IsSolidFlagSet( FSOLID_TRIGGER | FSOLID_VOLUME_CONTENTS ) )
+		return;// fly through triggers
 
-	RadiusDamage( CTakeDamageInfo( this, this, 50, DMG_SHOCK ), GetAbsOrigin(), 125,  CLASS_NONE, NULL );
+	UTIL_EmitAmbientSound( GetSoundSourceIndex(), GetAbsOrigin(), "Controller.ElectroSound", 1.0, SNDLVL_NORM, 0, RandomInt( 90, 95 ) );
+
+	RadiusDamage( CTakeDamageInfo( this, this, 50, DMG_SHOCK ), GetAbsOrigin(), 125,  CLASS_NONE, nullptr );
 	SetAbsVelocity( GetAbsVelocity() * 0 );
 
 	SetTouch( NULL );
@@ -1576,7 +1562,7 @@ void CNihilanthHVR::AbsorbInit( void  )
 
 	CBeam *pBeam = (CBeam*)GetBeam();
 
-	if ( pBeam == NULL )
+	if ( !pBeam )
 		 return;
 
 	pBeam->EntsInit( this, GetTarget() );
@@ -1600,7 +1586,7 @@ void CNihilanthHVR::DissipateThink( void  )
 		return;
 	}
 
-	if ( pSprite == NULL )
+	if ( !pSprite )
 		return;
 
 	pSprite->SetBrightness( pSprite->GetBrightness() - 7, 0 );
@@ -1608,7 +1594,7 @@ void CNihilanthHVR::DissipateThink( void  )
 	m_flBallScale += 0.1;
 	pSprite->SetScale( m_flBallScale );
 
-	if ( GetTarget() != NULL)
+	if ( GetTarget())
 	{
 		CircleTarget( GetTarget()->GetAbsOrigin() + Vector( 0, 0, 4096 ) );
 	}
@@ -1691,7 +1677,7 @@ void CNihilanthHVR::TeleportThink( void  )
 	SetNextThink( gpGlobals->curtime + 0.1 );
 
 	// check world boundaries
-	if ( GetEnemy() == NULL || !GetEnemy()->IsAlive() || GetAbsOrigin().x < -4096 || GetAbsOrigin().x > 4096 || GetAbsOrigin().y < -4096 || GetAbsOrigin().y > 4096 || GetAbsOrigin().z < -4096 || GetAbsOrigin().z > 4096)
+	if ( !GetEnemy() || !GetEnemy()->IsAlive() || GetAbsOrigin().x < -4096 || GetAbsOrigin().x > 4096 || GetAbsOrigin().y < -4096 || GetAbsOrigin().y > 4096 || GetAbsOrigin().z < -4096 || GetAbsOrigin().z > 4096)
 	{
 		StopSound( entindex(), "NihilanthHVR.TeleAttack" );
 		UTIL_Remove( this );
@@ -1705,12 +1691,12 @@ void CNihilanthHVR::TeleportThink( void  )
 		UTIL_Remove( this );
 		UTIL_Remove( GetSprite() );
 
-		if ( GetTarget() != NULL)
+		if ( GetTarget())
 		{
 			 NihilanthTrigger( GetTarget(), this );
 		}
 
-		if ( m_hTouch != NULL && GetEnemy() != NULL )
+		if ( m_hTouch && GetEnemy() )
 			m_hTouch->Touch( GetEnemy() );
 	}
 	else 
@@ -1724,19 +1710,22 @@ void CNihilanthHVR::TeleportThink( void  )
 
 void CNihilanthHVR::TeleportTouch( CBaseEntity *pOther )
 {
+	if ( pOther->IsSolidFlagSet( FSOLID_TRIGGER | FSOLID_VOLUME_CONTENTS ) )
+		return;// fly through triggers
+
 	CBaseEntity *pEnemy = GetEnemy();
 
 	if (pOther == pEnemy)
 	{
-		if (GetTarget() != NULL)
+		if (GetTarget())
 		{
-			if ( GetTarget() != NULL)
+			if ( GetTarget())
 			{
 				 NihilanthTrigger( GetTarget(), this );
 			}
 		}
 
-		if (m_hTouch != NULL && pEnemy != NULL )
+		if (m_hTouch && pEnemy )
 			m_hTouch->Touch( pEnemy );
 	}
 	else
@@ -1770,6 +1759,9 @@ void CNihilanthHVR::GreenBallInit( )
 
 void CNihilanthHVR::RemoveTouch( CBaseEntity *pOther )
 {
+	if ( pOther->IsSolidFlagSet( FSOLID_TRIGGER | FSOLID_VOLUME_CONTENTS ) )
+		return;// fly through triggers
+
 	StopSound( entindex(), "NihilanthHVR.TeleAttack" );
 	UTIL_Remove( this );
 	UTIL_Remove( GetSprite() );

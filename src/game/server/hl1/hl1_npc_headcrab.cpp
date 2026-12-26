@@ -6,21 +6,9 @@
 //=============================================================================//
 
 #include "cbase.h"
-#include "game.h"
-#include "ai_default.h"
-#include "ai_schedule.h"
-#include "ai_hull.h"
-#include "ai_route.h"
-#include "ai_motor.h"
 #include "npcevent.h"
 #include "hl1_npc_headcrab.h"
-#include "gib.h"
-//#include "AI_Interactions.h"
-#include "ndebugoverlay.h"
-#include "vstdlib/random.h"
-#include "engine/IEngineSound.h"
 #include "movevars_shared.h"
-#include "SoundEmitterSystem/isoundemittersystembase.h"
 
 extern void ClearMultiDamage(void);
 extern void ApplyMultiDamage( void );
@@ -149,7 +137,7 @@ void CNPC_Headcrab::HeadCrabSound( const char *pchSound )
 	CPASAttenuationFilter filter( this, ATTN_IDLE );
 
 	CSoundParameters params;
-	if ( GetParametersForSound( pchSound, params, NULL ) )
+	if ( GetParametersForSound( pchSound, params, nullptr ) )
 	{
 		EmitSound_t ep( params );
 
@@ -240,7 +228,7 @@ int CNPC_Headcrab::SelectSchedule( void )
 			}
 			else
 			{
-				return SCHED_PATROL_WALK;
+				return SCHED_ALERT_STAND;
 			}
 			break;
 		}
@@ -338,7 +326,7 @@ void CNPC_Headcrab::PrescheduleThink( void )
 	//
 	// Make the crab coo a little bit in combat state.
 	//
-	if (( m_NPCState == NPC_STATE_COMBAT ) && ( random->RandomFloat( 0, 5 ) < 0.1 ))
+	if (( m_NPCState == NPC_STATE_COMBAT ) && ( RandomFloat( 0, 5 ) < 0.1 ))
 	{
 		IdleSound();
 	}
@@ -494,7 +482,7 @@ void CNPC_Headcrab::HandleAnimEvent( animevent_t *pEvent )
 	{
 		case HC_AE_JUMPATTACK:
 		{
-			SetGroundEntity( NULL );
+			SetGroundEntity( nullptr );
 
 			//
 			// Take him off ground so engine doesn't instantly reset FL_ONGROUND.
@@ -550,11 +538,11 @@ void CNPC_Headcrab::HandleAnimEvent( animevent_t *pEvent )
 				// Jump hop, don't care where.
 				//
 				Vector forward, up;
-				AngleVectors( GetAbsAngles(), &forward, NULL, &up );
+				AngleVectors( GetAbsAngles(), &forward, nullptr, &up );
 				vecJumpDir = Vector( forward.x, forward.y, up.z ) * 350;
 			}
 
-			int iSound = random->RandomInt( 0 , 2 );
+			int iSound = RandomInt( 0 , 2 );
 			if ( iSound != 0 )
 			{
 				AttackSound();
@@ -642,7 +630,7 @@ public:
 	float GetDamageAmount( void );
 	int TranslateSchedule( int scheduleType );
 
-	virtual int GetVoicePitch( void ) { return PITCH_NORM + random->RandomInt( 40,50 ); }
+	virtual int GetVoicePitch( void ) { return PITCH_NORM + RandomInt( 40,50 ); }
 	virtual float GetSoundVolume( void ) { return 0.8; }
 };
 LINK_ENTITY_TO_CLASS( monster_babycrab, CNPC_BabyCrab );
@@ -652,7 +640,7 @@ int CNPC_BabyCrab::TranslateSchedule( int scheduleType )
 	switch( scheduleType )
 	{
 		case SCHED_FAIL:	// If you fail, try to jump!
-			if ( GetEnemy() != NULL )
+			if ( GetEnemy() )
 				return SCHED_FAST_HEADCRAB_RANGE_ATTACK1;
 			break;
 

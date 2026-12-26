@@ -13,28 +13,8 @@
 //=============================================================================//
 
 #include	"cbase.h"
-#include	"ai_default.h"
-#include	"ai_task.h"
-#include	"ai_schedule.h"
-#include	"ai_node.h"
-#include	"ai_hull.h"
-#include	"ai_hint.h"
-#include	"ai_memory.h"
-#include	"ai_route.h"
-#include	"ai_motor.h"
-//#include	"hl1_npc_controller.h"
 #include	"ai_basenpc_flyer.h"
-#include	"soundent.h"
-#include	"game.h"
 #include	"npcevent.h"
-#include	"entitylist.h"
-#include	"activitylist.h"
-#include	"animation.h"
-#include	"basecombatweapon.h"
-#include	"IEffects.h"
-#include	"vstdlib/random.h"
-#include	"engine/IEngineSound.h"
-#include	"ammodef.h"
 #include	"Sprite.h"
 #include	"ai_moveprobe.h"
 
@@ -326,12 +306,12 @@ void CNPC_Controller::Event_Killed( const CTakeDamageInfo &info )
 		if (m_pBall[0])
 		{
 			UTIL_Remove( m_pBall[0] );
-			m_pBall[0] = NULL;
+			m_pBall[0] = nullptr;
 		}
 		if (m_pBall[1])
 		{
 			UTIL_Remove( m_pBall[1] );
-			m_pBall[1] = NULL;
+			m_pBall[1] = nullptr;
 		}
 	}
 	else
@@ -340,13 +320,18 @@ void CNPC_Controller::Event_Killed( const CTakeDamageInfo &info )
 		if (m_pBall[0])
 		{
 			m_pBall[0]->FadeAndDie( 2 );
-			m_pBall[0] = NULL;
+			m_pBall[0] = nullptr;
 		}
 		if (m_pBall[1])
 		{
 			m_pBall[1]->FadeAndDie( 2 );
-			m_pBall[1] = NULL;
+			m_pBall[1] = nullptr;
 		}
+
+		// it was flying with next to no gravity, let the corpse fall
+		RemoveFlag( FL_FLY );
+		SetGravity( 1.0f );
+		SetGroundEntity( nullptr );
 	}
 
 	BaseClass::Event_Killed( info );
@@ -354,7 +339,7 @@ void CNPC_Controller::Event_Killed( const CTakeDamageInfo &info )
 
 void CNPC_Controller::PainSound( const CTakeDamageInfo &info )
 {
-	if (random->RandomInt(0,5) < 2)
+	if (RandomInt(0,5) < 2)
 	{
 		EmitSound( "Controller.Pain" );
 	}
@@ -647,7 +632,7 @@ void CNPC_Controller::RunTask ( const Task_t *pTask )
 			Vector vecSrc = vecHand + GetAbsVelocity() * (m_flShootTime - gpGlobals->curtime);
 			Vector vecDir;
 			
-			if (GetEnemy() != NULL)
+			if (GetEnemy())
 			{
 				if (HasCondition( COND_SEE_ENEMY ))
 				{
@@ -660,7 +645,7 @@ void CNPC_Controller::RunTask ( const Task_t *pTask )
 				vecDir = Intersect( vecSrc, GetEnemy()->BodyTarget( GetAbsOrigin() ), m_vecEstVelocity, sk_controller_speedball.GetFloat() );
 			
 				float delta = 0.03490; // +-2 degree
-				vecDir = vecDir + Vector( random->RandomFloat( -delta, delta ), random->RandomFloat( -delta, delta ), random->RandomFloat( -delta, delta ) ) * sk_controller_speedball.GetFloat();
+				vecDir = vecDir + Vector( RandomFloat( -delta, delta ), RandomFloat( -delta, delta ), RandomFloat( -delta, delta ) ) * sk_controller_speedball.GetFloat();
 
 				vecSrc = vecSrc + vecDir * (gpGlobals->curtime - m_flShootTime);
 				CAI_BaseNPC *pBall = (CAI_BaseNPC*)Create( "controller_energy_ball", vecSrc, GetAbsAngles(), this );
@@ -678,7 +663,7 @@ void CNPC_Controller::RunTask ( const Task_t *pTask )
 			m_iBallTime[0] = m_flShootEnd;
 			m_iBall[1] = 64;
 			m_iBallTime[1] = m_flShootEnd;
-			m_fInCombat = FALSE;
+			m_fInCombat = false;
 		}
 	}
 
@@ -855,9 +840,9 @@ void CNPC_Controller::RunAI( void )
 
 	for (int i = 0; i < 2; i++)
 	{
-		if (m_pBall[i] == NULL)
+		if (!m_pBall[i])
 		{
-			m_pBall[i] = CSprite::SpriteCreate( "sprites/xspark4.vmt", GetAbsOrigin(), TRUE );
+			m_pBall[i] = CSprite::SpriteCreate( "sprites/xspark4.vmt", GetAbsOrigin(), true );
 			m_pBall[i]->SetTransparency( kRenderGlow, 255, 255, 255, 255, kRenderFxNoDissipation );
 			m_pBall[i]->SetAttachment( this, (i + 3) );
 			m_pBall[i]->SetScale( 1.0 );
@@ -957,12 +942,12 @@ bool CNPC_Controller::OverrideMove( float flInterval )
 	// ----------------------------------------------
 	//	Select move target 
 	// ----------------------------------------------
-	CBaseEntity *pMoveTarget = NULL;
-	if (GetTarget() != NULL )
+	CBaseEntity *pMoveTarget = nullptr;
+	if (GetTarget() )
 	{
 		pMoveTarget = GetTarget();
 	}
-	else if (GetEnemy() != NULL )
+	else if (GetEnemy() )
 	{
 		pMoveTarget		= GetEnemy();
 	}
@@ -975,7 +960,7 @@ bool CNPC_Controller::OverrideMove( float flInterval )
 	{
 		vMoveTargetPos = GetTarget()->GetAbsOrigin();
 	}
-	else if (GetEnemy() != NULL)
+	else if (GetEnemy())
 	{
 		vMoveTargetPos = GetEnemy()->GetAbsOrigin();
 	}
@@ -1066,7 +1051,7 @@ void CNPC_ControllerHeadBall::Spawn( void )
 	SetSolid( SOLID_BBOX );
 	SetSize( vec3_origin, vec3_origin );
 
-	m_pSprite = CSprite::SpriteCreate( "sprites/xspark4.vmt", GetAbsOrigin(), FALSE );
+	m_pSprite = CSprite::SpriteCreate( "sprites/xspark4.vmt", GetAbsOrigin(), false );
 	m_pSprite->SetTransparency( kRenderTransAdd, 255, 255, 255, 255, kRenderFxNoDissipation );
 	m_pSprite->SetAttachment( this, 0 );
 	m_pSprite->SetScale( 2.0 );
@@ -1111,7 +1096,7 @@ void CNPC_ControllerHeadBall::HuntThink( void  )
 	te->DynamicLight( filter, 0.0, &GetAbsOrigin(), 255, 255, 255, 0, m_pSprite->GetBrightness() / 16, 0.2, 0 );
 
 	// check world boundaries
-	if (gpGlobals->curtime - m_flSpawnTime > 5 || m_pSprite->GetBrightness() < 64 || GetEnemy() == NULL || m_hOwner == NULL || !IsInWorld() )
+	if (gpGlobals->curtime - m_flSpawnTime > 5 || m_pSprite->GetBrightness() < 64 || !GetEnemy() || !m_hOwner || !IsInWorld() )
 	{
 		SetTouch( NULL );
 		SetThink( &CNPC_ControllerHeadBall::KillThink );
@@ -1128,7 +1113,7 @@ void CNPC_ControllerHeadBall::HuntThink( void  )
 		UTIL_TraceLine( GetAbsOrigin(), GetEnemy()->WorldSpaceCenter(), MASK_ALL, this, COLLISION_GROUP_NONE, &tr );
 
 		CBaseEntity *pEntity = tr.m_pEnt;
-		if (pEntity != NULL && pEntity->m_takedamage != DAMAGE_NO)
+		if (pEntity && pEntity->m_takedamage != DAMAGE_NO)
 		{
 			ClearMultiDamage( );
 			Vector dir = GetAbsVelocity();
@@ -1142,7 +1127,7 @@ void CNPC_ControllerHeadBall::HuntThink( void  )
 		int haloindex = 0;
 		int fadelength = 0;
 		int amplitude = 0;
-		te->BeamEntPoint( filter, 0.0, entindex(), NULL, 0, &tr.endpos,
+		te->BeamEntPoint( filter, 0.0, entindex(), nullptr, 0, &tr.endpos,
 			g_sModelIndexLaser, haloindex /* no halo */, 0, 10, 0.3, 20, 20, fadelength, 
 			amplitude, 255, 255, 255, 255, 10 );
 
@@ -1179,6 +1164,9 @@ void CNPC_ControllerHeadBall::MovetoTarget( Vector vecTarget )
 
 void CNPC_ControllerHeadBall::BounceTouch( CBaseEntity *pOther )
 {
+	if ( pOther->IsSolidFlagSet( FSOLID_TRIGGER | FSOLID_VOLUME_CONTENTS ) )
+		return;// fly through triggers
+
 	Vector vecDir = m_vecIdeal;
 	VectorNormalize( vecDir );
 
@@ -1226,7 +1214,7 @@ void CNPC_ControllerZapBall::Spawn( void )
 	SetSolid( SOLID_BBOX );
 	SetSize( vec3_origin, vec3_origin );
 
-	m_pSprite = CSprite::SpriteCreate( "sprites/xspark4.vmt", GetAbsOrigin(), FALSE );
+	m_pSprite = CSprite::SpriteCreate( "sprites/xspark4.vmt", GetAbsOrigin(), false );
 	m_pSprite->SetTransparency( kRenderTransAdd, 255, 255, 255, 255, kRenderFxNoDissipation );
 	m_pSprite->SetAttachment( this, 0 );
 	m_pSprite->SetScale( 0.5 );
@@ -1267,6 +1255,9 @@ void CNPC_ControllerZapBall::AnimateThink( void  )
 
 void CNPC_ControllerZapBall::ExplodeTouch( CBaseEntity *pOther )
 {
+	if ( pOther->IsSolidFlagSet( FSOLID_TRIGGER | FSOLID_VOLUME_CONTENTS ) )
+		return;// fly through triggers
+
 	if ( pOther->m_takedamage != DAMAGE_NO )
 	{
 		trace_t tr;
@@ -1277,7 +1268,7 @@ void CNPC_ControllerZapBall::ExplodeTouch( CBaseEntity *pOther )
 		Vector vecAttackDir = GetAbsVelocity();
 		VectorNormalize( vecAttackDir );
 
-		if (m_hOwner != NULL)
+		if (m_hOwner)
 		{
 			CTakeDamageInfo info( this, m_hOwner, sk_controller_dmgball.GetFloat(), DMG_ENERGYBEAM );
 			CalculateMeleeDamageForce( &info, vecAttackDir, tr.endpos );
@@ -1294,7 +1285,7 @@ void CNPC_ControllerZapBall::ExplodeTouch( CBaseEntity *pOther )
 
 	//	void UTIL_EmitAmbientSound( CBaseEntity *entity, const Vector &vecOrigin, const char *samp, float vol, soundlevel_t soundlevel, int fFlags, int pitch, float soundtime /*= 0.0f*/ )
 
-		UTIL_EmitAmbientSound( GetSoundSourceIndex(), tr.endpos, "Controller.ElectroSound", 0.3, SNDLVL_NORM, 0, random->RandomInt( 90, 99 ) );
+		UTIL_EmitAmbientSound( GetSoundSourceIndex(), tr.endpos, "Controller.ElectroSound", 0.3, SNDLVL_NORM, 0, RandomInt( 90, 99 ) );
 	}
 
 	Kill();

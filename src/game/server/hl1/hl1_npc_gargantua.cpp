@@ -11,30 +11,10 @@
 #include	"cbase.h"
 #include	"beam_shared.h"
 #include	"Sprite.h"
-#include	"ai_default.h"
-#include	"ai_task.h"
-#include	"ai_schedule.h"
-#include	"ai_node.h"
-#include	"ai_hull.h"
-#include	"ai_hint.h"
 #include	"ai_memory.h"
-#include	"ai_route.h"
-#include	"ai_motor.h"
 #include	"hl1_npc_gargantua.h"
-#include	"soundent.h"
-#include	"game.h"
 #include	"npcevent.h"
-#include	"entitylist.h"
-#include	"activitylist.h"
-#include	"animation.h"
-#include	"basecombatweapon.h"
 #include	"IEffects.h"
-#include	"vstdlib/random.h"
-#include	"engine/IEngineSound.h"
-#include	"ammodef.h"
-#include	"shake.h"
-#include	"decals.h"
-#include	"particle_smokegrenade.h"
 #include	"gib.h"
 #include	"func_break.h"
 #include "hl1_shareddefs.h"
@@ -235,7 +215,7 @@ void CStomp::Think( void )
 		SetAbsOrigin( GetAbsOrigin() + m_vecMoveDir * m_flSpeed * STOMP_INTERVAL );
 		for ( int i = 0; i < 2; i++ )
 		{
-			CSprite *pSprite = CSprite::SpriteCreate( GARG_STOMP_SPRITE_NAME, GetAbsOrigin(), TRUE );
+			CSprite *pSprite = CSprite::SpriteCreate( GARG_STOMP_SPRITE_NAME, GetAbsOrigin(), true );
 			if ( pSprite )
 			{
 				UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() - Vector(0,0,500), MASK_SOLID, this, COLLISION_GROUP_NONE, &tr );
@@ -295,7 +275,7 @@ void CNPC_Gargantua::Spawn()
 	SetHullType( HULL_LARGE );
 	SetHullSizeNormal();
 
-	m_pEyeGlow = CSprite::SpriteCreate( GARG_EYE_SPRITE_NAME, GetAbsOrigin(), FALSE );
+	m_pEyeGlow = CSprite::SpriteCreate( GARG_EYE_SPRITE_NAME, GetAbsOrigin(), false );
 	m_pEyeGlow->SetTransparency( kRenderGlow, 255, 255, 255, 0, kRenderFxNoDissipation );
 	m_pEyeGlow->SetAttachment( this, 1 );
 	EyeOff();
@@ -457,7 +437,7 @@ CBaseEntity* CNPC_Gargantua::GargantuaCheckTraceHullAttack(float flDist, int iDa
 	trace_t tr;
 
 	Vector vForward, vUp;
-	AngleVectors( GetAbsAngles(), &vForward, NULL, &vUp );
+	AngleVectors( GetAbsAngles(), &vForward, nullptr, &vUp );
 
 	Vector vecStart = GetAbsOrigin();
 	vecStart.z += 64;
@@ -481,7 +461,7 @@ CBaseEntity* CNPC_Gargantua::GargantuaCheckTraceHullAttack(float flDist, int iDa
 		return pEntity;
 	}
 
-	return NULL;
+	return nullptr;
 }
 
 void CNPC_Gargantua::HandleAnimEvent( animevent_t *pEvent )
@@ -502,7 +482,7 @@ void CNPC_Gargantua::HandleAnimEvent( animevent_t *pEvent )
 					pHurt->ViewPunch( QAngle( -30, -30, 30 ) );
 
 					Vector vRight;
-					AngleVectors( GetAbsAngles(), NULL, &vRight, NULL );
+					AngleVectors( GetAbsAngles(), nullptr, &vRight, nullptr );
 					pHurt->SetAbsVelocity( pHurt->GetAbsVelocity() - vRight * 100 );
 				}
 
@@ -556,10 +536,6 @@ int CNPC_Gargantua::TranslateSchedule( int scheduleType )
 		case SCHED_CHASE_ENEMY_FAILED:
 			return SCHED_GARG_CHASE_ENEMY_FAILED;
 
-		case SCHED_ALERT_STAND:
-			return SCHED_CHASE_ENEMY;
-			 
-		break;
 	}
 
 	return BaseClass::TranslateSchedule( scheduleType );
@@ -581,7 +557,7 @@ void CNPC_Gargantua::StartTask( const Task_t *pTask )
 
 	case TASK_SOUND_ATTACK:
 
-		if ( random->RandomInt(0,100) < 30 )
+		if ( RandomInt(0,100) < 30 )
 		{
 			EmitSound( "Garg.Attack" );
 		}
@@ -635,13 +611,13 @@ void CNPC_Gargantua::RunTask( const Task_t *pTask )
 				int bodyPart = 0;
 
 				if ( parts > 1 )
-					 bodyPart = random->RandomInt( 0, parts-1 );
+					 bodyPart = RandomInt( 0, parts-1 );
 
 				pGib->SetBodygroup( 0, bodyPart );
 				pGib->SetBloodColor( BLOOD_COLOR_YELLOW );
 				pGib->m_material = matNone;
 				pGib->SetAbsOrigin( GetAbsOrigin() );
-				pGib->SetAbsVelocity( UTIL_RandomBloodVector() * random->RandomFloat( 300, 500 ) );
+				pGib->SetAbsVelocity( UTIL_RandomBloodVector() * RandomFloat( 300, 500 ) );
 	
 				pGib->SetNextThink( gpGlobals->curtime + 1.25 );
 				pGib->SetThink( &CBaseEntity::SUB_FadeOut );
@@ -777,7 +753,7 @@ void CNPC_Gargantua::FlameControls( float angleX, float angleY )
 	m_flameX = UTIL_ApproachAngle( angleX, m_flameX, 4 );
 	m_flameY = UTIL_ApproachAngle( angleY, m_flameY, 8 );
 	SetBoneController( 0, m_flameY );
-	SetBoneController( 1, m_flameX );
+	SetBoneController( 1, -m_flameX );// m_flameX is up, the controller wants down
 }
 
 
@@ -788,7 +764,7 @@ void CNPC_Gargantua::FlameUpdate( void )
 	trace_t			trace;
 	Vector			vecStart;
 	QAngle			angleGun;
-	BOOL			streaks = FALSE;
+	bool			streaks = false;
 
 	Vector			vForward;
 
@@ -813,7 +789,7 @@ void CNPC_Gargantua::FlameUpdate( void )
 			if ( trace.fraction != 1.0 && gpGlobals->curtime > m_streakTime )
 			{
 				g_pEffects->Sparks( trace.endpos, 1, 1, &trace.plane.normal );
-				streaks = TRUE;
+				streaks = true;
 				UTIL_DecalTrace( &trace, "SmallScorch" );
 			}
 			// RadiusDamage( trace.vecEndPos, pev, pev, gSkillData.gargantuaDmgFire, CLASS_ALIEN_MONSTER, DMG_BURN );
@@ -832,7 +808,7 @@ void CNPC_Gargantua::FlameUpdate( void )
 
 void CNPC_Gargantua::FlameDamage( Vector vecStart, Vector vecEnd, CBaseEntity *pevInflictor, CBaseEntity *pevAttacker, float flDamage, int iClassIgnore, int bitsDamageType )
 {
-	CBaseEntity *pEntity = NULL;
+	CBaseEntity *pEntity = nullptr;
 	trace_t		tr;
 	float		flAdjustedDamage;
 	Vector		vecSpot;
@@ -847,7 +823,7 @@ void CNPC_Gargantua::FlameDamage( Vector vecStart, Vector vecEnd, CBaseEntity *p
 	VectorNormalize( vecAim );
 
 	// iterate on all entities in the vicinity.
-	while ((pEntity = gEntList.FindEntityInSphere( pEntity, vecMid, searchRadius )) != NULL)
+	while ((pEntity = gEntList.FindEntityInSphere( pEntity, vecMid, searchRadius )))
 	{
 
 		if ( pEntity->m_takedamage != DAMAGE_NO )
@@ -924,7 +900,7 @@ void CNPC_Gargantua::FlameDestroy( void )
 		if ( m_pFlame[i] )
 		{
 			UTIL_Remove( m_pFlame[i] );
-			m_pFlame[i] = NULL;
+			m_pFlame[i] = nullptr;
 		}
 	}
 }
@@ -1007,7 +983,7 @@ void CNPC_Gargantua::DeathEffect( void )
 		position.z += 15;
 	}
 
-	UTIL_Smoke(GetAbsOrigin(),random->RandomInt(10, 15), 10);
+	UTIL_Smoke(GetAbsOrigin(),RandomInt(10, 15), 10);
 	UTIL_ScreenShake( GetAbsOrigin(), 25.0, 100.0, 5.0, 1000, SHAKE_START );
 
 }
@@ -1020,14 +996,14 @@ void CNPC_Gargantua::UpdateOnRemove( void )
 		if ( m_pFlame[i] )
 		{
 			UTIL_Remove( m_pFlame[i] );
-			m_pFlame[i] = NULL;
+			m_pFlame[i] = nullptr;
 		}
 	}
 
 	if ( m_pEyeGlow )
 	{
 		UTIL_Remove( m_pEyeGlow );
-		m_pEyeGlow = NULL;
+		m_pEyeGlow = nullptr;
 	}
 
 	StopSound( entindex(), "Garg.BeamAttackRun" );
@@ -1042,7 +1018,7 @@ void CNPC_Gargantua::Event_Killed( const CTakeDamageInfo &info )
 
 	EyeOff();
 	UTIL_Remove( m_pEyeGlow );
-	m_pEyeGlow = NULL;
+	m_pEyeGlow = nullptr;
 	BaseClass::Event_Killed( info );
 	m_takedamage = DAMAGE_NO;
 }
@@ -1064,7 +1040,7 @@ void CNPC_Gargantua::TraceAttack( const CTakeDamageInfo &info, const Vector &vec
 		{
 			EmitSound( "Garg.Pain" );
 
-			m_painSoundTime = gpGlobals->curtime + random->RandomFloat( 2.5, 4 );
+			m_painSoundTime = gpGlobals->curtime + RandomFloat( 2.5, 4 );
 		}
 	}
 
@@ -1076,7 +1052,7 @@ void CNPC_Gargantua::TraceAttack( const CTakeDamageInfo &info, const Vector &vec
 
 	if ( subInfo.GetDamageType() == 0 )
 	{
-		if ( m_flDmgTime != gpGlobals->curtime || (random->RandomInt( 0, 100 ) < 20) )
+		if ( m_flDmgTime != gpGlobals->curtime || (RandomInt( 0, 100 ) < 20) )
 		{
 			g_pEffects->Ricochet(ptr->endpos, -vecDir );
 			m_flDmgTime = gpGlobals->curtime;

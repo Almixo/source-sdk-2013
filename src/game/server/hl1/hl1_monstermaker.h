@@ -17,6 +17,7 @@
 // Spawnflags
 //-----------------------------------------------------------------------------
 #define	SF_NPCMAKER_START_ON	1	// start active ( if has targetname )
+#define	SF_NPCMAKER_CYCLIC		4	// drop one NPC every time fired
 #define SF_NPCMAKER_NPCCLIP		8	// Children are blocked by NPCclip
 #define SF_NPCMAKER_FADE		16	// Children's corpses fade
 #define SF_NPCMAKER_INF_CHILD	32	// Infinite number of children
@@ -32,6 +33,7 @@ public:
 
 	void Spawn( void );
 	void Precache( void );
+	bool KeyValue( const char *szKeyName, const char *szValue );
 
 	void MakerThink( void );
 	bool CanMakeNPC( void );
@@ -44,6 +46,10 @@ public:
 	void InputEnable( inputdata_t &inputdata );
 	void InputDisable( inputdata_t &inputdata );
 	void InputToggle( inputdata_t &inputdata );
+
+	// Use handlers, for targets that fire the maker directly
+	void ToggleUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
+	void CyclicUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
 	
 	// State changers
 	void Toggle( void );
@@ -66,6 +72,7 @@ public:
 
 	float	m_flGround; // z coord of the ground under me, used to make sure no NPCs are under the maker when it drops a new child
 	bool	m_bDisabled;
+	bool	m_bDepleted;
 };
 
 

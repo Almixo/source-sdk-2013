@@ -11,13 +11,7 @@
 #include "hl1_npc_barnacle.h"
 #include "npcevent.h"
 #include "gib.h"
-#include "ai_default.h"
-#include "activitylist.h"
-#include "hl2_player.h"
-#include "vstdlib/random.h"
-#include "physics_saverestore.h"
-#include "vcollide_parse.h"
-#include "engine/IEngineSound.h"
+#include "hl1_ai_basenpc.h"
 
 ConVar	sk_barnacle_health( "sk_barnacle_health","25");
 
@@ -120,7 +114,7 @@ void CNPC_Barnacle::Spawn()
 	m_NPCState			= NPC_STATE_NONE;
 	m_flKillVictimTime	= 0;
 	m_cGibs				= 0;
-	m_fLiftingPrey		= FALSE;
+	m_fLiftingPrey		= false;
 	m_takedamage		= DAMAGE_YES;
 
 	InitBoneControllers();
@@ -190,15 +184,15 @@ void CNPC_Barnacle::BarnacleThink ( void )
 	{
 		// AI Disabled, don't do anything
 	}
-	else if ( GetEnemy() != NULL )
+	else if ( GetEnemy() )
 	{
 // barnacle has prey.
 
 		if ( !GetEnemy()->IsAlive() )
 		{
 			// someone (maybe even the barnacle) killed the prey. Reset barnacle.
-			m_fLiftingPrey = FALSE;// indicate that we're not lifting prey.
-			SetEnemy( NULL );
+			m_fLiftingPrey = false;// indicate that we're not lifting prey.
+			SetEnemy( nullptr );
 			return;
 		}
 
@@ -208,11 +202,11 @@ void CNPC_Barnacle::BarnacleThink ( void )
 		if ( m_fLiftingPrey )
 		{	
 
-			if ( GetEnemy() != NULL && pVictim->m_lifeState == LIFE_DEAD )
+			if ( GetEnemy() && pVictim->m_lifeState == LIFE_DEAD )
 			{
 				// crap, someone killed the prey on the way up.
-				SetEnemy( NULL );
-				m_fLiftingPrey = FALSE;
+				SetEnemy( nullptr );
+				m_fLiftingPrey = false;
 				return;
 			}
 
@@ -232,7 +226,7 @@ void CNPC_Barnacle::BarnacleThink ( void )
 			if ( fabs( GetLocalOrigin().z - ( vecNewEnemyOrigin.z + GetEnemy()->GetViewOffset().z ) ) < BARNACLE_BODY_HEIGHT )
 			{
 		// prey has just been lifted into position ( if the victim origin + eye height + 8 is higher than the bottom of the barnacle, it is assumed that the head is within barnacle's body )
-				m_fLiftingPrey = FALSE;
+				m_fLiftingPrey = false;
 
 				EmitSound( "Barnacle.Bite" );
 
@@ -241,7 +235,7 @@ void CNPC_Barnacle::BarnacleThink ( void )
 						
 				if ( pVictim )
 				{
-					pVictim->DispatchInteraction( g_interactionBarnacleVictimDangle, NULL, this );
+					pVictim->DispatchInteraction( g_interactionBarnacleVictimDangle, nullptr, this );
 					SetActivity ( (Activity)ACT_EAT );
 				}
 			}
@@ -254,12 +248,12 @@ void CNPC_Barnacle::BarnacleThink ( void )
 			if( trace.fraction != 1.0 )
 			{
 				// The victim cannot be moved from their current origin to this new origin. So drop them.
-				SetEnemy( NULL );
-				m_fLiftingPrey = FALSE;
+				SetEnemy( nullptr );
+				m_fLiftingPrey = false;
 
 				if( pEnemy->MyCombatCharacterPointer() )
 				{
-					pEnemy->MyCombatCharacterPointer()->DispatchInteraction( g_interactionBarnacleVictimReleased, NULL, this );
+					pEnemy->MyCombatCharacterPointer()->DispatchInteraction( g_interactionBarnacleVictimReleased, nullptr, this );
 				}
 
 				// Ignore touches long enough to let the victim move away.
@@ -290,13 +284,13 @@ void CNPC_Barnacle::BarnacleThink ( void )
 			}
 
 			// bite prey every once in a while
-			if ( pVictim && ( random->RandomInt( 0, 49 ) == 0 ) )
+			if ( pVictim && ( RandomInt( 0, 49 ) == 0 ) )
 			{
 				EmitSound( "Barnacle.Chew" );
 
 				if ( pVictim )
 				{
-					pVictim->DispatchInteraction( g_interactionBarnacleVictimDangle, NULL, this );
+					pVictim->DispatchInteraction( g_interactionBarnacleVictimDangle, nullptr, this );
 				}
 			}
 		}
@@ -308,7 +302,7 @@ void CNPC_Barnacle::BarnacleThink ( void )
 		// If idle and no nearby client, don't think so often. Client should be out of PVS and not within 50 feet.
 		if ( !UTIL_FindClientInPVS(edict()) )
 		{
-			CBasePlayer *pPlayer = UTIL_PlayerByIndex(1);
+			CBasePlayer *pPlayer = HL1_GetNearestPlayer( GetAbsOrigin() );
 
 			if( pPlayer )
 			{
@@ -326,7 +320,7 @@ void CNPC_Barnacle::BarnacleThink ( void )
 			SetActivity ( ACT_IDLE );
 		}
 
-		if ( m_cGibs && random->RandomInt(0,99) == 1 )
+		if ( m_cGibs && RandomInt(0,99) == 1 )
 		{
 			// cough up a gib.
 			CGib::SpawnRandomGibs( this, 1, GIB_HUMAN );
@@ -339,7 +333,7 @@ void CNPC_Barnacle::BarnacleThink ( void )
 
 		//NDebugOverlay::Box( GetAbsOrigin() - Vector( 0, 0, flLength ), Vector( -2, -2, -2 ), Vector( 2, 2, 2 ), 255,0,0, 0, 0.1 );
 
-		if ( pTouchEnt != NULL )
+		if ( pTouchEnt )
 		{
 			// tongue is fully extended, and is touching someone.
 			CBaseCombatCharacter* pBCC = (CBaseCombatCharacter *)pTouchEnt;
@@ -362,7 +356,7 @@ void CNPC_Barnacle::BarnacleThink ( void )
 				origin.z = pTouchEnt->GetAbsOrigin().z;
 				pTouchEnt->SetLocalOrigin( origin );
 				
-				m_fLiftingPrey = TRUE;// indicate that we should be lifting prey.
+				m_fLiftingPrey = true;// indicate that we should be lifting prey.
 				m_flKillVictimTime = -1;// set this to a bogus time while the victim is lifted.
 
 				m_flAltitude = (GetAbsOrigin().z - vecGrabPos.z);
@@ -395,7 +389,7 @@ void CNPC_Barnacle::BarnacleThink ( void )
 	{
 		m_flBoundsAltitude = m_flAltitude;
 
-		Vector vecMins( -16, -16, -MAX( m_flAltitude, 32.0f ) );
+		Vector vecMins( -16, -16, -Max( m_flAltitude.Get(), 32.0f ) );
 		Vector vecMaxs( 16, 16, 0 );
 		CollisionProp()->SetSurroundingBoundsType( USE_SPECIFIED_BOUNDS, &vecMins, &vecMaxs );
 	}
@@ -415,13 +409,13 @@ void CNPC_Barnacle::Event_Killed( const CTakeDamageInfo &info )
 	// we don't chain to the base class, so fire the map output ourselves
 	m_OnDeath.FireOutput( info.GetAttacker(), this );
 
-	if ( GetEnemy() != NULL )
+	if ( GetEnemy() )
 	{
 		CBaseCombatCharacter *pVictim = GetEnemyCombatCharacterPointer();
 
 		if ( pVictim )
 		{
-			pVictim->DispatchInteraction( g_interactionBarnacleVictimReleased, NULL, this );
+			pVictim->DispatchInteraction( g_interactionBarnacleVictimReleased, nullptr, this );
 		}
 	}
 
@@ -496,7 +490,7 @@ CBaseEntity *CNPC_Barnacle::TongueTouchEnt ( float *pflLength )
 
 	// Don't try to touch any prey.
 	if ( m_flIgnoreTouchesUntil > gpGlobals->curtime )
-		return NULL;
+		return nullptr;
 
 	Vector delta = Vector( BARNACLE_CHECK_SPACING, BARNACLE_CHECK_SPACING, 0 );
 	Vector mins = GetAbsOrigin() - delta;
@@ -505,7 +499,7 @@ CBaseEntity *CNPC_Barnacle::TongueTouchEnt ( float *pflLength )
 	
 	// Take our current tongue's length or a point higher if we hit a wall 
 	// NOTENOTE: (this relieves the need to know if the tongue is currently moving)
-	mins.z -= MIN( m_flAltitude, length );
+	mins.z -= Min( m_flAltitude.Get(), length );
 
 	CBaseEntity *pList[10];
 	int count = UTIL_EntitiesInBox( pList, 10, mins, maxs, (FL_CLIENT|FL_NPC) );
@@ -527,5 +521,5 @@ CBaseEntity *CNPC_Barnacle::TongueTouchEnt ( float *pflLength )
 		}
 	}
 
-	return NULL;
+	return nullptr;
 }
