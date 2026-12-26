@@ -1022,11 +1022,13 @@ void CBasePlayer::DamageEffect(float flDamage, int fDamageType)
 		// Burn sound 
 		EmitSound( "Player.PlasmaDamage" );
 	}
+#ifndef HL1_DLL // Half-Life has no noise of its own for sonic damage
 	else if (fDamageType & DMG_SONIC)
 	{
 		// Sonic damage sound 
 		EmitSound( "Player.SonicDamage" );
 	}
+#endif
 	else if ( fDamageType & DMG_BULLET )
 	{
 		EmitSound( "Flesh.BulletImpact" );
