@@ -620,7 +620,7 @@ void CHL1_Player::GetSkeleton( CStudioHdr *pStudioHdr, Vector pos[], Quaternion 
 {
 	BaseClass::GetSkeleton( pStudioHdr, pos, q, boneMask );
 
-	if ( pStudioHdr && IsAlive() && pStudioHdr->numbonecontrollers() == 0 )
+	if ( pStudioHdr && IsAlive() )
 	{
 		// the movement animation on its own, for the legs
 		static Vector vecLegPos[MAXSTUDIOBONES];

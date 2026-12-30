@@ -23,7 +23,7 @@
 
 enum PlayerAnimEvent_t
 {
-	PLAYERANIMEVENT_FIRE_GUN=0,
+	PLAYERANIMEVENT_FIRE_GUN = 0,
 	PLAYERANIMEVENT_JUMP,
 	PLAYERANIMEVENT_LONG_JUMP,
 	PLAYERANIMEVENT_RELOAD,
@@ -39,8 +39,8 @@ public:
 
 IHL1MPPlayerAnimState* CreatePlayerAnimState( CHL1_Player *pPlayer );
 
-// For models with no bone controllers (models/player.mdl), whose weapon sequences
-// also move the legs: put the legs' own pose back and turn the spine.
+// Puts the legs' own pose back under whatever the layers did to them. Models with
+// no bone controllers (models/player.mdl) also get their spine turned.
 void HL1_PoseLegs( CStudioHdr *pStudioHdr, Vector pos[], Quaternion q[],
 	const Vector vecLegPos[], const Quaternion angLegRot[], float flTorsoYaw );
 

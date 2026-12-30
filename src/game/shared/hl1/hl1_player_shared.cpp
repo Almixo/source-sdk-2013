@@ -24,9 +24,8 @@ ConVar sv_hl1_maxlegrate( "sv_hl1_maxlegrate", "1", FCVAR_REPLICATED,
 void HL1_PoseLegs( CStudioHdr *pStudioHdr, Vector pos[], Quaternion q[],
 	const Vector vecLegPos[], const Quaternion angLegRot[], float flTorsoYaw )
 {
-	// models with bone controllers need none of this
 	const int iSpine = Studio_BoneIndexByName( pStudioHdr, "Bip01 Spine" );
-	if ( iSpine < 0 || pStudioHdr->numbonecontrollers() > 0 )
+	if ( iSpine < 0 )
 		return;
 
 	// parents always come before their children
@@ -42,6 +41,10 @@ void HL1_PoseLegs( CStudioHdr *pStudioHdr, Vector pos[], Quaternion q[],
 			q[i] = angLegRot[i];
 		}
 	}
+
+	// bone controllers turn the spine on the models which have them
+	if ( pStudioHdr->numbonecontrollers() > 0 )
+		return;
 
 	// turn the spine towards the aim
 	Quaternion angParent( 0, 0, 0, 1 );
@@ -161,7 +164,12 @@ void CPlayerAnimState::DoAnimationEvent( PlayerAnimEvent_t event )
 		m_bJumping = true;
 		m_bLongJump = ( event == PLAYERANIMEVENT_LONG_JUMP );
 		m_flJumpStartTime = gpGlobals->curtime;
-		m_flLegCycle = 0.0f;
+
+		// a long jump leaves the legs running
+		if ( !m_bLongJump )
+		{
+			m_flLegCycle = 0.0f;
+		}
 		break;
 
 	case PLAYERANIMEVENT_FIRE_GUN:
@@ -201,8 +209,10 @@ Activity CPlayerAnimState::CalcMainActivity()
 	Vector vecVelocity;
 	const float flSpeed = GetSpeed( vecVelocity );
 
-	if ( m_bJumping )
-		return m_bLongJump ? ACT_LEAP : ACT_HOP;
+	// as in Half-Life, the legs follow the speed through a long jump, whose own
+	// animation is played by the upper body alone
+	if ( m_bJumping && !m_bLongJump )
+		return ACT_HOP;
 
 	if ( m_pPlayer->m_bAnimSwimming )
 		return ( flSpeed > HL1_STILL_SPEED ) ? ACT_SWIM : ACT_HOVER;
@@ -218,8 +228,7 @@ Activity CPlayerAnimState::CalcMainActivity()
 
 bool CPlayerAnimState::IsFullBody() const
 {
-	return m_MainActivity == ACT_HOP || m_MainActivity == ACT_LEAP ||
-		m_MainActivity == ACT_SWIM || m_MainActivity == ACT_HOVER;
+	return m_MainActivity == ACT_HOP || m_MainActivity == ACT_SWIM || m_MainActivity == ACT_HOVER;
 }
 
 void CPlayerAnimState::ComputeSequences( CStudioHdr *pStudioHdr )
@@ -299,6 +308,18 @@ int CPlayerAnimState::LookupAim( const char *pszStance, const char *pszAction, c
 
 int CPlayerAnimState::CalcAimLayerSequence( float *flCycle, float *flAimSequenceWeight, bool bForceIdle )
 {
+	// a long jump takes over the upper body until landing, shooting or not
+	if ( m_bJumping && m_bLongJump )
+	{
+		const int iLeap = m_pPlayer->LookupSequence( "long_jump" );
+		if ( iLeap >= 0 )
+		{
+			const float flLeapTime = m_pPlayer->SequenceDuration( iLeap );
+			*flCycle = flLeapTime > 0.0f ? Min( ( gpGlobals->curtime - m_flJumpStartTime ) / flLeapTime, 1.0f ) : 1.0f;
+			return iLeap;
+		}
+	}
+
 	CBaseCombatWeapon *pWeapon = m_pPlayer->GetActiveWeapon();
 	const char *pszSuffix = pWeapon ? pWeapon->GetWpnData().szAnimationPrefix : "onehanded";
 	const char *pszStance = ( m_pPlayer->GetFlags() & FL_DUCKING ) ? "crouch" : "ref";
@@ -434,7 +455,7 @@ void CPlayerAnimState::ComputePoseParam_BodyYaw()
 	const float flDuration = m_pPlayer->SequenceDuration( iSequence );
 	const float flStride = IsFullBody() ? 0.0f : m_pPlayer->GetSequenceGroundSpeed( iSequence ) * flDuration;
 
-	if ( m_bJumping )
+	if ( m_bJumping && !m_bLongJump )
 	{
 		m_flLegCycle = flDuration > 0.0f ? Min( ( gpGlobals->curtime - m_flJumpStartTime ) / flDuration, 1.0f ) : 1.0f;
 	}
