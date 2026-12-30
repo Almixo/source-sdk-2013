@@ -576,7 +576,11 @@ void CBasePlayer::UpdateStepSound( surfacedata_t *psurface, const Vector &vecOri
 	if ( fLadder )
 	{
 		psurface = GetLadderSurface(vecOrigin);
+#if defined( HL1_DLL ) || defined( HL1_CLIENT_DLL )
+		fvol = 0.35;
+#else
 		fvol = 0.5;
+#endif
 
 		SetStepSoundTime( STEPSOUNDTIME_ON_LADDER, bWalking );
 	}
@@ -653,7 +657,11 @@ void CBasePlayer::UpdateStepSound( surfacedata_t *psurface, const Vector &vecOri
 	// 65% volume if ducking
 	if ( GetFlags() & FL_DUCKING )
 	{
+#if defined( HL1_DLL ) || defined( HL1_CLIENT_DLL )
+		fvol *= 0.35;
+#else
 		fvol *= 0.65;
+#endif
 	}
 
 	PlayStepSound( feet, psurface, fvol, false );
@@ -667,6 +675,12 @@ void CBasePlayer::UpdateStepSound( surfacedata_t *psurface, const Vector &vecOri
 //-----------------------------------------------------------------------------
 void CBasePlayer::PlayStepSound( Vector &vecOrigin, surfacedata_t *psurface, float fvol, bool force )
 {
+#if defined( HL1_DLL ) || defined( HL1_CLIENT_DLL )
+	// Original multiplayer rule: only running is heard, except on ladders
+	if ( gpGlobals->maxClients > 1 && GetMoveType() != MOVETYPE_LADDER && GetAbsVelocity().Length2D() <= 220.0f )
+		return;
+#endif
+
 	if ( gpGlobals->maxClients > 1 && !sv_footsteps.GetFloat() )
 		return;
 
@@ -777,8 +791,13 @@ void CBasePlayer::GetStepSoundVelocities( float *velwalk, float *velrun )
 	}
 	else
 	{
+#if defined( HL1_DLL ) || defined( HL1_CLIENT_DLL )
+		*velwalk = 120;
+		*velrun = 210;
+#else
 		*velwalk = 90;
 		*velrun = 220;
+#endif
 	}
 }
 
@@ -1412,7 +1431,12 @@ void CBasePlayer::ViewPunch( const QAngle &angleOffset )
 	if ( IsInAVehicle() )
 		return;
 
+#if defined( HL1_DLL ) || defined( HL1_CLIENT_DLL )
+	// Half-Life 1: the view jumps at once; CHL1GameMovement eases it back.
+	m_Local.m_vecPunchAngle += angleOffset;
+#else
 	m_Local.m_vecPunchAngleVel += angleOffset * 20;
+#endif
 }
 
 //-----------------------------------------------------------------------------

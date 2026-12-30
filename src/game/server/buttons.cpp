@@ -28,7 +28,11 @@ string_t MakeButtonSound( int sound );				// get string of button sound number
 #define SF_BUTTON_DAMAGE_ACTIVATES		512		// Button fires when damaged.
 #define SF_BUTTON_USE_ACTIVATES			1024	// Button fires when used.
 #define SF_BUTTON_LOCKED				2048	// Whether the button is initially locked.
+#ifdef HL1_DLL
+#define	SF_BUTTON_SPARK_IF_OFF			64		// button sparks in OFF state, Half-Life's number
+#else
 #define	SF_BUTTON_SPARK_IF_OFF			4096	// button sparks in OFF state
+#endif
 #define	SF_BUTTON_JIGGLE_ON_USE_LOCKED	8192	// whether to jiggle if someone uses us when we're locked
 
 BEGIN_DATADESC( CBaseButton )
@@ -861,6 +865,12 @@ void CRotButton::Spawn( void )
 	{
 		m_vecMoveAng = m_vecMoveAng * -1;
 	}
+
+#ifdef HL1_DLL
+	// Half-Life's spark flag is the same bit as SF_DOOR_ROTATE_ROLL. The axis has
+	// been read, so drop it or the button starts sparking once it returns.
+	RemoveSpawnFlags( SF_BUTTON_SPARK_IF_OFF );
+#endif
 
 	SetMoveType( MOVETYPE_PUSH );
 	

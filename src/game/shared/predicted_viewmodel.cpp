@@ -57,6 +57,11 @@ ConVar cl_wpn_sway_scale( "cl_wpn_sway_scale", "1.0", FCVAR_CLIENTDLL|FCVAR_CHEA
 
 void CPredictedViewModel::CalcViewModelLag( Vector& origin, QAngle& angles, QAngle& original_angles )
 {
+#if defined( HL1_CLIENT_DLL )
+	// Half-Life's gun doesn't sway
+	return;
+#endif
+
 	if ( sv_wpn_sway_pred_legacy.GetBool() )
 	{
 		// misyl: This whole class and codepath exists to compensate for a prediction bug that I have now fixed...

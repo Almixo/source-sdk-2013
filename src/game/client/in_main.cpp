@@ -63,6 +63,9 @@ static int in_impulse = 0;
 static int in_cancel = 0;
 
 ConVar cl_anglespeedkey( "cl_anglespeedkey", "0.67", 0 );
+#if defined( HL1_CLIENT_DLL )
+ConVar cl_movespeedkey( "cl_movespeedkey", "0.3", 0 );	// how much +speed slows you, as in the original
+#endif
 ConVar cl_yawspeed( "cl_yawspeed", "210", FCVAR_NONE, "Client yaw speed.", true, -100000, true, 100000 );
 ConVar cl_pitchspeed( "cl_pitchspeed", "225", FCVAR_NONE, "Client pitch speed.", true, -100000, true, 100000 );
 ConVar cl_pitchdown( "cl_pitchdown", "89", FCVAR_CHEAT );
@@ -906,6 +909,16 @@ ScaleMovements
 */
 void CInput::ScaleMovements( CUserCmd *cmd )
 {
+#if defined( HL1_CLIENT_DLL )
+	// the walk key
+	if ( in_speed.state & 1 )
+	{
+		cmd->forwardmove *= cl_movespeedkey.GetFloat();
+		cmd->sidemove *= cl_movespeedkey.GetFloat();
+		cmd->upmove *= cl_movespeedkey.GetFloat();
+	}
+#endif
+
 	// float spd;
 
 	// clip to maxspeed
