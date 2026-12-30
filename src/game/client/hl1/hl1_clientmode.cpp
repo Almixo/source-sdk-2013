@@ -6,6 +6,8 @@
 #include "cbase.h"
 #include "ivmodemanager.h"
 #include "hl1_clientmode.h"
+#include "hl1_clientscoreboard.h"
+#include "viewport_panel_names.h"
 
 #include "memdbgon.h"
 
@@ -111,12 +113,10 @@ float ClientModeHL1Normal::GetViewModelFOV( void )
 	return viewmodel_fov.GetInt() == 54 ? 90 : viewmodel_fov.GetInt();
 }
 
-
 int	ClientModeHL1Normal::GetDeathMessageStartHeight( void )
 {
 	return m_pViewport->GetDeathMessageStartHeight();
 }
-
 
 ClientModeHL1Normal g_ClientModeNormal;
 
@@ -134,10 +134,8 @@ ClientModeHL1Normal* GetClientModeHL1Normal()
 
 IViewPortPanel* CHudViewport::CreatePanelByName( const char *szPanelName )
 {
-	return BaseClass::CreatePanelByName( szPanelName ); 
+	if ( !V_strcmp( szPanelName, PANEL_SCOREBOARD ) )
+		return new CHL1ClientScoreBoardDialog( this );
+
+	return BaseClass::CreatePanelByName( szPanelName );
 }
-
-
-
-
-

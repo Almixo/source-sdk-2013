@@ -57,6 +57,8 @@ $Project "Client (HL1)"
 		{
 			$File	"hl1\hl1_clientmode.cpp"
 			$File	"hl1\hl1_clientmode.h"
+			$File	"hl1\hl1_clientscoreboard.cpp"
+			$File	"hl1\hl1_clientscoreboard.h"
 			$File	"hl1\hl1_c_legacytempents.cpp"
 			$File	"hl1\hl1_c_player.cpp"
 			$File	"hl1\hl1_c_player.h"
